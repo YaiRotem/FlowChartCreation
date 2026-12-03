@@ -88,6 +88,10 @@ Available?
   Yes: end: Yes
   No: end: No
 sub: @Approval                  ← תת-תהליך משותף: תרשים אחר בשם "Approval"
+Check stock
+  note: Use the ERP figure      ← הערה: שורת תיאור בתוך הבלוק
+in: Urgent                      ← (בתוך תת-תהליך) כניסה בשם לפני שלב
+→ Approval: Urgent              ← (בתהליך הראשי) כניסה לבלוק Approval דרך הכניסה הזו
 Notify customer                 ← שורות מוזחות מתחת לשלב רגיל = ענפים (עץ), בלי שאלה
   Email: Send email             ← תווית אופציונלית
   SMS

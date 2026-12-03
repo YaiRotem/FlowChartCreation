@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workflow_text import DEPTH_CEILING, compile_doc, compile_workflow, hebrew_ratio, messages as wf_messages, norm as wf_norm, summary as wf_summary  # noqa: E402
 
 APP = "FlowChartCreation"
-VERSION = "2.6.0"
+VERSION = "2.7.1"
 HERE = Path(__file__).resolve().parent
 HTML_FILE = HERE / "FlowChartCreation.html"
 ID_RE = re.compile(r"^[a-z0-9-]{1,64}$")
@@ -245,7 +245,7 @@ def transform(a: list, b: list) -> tuple[list, list]:
 
 
 # ----------------------------------------------------------------- live documents
-META_KEYS = ("name", "mode", "dir", "textDir", "theme", "bg", "colors")
+META_KEYS = ("name", "mode", "dir", "textDir", "theme", "bg", "colors", "showNotes")
 
 
 class LiveDoc:
@@ -303,7 +303,7 @@ def live_get(doc_id: str, init: dict | None = None) -> LiveDoc | None:
             meta = {"name": d.get("name") or doc_id, "mode": mode, "dir": d.get("dir") if d.get("dir") in DIRS else "TD",
                     "textDir": d.get("textDir") if d.get("textDir") in ("auto", "rtl", "ltr") else "auto",
                     "theme": d.get("theme") if d.get("theme") in THEMES else "dark", "bg": d.get("bg") if d.get("bg") in BGS else "dark",
-                    "colors": clean_colors(d.get("colors"))}
+                    "colors": clean_colors(d.get("colors")), "showNotes": d.get("showNotes") is not False}
             ld = LiveDoc(doc_id, text, meta, d.get("code") or "")
         elif init:
             if shared_count() >= MAX_SHARED:
@@ -360,6 +360,7 @@ def clean_meta(m: object, base: dict | None = None) -> dict:
         if m.get("theme") in THEMES: out["theme"] = m["theme"]
         if m.get("bg") in BGS: out["bg"] = m["bg"]
         if "colors" in m: out["colors"] = clean_colors(m.get("colors"))
+        if isinstance(m.get("showNotes"), bool): out["showNotes"] = m["showNotes"]
     return out
 
 
@@ -394,7 +395,7 @@ def live_save(ld: LiveDoc) -> None:
         now = time.time()
         if current and text_of(current) == (text if simple else code) and current.get("name") == meta["name"] and current.get("dir") == meta["dir"] \
                 and current.get("textDir") == meta["textDir"] and current.get("theme") == meta["theme"] and current.get("bg") == meta["bg"] \
-                and current.get("colors") == meta.get("colors"):
+                and current.get("colors") == meta.get("colors") and (current.get("showNotes") is not False) == (meta.get("showNotes") is not False):
             if code.strip() and code != current.get("code"):   # only the generated code is newer: refresh it, no new version
                 try:
                     write_doc_atomic(ld.id, {**current, "code": code})
@@ -402,7 +403,7 @@ def live_save(ld: LiveDoc) -> None:
                     pass
             return
         doc = {"id": ld.id, "name": meta["name"], "code": code, "src": text if simple else None, "mode": meta["mode"],
-               "dir": meta["dir"], "textDir": meta["textDir"], "theme": meta["theme"], "bg": meta["bg"], "colors": meta.get("colors"),
+               "dir": meta["dir"], "textDir": meta["textDir"], "theme": meta["theme"], "bg": meta["bg"], "colors": meta.get("colors"), "showNotes": meta.get("showNotes") is not False,
                "author": author or (current or {}).get("author") or "live", "rev": (current.get("rev", 0) + 1) if current else 1,
                "owner": (current or {}).get("owner") or ("human:" + (author or "live")),
                "created": current.get("created", now) if current else now, "updated": now, "live": True,
@@ -717,7 +718,8 @@ class SubResolver:
             return {"exits": [], "steps": 0, "depth": 1}
         shared = self.shared_map(d, doc_id, guard | {doc_id})[0]
         r = compile_doc(d.get("src") or "", d.get("dir") or "TD", shared=shared)
-        f = {"exits": r["main"].get("ends") or [], "steps": len(r["main"].get("nodes") or []), "depth": r["depth"]}
+        f = {"exits": r["main"].get("ends") or [], "entries": [e["name"] for e in r["main"].get("entries") or []],
+             "steps": len(r["main"].get("nodes") or []), "depth": r["depth"]}
         self.facts_memo[doc_id] = f
         return f
 
@@ -798,6 +800,7 @@ def validate_body(body: object) -> tuple[dict | None, str | None]:
         "dir": body.get("dir") if body.get("dir") in DIRS else "TD",
         "textDir": body.get("textDir") if body.get("textDir") in ("auto", "rtl", "ltr") else "auto",
         "colors": clean_colors(body.get("colors")),
+        "showNotes": body.get("showNotes") is not False,
         "author": (author.strip() or "anonymous")[:40],
         "base_rev": base_rev,
         "force": bool(body.get("force")),
@@ -1406,7 +1409,7 @@ class Handler(BaseHTTPRequestHandler):
             now = time.time()
             doc = {
                 "id": doc_id, "name": clean["name"], "code": clean["code"], "src": clean["src"], "mode": clean["mode"], "dir": clean["dir"], "textDir": clean["textDir"],
-                "theme": clean["theme"], "bg": clean["bg"], "colors": clean["colors"],
+                "theme": clean["theme"], "bg": clean["bg"], "colors": clean["colors"], "showNotes": clean["showNotes"],
                 "author": clean["author"], "rev": (current.get("rev", 0) + 1) if current else 1,
                 "owner": (current or {}).get("owner") or ("human:" + clean["author"]),
                 "created": current.get("created", now) if current else now, "updated": now,

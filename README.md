@@ -1,4 +1,4 @@
-# FlowChartCreation 2.6 – user guide
+# FlowChartCreation 2.7 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
 
@@ -125,6 +125,8 @@ end: Order completed
 | a plain line | step (the first is drawn as the start oval, the last as the end oval) |
 | line ending with `?` (or starting with `if` / `אם`) | question (diamond) |
 | indented `Yes: …`, `No: …`, `Approved: …` | branches with that label on the arrow |
+| `note: …` indented under a block | a line of description inside the block |
+| `in: Name` before a step (in a sub-flow), `→ Sub: Name` | a named entry into a sub-flow, and a path that uses it |
 | a step with indented lines under it (`Email: …`, `SMS`) | branches from that step – a tree, no question needed (label optional) |
 | `→ step`, `go to step`, `חזור ל…` | dashed arrow back (or forward) to an existing step |
 | `end: …` / `סוף: …`, `data: …` / `נתונים: …`, `input: …` / `קלט: …` | end, database, input/output |
@@ -143,6 +145,21 @@ Log the case                      ← all three branches join here
 ```
 
 (Steps written under an answer on the same line – `Yes: Ship` with `Pack`, `Label` indented under it – still run one after another, as before. The **⑂ Branches** button inserts a ready example.)
+
+**Notes inside blocks:** an indented `note:` line under any block (step, question, data, end, sub-flow) adds a line of description inside it, drawn smaller and in italics under the title. Several `note:` lines give several lines; Hebrew: `הערה:`. The **✎ Note** button adds one under the current line.
+
+```
+Check stock
+  note: Use the ERP figure, not the shelf count
+In stock?
+  note: Free stock only
+  Yes: Ship
+  No: Reorder
+```
+
+The notes button in the diagram toolbar (next to the palette) shows or hides the notes for this chart. When hidden, a block with notes shows a ✎ mark, and hovering over it shows the notes. The choice is saved with the chart, and export follows it. In the Mermaid code, notes are kept as `%% note:` comments.
+
+![Notes inside blocks, and an entry into a sub-flow](docs/07_notes_entries.png)
 
 **Block colours:** the palette button (🎨) next to *Background* picks a fill and border colour for each type of block – start, step, question, end, data, input/output, sub-flow. Choose **This chart** or **Default for all charts**; a chart uses its own colours, then the default, then the theme. Ready-made sets: *Soft*, *Bold*, *Print*. Text colour is chosen automatically so it stays readable. Colours go with the chart when you share, save or export it (PNG, PDF, SVG and the `.mmd` code). They apply to workflow-text charts; charts written in Mermaid code use `classDef`.
 
@@ -191,6 +208,22 @@ Wait for supplier
 
 **How a sub-flow connects:** its **first step** is where the flow enters; its **end: lines** are the exits. With one exit the main flow simply continues; with several exits the block works like a question – write one answer under it for each exit (the names must match). Arrows never jump between levels.
 
+**Several entries:** the first step of a sub-flow is its default entry. To let the main flow come in at other points, put `in: Name` (Hebrew `כניסה: שם`) on its own line just before the step where that entry starts. In the main flow, `→ Approval: Urgent` sends a path into the same block through that entry. The arrow is labelled with the entry (and the answer, if there is one, e.g. "Yes · Urgent"); with *Expand here* it goes straight to that step. A misspelled entry is reported with a suggestion. Entries are names, so renaming steps inside a shared sub-flow doesn't break the charts that use it.
+
+```
+Receive request
+Urgent?
+  Yes: → Approval: Urgent
+  No: Log it
+sub: Approval
+end: Done
+
+== Approval ==
+Check request
+in: Urgent
+Manager signs
+```
+
 **Viewing:**
 - **Double-click** a ⊕ block to open it; the **path bar** above the diagram (*Chart › Check stock*) and **Back** take you up again. Opening a shared sub-flow opens its own chart.
 - **Click** a block for *Open* / *Expand here* – *Expand here* shows the inner flow in place, inside a frame (click the frame title area to collapse).
@@ -213,7 +246,7 @@ Wait for supplier
 - **Saving:** autosave with read-back verification, Library (Ctrl+O), History (20 snapshots per diagram), *Save as…* `.flowchart` files with your own file name, *Backup all*.
 - **Export without losing data:** real text in the diagram, PNG 2×/3×/4×, PDF (exact size, A4/A3, or A4 real size over several pages), SVG, `.mmd`.
 - **Mouse:** wheel zooms around the pointer, left-drag moves, double-click fits (on a ⊕ block: opens the sub-flow).
-- **Self-test** (header): checks the compiler, sub-flows, branches, block colours, arrow routing, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
+- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, arrow routing, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
 
 ## Files
 
@@ -239,6 +272,11 @@ Wait for supplier
 | Ctrl+O | Library |
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
+
+## What's new in 2.7
+
+- **Notes inside blocks:** `note:` lines under any block, drawn smaller under the title; **✎ Note** button; show/hide per chart (hidden = ✎ mark + hover text); export follows.
+- **Sub-flows with several entries:** `in: Name` inside the sub-flow, `→ Sub: Name` in the main flow; labelled arrows, straight to the entry step when expanded, checked by the browser and the server alike.
 
 ## What's new in 2.6
 

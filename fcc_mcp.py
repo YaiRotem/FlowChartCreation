@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-NAME, VERSION = "flowchartcreation", "2.6.0"
+NAME, VERSION = "flowchartcreation", "2.7.1"
 PROTOCOL = "2025-06-18"
 
 GUIDE = """FlowChartCreation workflow text – one step per line, the diagram draws itself.
@@ -40,6 +40,15 @@ GUIDE = """FlowChartCreation workflow text – one step per line, the diagram dr
 
 Hebrew works the same: "כן:", "לא:", "חזור ל…", "סוף:", "נתונים:" – Hebrew text is drawn right-to-left.
 After the answers, the next line with LESS indentation joins all branches again.
+
+Notes and entries:
+  Check stock
+    note: Use the ERP figure     ← "note:" under a block = a description line inside it (several allowed)
+  == Approval ==
+  Check request
+  in: Urgent                     ← a named entry: the main flow can come in here
+  Manager signs
+  → Approval: Urgent             ← (in the main flow) go into the Approval block through its "Urgent" entry
 
 Branches without a question (a tree): indent several lines under an ordinary step.
   Notify customer

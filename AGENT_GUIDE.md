@@ -88,6 +88,10 @@ Available?
   Yes: end: Yes
   No: end: No
 sub: @Approval                  ← shared sub-flow: another diagram named "Approval"
+Check stock
+  note: Use the ERP figure      ← a note: a description line inside the block
+in: Urgent                      ← (inside a sub-flow) a named entry before a step
+→ Approval: Urgent              ← (in the main flow) enter the Approval block through that entry
 Notify customer                 ← indented lines under an ordinary step = branches (a tree), no question
   Email: Send email             ← optional label
   SMS
