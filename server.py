@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workflow_text import DEPTH_CEILING, compile_doc, compile_workflow, hebrew_ratio, messages as wf_messages, norm as wf_norm, summary as wf_summary  # noqa: E402
 
 APP = "FlowChartCreation"
-VERSION = "2.9.7"
+VERSION = "2.9.8"
 HERE = Path(__file__).resolve().parent
 HTML_FILE = HERE / "FlowChartCreation.html"
 ID_RE = re.compile(r"^[a-z0-9-]{1,64}$")

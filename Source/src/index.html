@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
+<title>FlowChartCreation</title>
+<!-- FlowChartCreation v__APP_VERSION__ — single-file, fully offline build.
+     Bundled: Mermaid __MERMAID_VERSION__ (MIT), jsPDF __JSPDF_VERSION__ (MIT). No network access needed. -->
+<script>
+/* ========================== ABOUT – EDIT HERE ==========================
+   Shown in the app's About window (the ⓘ button). Type your details between the quotes,
+   save the file as UTF-8, then run update_checksums.bat (or .sh) so verify_files stays green.  */
+window.FCC_ABOUT = {
+  creator: "",        // e.g. "Dana Levi"
+  email: "",          // e.g. "dana@example.com"
+  organization: ""    // optional, e.g. "Operations team"
+};
+/* ====================================================================== */
+</script>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+
+<!-- SVG icon sprite (inline, offline) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="6" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/><path d="M6.5 9v4a2 2 0 0 0 2 2H14"/><circle cx="17.5" cy="6" r="3"/></symbol>
+ <symbol id="i-lib" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.2l3.8-1 3 14.6-3.8 1z"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
+ <symbol id="i-lang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.7 5.7 3.7 9S14.5 18.3 12 21c-2.5-2.7-3.7-5.7-3.7-9S9.5 5.7 12 3z"/></symbol>
+ <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></symbol>
+<symbol id="i-robot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M8.5 13h.01M15.5 13h.01M9 16.5h6"/></symbol>
+<symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+ <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+ <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+ <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 14h8M8 17h5"/></symbol>
+ <symbol id="i-vec" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19c6 0 10-4 10-12M7 17l10-10"/></symbol>
+ <symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></symbol>
+ <symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/></symbol>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/></symbol>
+ <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+ <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+ <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+ <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+ <symbol id="i-net" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/></symbol>
+ <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M3 4v5h5M4 13a8 8 0 0 0 14.7 4.3L21 15M21 20v-5h-5"/></symbol>
+ <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 16h5"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</svg>
+
+<header>
+  <div class="logo"><svg class="i"><use href="#i-logo"/></svg></div>
+  <div class="brand"><b>FlowChartCreation</b><span data-i18n="appSub"></span></div>
+  <input id="docName" class="inp edit-only" maxlength="80" spellcheck="false" data-i18n-title="renameHint">
+  <span id="saveStatus" class="pill edit-only"><span class="dot"></span><span class="lbl"></span></span>
+  <span id="netStatus" class="pill net hidden"><span class="dot"></span><span class="lbl"></span></span>
+  <div class="spacer"></div>
+  <div class="hdr-actions">
+    <button class="btn edit-only" onclick="UI.openLibrary()" data-i18n-title="libraryHint"><svg class="i"><use href="#i-lib"/></svg><span data-i18n="library" class="hide-sm"></span></button>
+    <button class="btn edit-only" onclick="App.newDoc()" data-i18n-title="newHint"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="newDoc" class="hide-sm"></span></button>
+    <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
+    <span class="sep"></span>
+    <button class="btn" onclick="App.toggleLang()" id="langBtn"><svg class="i"><use href="#i-lang"/></svg><span data-i18n="langBtn"></span></button>
+    <button class="btn" onclick="Tests.open()"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
+    <button class="btn icon" onclick="UI.openHelp()" data-i18n-title="help"><svg class="i"><use href="#i-help"/></svg></button>
+    <button class="btn icon" onclick="Guides.open('readme')" data-i18n-title="guidesTitle" id="guidesBtn"><svg class="i"><use href="#i-book"/></svg></button>
+    <button class="btn icon" onclick="UI.openAbout()" data-i18n-title="about" id="aboutBtn"><svg class="i"><use href="#i-info"/></svg></button>
+  </div>
+</header>
+
+<div id="bannerFatal" class="banner err hidden"><svg class="i"><use href="#i-warn"/></svg><span class="lbl"></span></div>
+<div id="bannerStorage" class="banner warn hidden"><svg class="i"><use href="#i-warn"/></svg><span data-i18n="storageUnavailable"></span></div>
+<div id="subMenu" class="popmenu hidden" style="position:fixed;z-index:60">
+  <button class="mi" onclick="$('subMenu').classList.add('hidden');Subs.newSub()" data-i18n="subNew"></button>
+  <button class="mi" onclick="$('subMenu').classList.add('hidden');Subs.extract()" data-i18n="subExtract"></button>
+  <button class="mi" onclick="$('subMenu').classList.add('hidden');Subs.link()" data-i18n="subLink"></button>
+</div>
+<div id="bannerLive" class="banner live hidden"><svg class="i"><use href="#i-users"/></svg><b id="liveCount"></b><span id="liveState" class="lbl"></span><span id="livePeople"></span><span class="spacer"></span>
+  <button class="btn sm" onclick="Audit.open(Live.id, S.doc && S.doc.name)"><svg class="i"><use href="#i-hist"/></svg><span data-i18n="auditBtn"></span></button>
+  <button class="btn sm" onclick="Live.copyLink()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="liveCopyLink"></span></button>
+  <button class="btn sm" onclick="Live.leave()"><svg class="i"><use href="#i-x"/></svg><span data-i18n="liveLeave"></span></button></div>
+<div id="bannerReview" class="banner review hidden">
+  <svg class="i"><use href="#i-eye"/></svg><span class="lbl" style="flex:1"></span>
+  <button class="btn sm" onclick="Review.toggleCode()"><svg class="i"><use href="#i-code"/></svg><span data-i18n="showCode"></span></button>
+  <button class="btn sm" onclick="Audit.open(S.review.id, S.review.data && S.review.data.name)"><svg class="i"><use href="#i-hist"/></svg><span data-i18n="auditBtn"></span></button>
+  <button class="btn sm" onclick="Review.copyToLibrary()"><svg class="i"><use href="#i-dup"/></svg><span data-i18n="copyToLibrary"></span></button>
+  <button class="btn sm" onclick="Review.exit()"><svg class="i"><use href="#i-x"/></svg><span data-i18n="exitReview"></span></button>
+</div>
+
+<main>
+  <section id="editorPanel">
+    <div class="bar">
+      <span class="ttl"><svg class="i"><use href="#i-edit"/></svg><span class="simple-only" data-i18n="wfTitle"></span><span class="mermaid-only" data-i18n="code"></span></span>
+      <span class="modebadge mermaid-only" data-i18n="advancedBadge"></span>
+      <select id="presetSelect" class="edit-only" style="flex:1;min-width:120px" onchange="App.loadPreset(this.value);this.value=''"></select>
+      <label class="chk edit-only"><input type="checkbox" id="autoRenderToggle" checked onchange="App.setAutoRender(this.checked)"><span data-i18n="autoRender"></span></label>
+      <button class="btn primary sm" onclick="Render.run()" data-i18n-title="renderHint"><svg class="i"><use href="#i-play"/></svg><span data-i18n="render"></span></button>
+      <button class="btn sm icon simple-only" id="mmdToggle" onclick="App.togglePanel('mmd')" data-i18n-title="showMermaid"><svg class="i"><use href="#i-code"/></svg></button>
+    </div>
+    <div class="toolrow simple-only edit-only" id="toolRow">
+      <button class="btn" onclick="Editor.insert('step')" data-i18n-title="insStepHint"><b>+</b><span data-i18n="insStep"></span></button>
+      <button class="btn" onclick="Editor.insert('question')" data-i18n-title="insQHint"><b>◇</b><span data-i18n="insQ"></span></button>
+<button class="btn" onclick="Editor.insert('note')" data-i18n-title="insNoteHint"><b>✎</b><span data-i18n="insNote"></span></button>
+      <button class="btn" onclick="Editor.insert('branch')" data-i18n-title="insBranchHint"><b>⑂</b><span data-i18n="insBranch"></span></button>
+      <button class="btn" onclick="Editor.insert('goto')" data-i18n-title="insGotoHint"><b>↩</b><span data-i18n="insGoto"></span></button>
+      <button class="btn" onclick="Editor.insert('data')" data-i18n-title="insDataHint"><b>⛁</b><span data-i18n="insData"></span></button>
+      <button class="btn" onclick="Editor.insert('end')" data-i18n-title="insEndHint"><b>■</b><span data-i18n="insEnd"></span></button>
+      <button class="btn" onclick="Editor.insert('group')" data-i18n-title="insGroupHint"><b>#</b><span data-i18n="insGroup"></span></button>
+      <button class="btn" onclick="Subs.menu(this)" data-i18n-title="insSubHint" id="subMenuBtn"><b>⊕</b><span data-i18n="insSub"></span> ▾</button>
+      <div class="spacer"></div>
+      <select id="dirSelect" onchange="App.setDir(this.value)" data-i18n-title="dirHint"></select>
+      <select id="textDirSelect" onchange="App.setTextDir(this.value)" data-i18n-title="textDirHint"></select>
+      <button class="btn" id="guideToggle" onclick="App.togglePanel('guide')"><svg class="i"><use href="#i-help"/></svg><span data-i18n="guide"></span></button>
+    </div>
+    <div class="toolrow mermaid-only edit-only" id="advRow">
+      <span style="font-size:11.5px;color:var(--muted);flex:1" data-i18n="advancedNote"></span>
+      <button class="btn" id="backToSimple" onclick="App.toSimple()"><svg class="i"><use href="#i-edit"/></svg><span data-i18n="backToSimple"></span></button>
+    </div>
+    <div class="editor-wrap">
+      <div id="gutter" aria-hidden="true"></div>
+      <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+    </div>
+    <div id="errorPanel" class="hidden"></div>
+    <div class="sidepanel hidden simple-only" id="guidePanel">
+      <div class="sph"><svg class="i"><use href="#i-help"/></svg><span data-i18n="guideTitle" style="flex:1"></span><button class="btn ghost sm icon" onclick="App.togglePanel('guide')"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div class="spb" id="guideBody"></div>
+    </div>
+    <div class="sidepanel hidden simple-only" id="mmdPanel">
+      <div class="sph"><svg class="i"><use href="#i-code"/></svg><span data-i18n="mmdPanelTitle" style="flex:1"></span>
+        <button class="btn sm" onclick="App.copyMermaid()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copy"></span></button>
+        <button class="btn sm edit-only" onclick="App.toAdvanced()"><svg class="i"><use href="#i-edit"/></svg><span data-i18n="editAsMermaid"></span></button>
+        <button class="btn ghost sm icon" onclick="App.togglePanel('mmd')"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div class="spb"><pre class="code" id="mmdOut"></pre></div>
+    </div>
+    <div class="foot">
+      <button class="btn ghost sm" onclick="App.copyCode()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copyCode"></span></button>
+      <button class="btn ghost sm edit-only" onclick="Files.saveProject()" data-i18n-title="saveAsHint"><svg class="i"><use href="#i-save"/></svg><span data-i18n="saveFile"></span></button>
+      <label class="btn ghost sm edit-only" onclick="return Files.openClick(event)"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="openFile"></span>
+        <input type="file" id="fileInput" class="hidden" accept=".flowchart,.json,.mmd,.txt,.mermaid" onchange="Files.openFromInput(this)"></label>
+      <div class="spacer"></div>
+      <span id="charCounter" style="font-family:var(--mono)"></span>
+    </div>
+  </section>
+  <div id="splitter" title=""></div>
+  <section id="previewPanel">
+    <div class="bar">
+      <span class="ttl"><svg class="i"><use href="#i-eye"/></svg><span data-i18n="preview"></span></span>
+      <span id="renderStatus" class="pill"><span class="dot"></span><span class="lbl"></span></span>
+      <div class="spacer"></div>
+      <div class="zoomgrp">
+        <button onclick="View.zoomBy(1/1.2)" data-i18n-title="zoomOut"><svg class="i"><use href="#i-zout"/></svg></button>
+        <button onclick="View.setZoom(1)" id="zoomLevel" data-i18n-title="zoomReset">100%</button>
+        <button onclick="View.zoomBy(1.2)" data-i18n-title="zoomIn"><svg class="i"><use href="#i-zin"/></svg></button>
+        <button onclick="View.fit()" data-i18n-title="zoomFit"><svg class="i"><use href="#i-fit"/></svg></button>
+      </div>
+      <select id="themeSelect" onchange="App.setTheme(this.value)" data-i18n-title="theme"></select>
+      <select id="bgSelect" onchange="App.setBg(this.value)" data-i18n-title="canvas"></select>
+      <button class="btn icon" id="colorsBtn" onclick="Colors.open()" data-i18n-title="colHint"><svg class="i"><use href="#i-palette"/></svg></button>
+      <button class="btn icon" id="notesBtn" onclick="App.toggleNotes()" data-i18n-title="notesHint" aria-pressed="true"><svg class="i"><use href="#i-note"/></svg></button>
+      <div class="dd">
+        <button class="btn primary" data-menu="exportMenu" onclick="UI.toggleMenu('exportMenu',event)"><svg class="i"><use href="#i-down"/></svg><span data-i18n="export"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+        <div class="menu hidden" id="exportMenu" onclick="event.stopPropagation()">
+          <button class="mi" onclick="Export.png()"><svg class="i"><use href="#i-img"/></svg><span data-i18n="exportPng"></span><small>.png</small></button>
+          <button class="mi" onclick="Export.pdf()"><svg class="i"><use href="#i-pdf"/></svg><span data-i18n="exportPdf"></span><small>.pdf</small></button>
+          <button class="mi" onclick="Export.svg()"><svg class="i"><use href="#i-vec"/></svg><span data-i18n="exportSvg"></span><small>.svg</small></button>
+          <button class="mi" onclick="Export.mmd()"><svg class="i"><use href="#i-code"/></svg><span data-i18n="exportMmd"></span><small>.mmd</small></button>
+          <hr>
+          <div class="opt"><span data-i18n="quality"></span><select id="optScale" onchange="App.setSetting('exportScale',+this.value)"><option value="2">2× </option><option value="3">3× </option><option value="4">4× </option></select></div>
+          <div class="opt"><span data-i18n="pdfPage"></span><select id="optPdf" onchange="App.setSetting('pdfMode',this.value)"></select></div>
+          <div class="opt" id="optSubRow"><span data-i18n="subExportLbl"></span><select id="optSub" onchange="App.setSetting('subExport',this.value)"></select></div>
+          <div class="opt"><label class="chk"><input type="checkbox" id="optTitle" onchange="App.setSetting('includeTitle',this.checked)"><span data-i18n="includeTitle"></span></label></div>
+        </div>
+      </div>
+    </div>
+    <div id="subUpdate" class="subupd hidden"></div>
+    <div id="subBar" class="subbar hidden"></div>
+    <div id="canvasViewport" class="bg-dark" tabindex="0"><div id="diagramOutput"></div><div class="viewhint" id="viewHint" data-i18n="viewHint"></div><div id="subPop" class="subpop hidden"></div></div>
+  </section>
+</main>
+
+<!-- Generic modal host -->
+<div id="modalHost"></div>
+<div id="toast"><svg class="i"><use href="#i-check"/></svg><span></span></div>
+<div id="dropZone" class="hidden"><span data-i18n="dropHere"></span></div>
+
+<script>
+/* Boot watchdog – must stay the first script. If the file is damaged (e.g. CRC error after copy/unzip),
+   later scripts fail to parse and nothing would run; this shows a clear message instead of a blank page. */
+window.__fccErrors = [];
+window.addEventListener('error', function (e) { window.__fccErrors.push((e && e.message) || 'script error'); }, true);
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    if (window.__fccAppReady) return;
+    var missing = [];
+    if (typeof window.mermaid === 'undefined') missing.push('Mermaid engine');
+    if (typeof Simple === 'undefined') missing.push('workflow-text converter');
+    if (typeof Arrows === 'undefined') missing.push('arrow router');
+    if (typeof LiveOT === 'undefined') missing.push('live-editing engine');
+    if (!window.jspdf) missing.push('PDF library');
+    if (!window.__fccAppScript) missing.push('application code');
+    var he = (navigator.language || '').indexOf('he') === 0;
+    var box = document.createElement('div');
+    box.setAttribute('dir', he ? 'rtl' : 'ltr');
+    box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0b1020;color:#e5e7eb;font:15px/1.6 Segoe UI,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px';
+    box.innerHTML = '<div style="max-width:640px;border:1px solid #f43f5e;border-radius:12px;padding:24px;background:#111827">'
+      + (he ? '<h2 style="margin-top:0;color:#fda4af">הקובץ פגום או לא שלם</h2><p>חלקים מהאפליקציה לא נטענו: <b>' + missing.join(', ') + '</b>.</p><p>זה קורה בדרך כלל כשהקובץ נפגם בהעתקה או בחילוץ מ-ZIP (שגיאת CRC). הורידו את הקובץ שוב, חלצו את ה-ZIP מחדש והריצו את <b>verify_files.bat</b> כדי לוודא שהקובץ תקין.</p>'
+            : '<h2 style="margin-top:0;color:#fda4af">This file is damaged or incomplete</h2><p>Parts of the app did not load: <b>' + missing.join(', ') + '</b>.</p><p>This usually happens when the file was corrupted while copying or unzipping (CRC error). Download it again, extract the ZIP again, and run <b>verify_files.bat</b> to confirm the file is intact.</p>')
+      + '<p style="color:#94a3b8;font-size:12px;font-family:Consolas,monospace;direction:ltr;text-align:left">' + (window.__fccErrors.slice(0, 3).join('<br>') || 'no script error reported') + '</p></div>';
+    document.body.appendChild(box);
+  }, 1500);
+});
+</script>
+<script>/*__MERMAID__*/</script>
+<script>/*__SIMPLE__*/</script>
+<script>/*__ARROWS__*/</script>
+<script>/*__LEVELS__*/</script>
+<script>/*__LIVE__*/</script>
+<script type="application/json" id="fccDocs">/*__DOCS__*/</script>
+<script>/*__JSPDF__*/</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>

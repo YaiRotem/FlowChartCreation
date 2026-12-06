@@ -75,6 +75,7 @@ In stock?                       ← a line ending with "?" is a question (diamon
   No:
     Create purchase order       ← several steps in an answer: indent further (2 spaces per level)
     → In stock?                 ← "→ step" / "go to step" goes back to an EXISTING step (a loop)
+    Retry: → In stock?          ← text in front ("Retry:") is written on that arrow
 data: Update stock in ERP       ← shape words: data:, input:, sub:, end:
 end: Order completed
 # Warehouse                     ← "# name" starts a group / department lane; "#" alone ends it
@@ -109,11 +110,14 @@ Data valid?
     ...                         ← leave one empty level here ("... 2" = two)
     Log fault
 section: end
+Controller
+  Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step, optional text in front
+Compute                         ← the flow goes on from Controller
 ```
 
-**Layout:** blocks are arranged by level (their longest route from a start) and sit side by side on each level; groups (`# Department`) are lanes across the flow, one after another. Agents only write the text – the app draws it.
+**Layout:** blocks are arranged by level (their longest route from a start) and sit side by side on each level; groups (`# Department`) are lanes across the flow, one after another. Arrows going down a level run from the bottom of a block to the top of the next; loops go side to side and never run on top of another arrow. Agents only write the text – the app draws it.
 
-Hebrew works the same (`כן:`, `לא:`, `חזור ל…`, `סוף:`, `נתונים:`), and Hebrew text is drawn right-to-left. After the answers, the next line with **less** indentation joins all branches again.
+Hebrew works the same (`כן:`, `לא:`, `חזור ל…`, `נסה שוב: -> שלב`, `הלוך ושוב ל…`, `סוף:`, `נתונים:`), and Hebrew text is drawn right-to-left. After the answers, the next line with **less** indentation joins all branches again.
 
 **Sub-flows:** a sub-flow may not use itself (directly or through others) and can go up to 20 levels deep; the server refuses anything else and explains why. Agents may change local sub-flows (sections) in diagrams they may change. A **shared** sub-flow is a diagram of its own, so changing it needs permission on that diagram – and the change reaches every diagram that uses it (people see an *Accept / Keep the previous version* bar). `get_workflow` lists the shared sub-flows a diagram uses (`sub_flows_used`).
 

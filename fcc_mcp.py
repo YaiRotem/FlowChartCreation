@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-NAME, VERSION = "flowchartcreation", "2.9.7"
+NAME, VERSION = "flowchartcreation", "2.9.8"
 PROTOCOL = "2025-06-18"
 
 GUIDE = """FlowChartCreation workflow text – one step per line, the diagram draws itself.
@@ -33,12 +33,13 @@ GUIDE = """FlowChartCreation workflow text – one step per line, the diagram dr
     No:
       Create purchase order       ← several steps in an answer: indent further (2 spaces per level)
       → In stock?                 ← "→ step" / "go to step" goes back to an EXISTING step (a loop)
+      Retry: → In stock?          ← text in front ("Retry:") is written on that arrow (also as a line in a sequence)
   data: Update stock in ERP       ← shape words: data:, input:, sub:, end:
   end: Order completed            ← end: marks an end (the last step becomes an end automatically)
   # Warehouse                     ← "# name" starts a group / department lane; "#" alone ends it
   // a comment                    ← not drawn
 
-Hebrew works the same: "כן:", "לא:", "חזור ל…", "סוף:", "נתונים:" – Hebrew text is drawn right-to-left.
+Hebrew works the same: "כן:", "לא:", "חזור ל…", "נסה שוב: -> שלב", "סוף:", "נתונים:" – Hebrew text is drawn right-to-left.
 After the answers, the next line with LESS indentation joins all branches again.
 
 Notes and entries:
@@ -70,7 +71,11 @@ Layout: blocks are arranged by level (longest route from a start); blocks on one
       ...                         ← leave one empty level here ("... 2" = two); without it the gap is at the end
       Log fault
   section: end
-  Groups (# Department) are lanes across the flow, one after another. Hebrew: "במקביל:", "קטע:", "קטע: סוף".
+  Controller
+    Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step; optional text in front
+  Compute                         ← the flow goes on from Controller as usual; "↔ step" works too
+  Groups (# Department) are lanes across the flow, one after another. Hebrew: "במקביל:", "קטע:", "קטע: סוף",
+  two-way "הלוך ושוב ל…". Arrows down a level run bottom → top; loops go side to side, never on top of another arrow.
 
 Sub-flows (a block with its own inner flow):
   sub: Check stock                ← a block; its steps are in the "== Check stock ==" section at the END of the text

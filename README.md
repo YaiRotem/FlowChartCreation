@@ -1,4 +1,4 @@
-# FlowChartCreation 2.9.2 – user guide
+# FlowChartCreation 2.9.8 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
 
@@ -133,6 +133,8 @@ end: Order completed
 | `...` (or `... 2`) | leave one (or two) empty levels at this spot |
 | `section: text` … `section: end` | a comment band over the levels of the blocks between them |
 | `→ step`, `go to step`, `חזור ל…` | dashed arrow back (or forward) to an existing step |
+| `Retry: → step` (in a sequence or as an answer) | the same arrow with the text "Retry" on it |
+| `<-> step`, `↔ step`, `הלוך ושוב ל…` (optionally `Link: <-> step`) | two-way arrow (a head at each end) to another step; the path goes on below |
 | `end: …` / `סוף: …`, `data: …` / `נתונים: …`, `input: …` / `קלט: …` | end, database, input/output |
 | `sub: Name` + `== Name ==`, or `sub: @Name` | sub-flow block (see *Sub-flows* below) |
 | `# Warehouse` | group – a lane across the flow for the following lines (`#` alone ends it) |
@@ -171,9 +173,33 @@ The notes button in the diagram toolbar (next to the palette) shows or hides the
 
 **Layout by levels:** the diagram is arranged by hierarchy. A block's level is its longest route from a start, and blocks on the same level sit side by side in one row, under the blocks they connect to.
 
-- An arrow to the next level leaves the bottom of a block and enters the top of the next one, with square bends.
-- Loops ("go back to…"), arrows that skip levels and arrows between blocks on the same level leave from a side and enter a side, along their own lanes beside the blocks. If leaving straight out of the side would cut through a block, the arrow first takes a short step into the gap between rows.
-- Arrow labels (Yes / No) sit beside their line, not on it.
+- **Down a level → bottom to top.** Every arrow that goes down – to the next level, skipping levels, or across to another branch – leaves the bottom of its block and enters the top of the target, with square bends, taking the shortest clear way through the gaps.
+- **Back up or on the same level → side to side.** Loops ("go back to…") leave from a side and enter a side along their own lanes; arrows between neighbours on the same level are straight.
+- **Never on top of each other.** A returning arrow never runs along another arrow. Where there is no free lane, the chart is widened (or the gap between rows grows) just as much as needed – also to make room for an arrow's text – and the columns stay straight and as symmetric as possible.
+- **On the shape itself.** Arrows end on the block's real outline. On a question (diamond) every arrow at the top or bottom uses its tip; several arrows at one tip join just before it.
+- Arrow labels (Yes / No) sit beside their line, not on it, clear of blocks and other labels.
+
+**Text on a go-to arrow:** put the text and a colon in front of the arrow – `Retry: → Check stock` (Hebrew `נסה שוב: -> בדיקת מלאי` or `נסה שוב: חזור לבדיקת מלאי`). This works as an answer under a question and as a line in a sequence, where it ends that sequence with a labelled arrow.
+
+```
+Did A happen?
+  Yes: Do B
+  No:
+    Do C
+    Back: → Do B                  ← "Back" is written on the dashed arrow from "Do C" to "Do B"
+```
+
+**Two-way arrows:** for two-way communication, indent `<-> step` (or `↔ step`, Hebrew `הלוך ושוב ל…`) under a step, with optional text in front: `Ethernet: <-> Sensor unit`. The arrow has a head at each end and follows the same rules as the other arrows; the flow continues with the next line as usual. Several two-way arrows under one step are allowed, and they are never merged with other arrows. (Lines written one after another are joined by arrows, also after an `end:` line – so a second partner is best written inside the flow.) A block that is reached only by a two-way arrow sits beside its partner.
+
+```
+Controller
+  Ethernet: <-> Sensor unit       ← two-way arrow with the text "Ethernet"
+Compute                           ← the flow goes on from Controller to Compute
+end: Done
+Sensor unit                       ← a block reached only two-way: write it after the end
+```
+
+![Text on a go-to arrow and two-way arrows](docs/09_arrows.png)
 
 **Parallel starts:** `parallel:` (Hebrew `במקביל:`) with the paths indented under it. Each path starts with its own start oval; the paths join at the next line with less indentation.
 
@@ -309,6 +335,15 @@ Manager signs
 | Ctrl+O | Library |
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
+
+## What's new in 2.9.3 – 2.9.8
+
+- **Clear arrow rules:** every arrow going down a level (including skips and arrows across to another branch) runs from the bottom of its block to the top of the target by the shortest clear way; returning arrows never run on top of another arrow; the chart widens only as much as needed, also for arrow text, and stays as narrow and symmetric as possible.
+- **Text on go-to arrows:** `Retry: → step` (also in a sequence, and in Hebrew: `נסה שוב: -> שלב`).
+- **Two-way arrows:** `<-> step`, `↔ step`, `הלוך ושוב ל…`, with optional text in front; the path goes on, and existing arrows are never merged.
+- **Arrows touch the shapes:** arrows on a question block use its tip; on rounded, data and input blocks they end on the real outline (no floating line ends). The start arrowhead of a two-way arrow no longer pokes into its block.
+- **Fixed:** with the app in Hebrew, arrow text in multi-page exports was drawn beside its background.
+- **Behind the scenes (2.9.8):** the program's source is split into readable files and every test runs with one command; the app itself is unchanged apart from the arrow fixes above.
 
 ## What's new in 2.9
 
