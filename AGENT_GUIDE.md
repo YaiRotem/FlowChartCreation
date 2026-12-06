@@ -96,7 +96,22 @@ Notify customer                 ← indented lines under an ordinary step = bran
   Email: Send email             ← optional label
   SMS
 Log the case                    ← the branches join again here
+parallel:                       ← the indented paths start side by side (parallel starts)
+  Sensor A reads
+  Sensor B reads
+Fuse data                       ← the paths join here
+section: Ethernet from here     ← a comment band over the levels below, until "section: end"
+Data valid?
+  Yes:
+    Check range
+    Store result
+  No:
+    ...                         ← leave one empty level here ("... 2" = two)
+    Log fault
+section: end
 ```
+
+**Layout:** blocks are arranged by level (their longest route from a start) and sit side by side on each level; groups (`# Department`) are lanes across the flow, one after another. Agents only write the text – the app draws it.
 
 Hebrew works the same (`כן:`, `לא:`, `חזור ל…`, `סוף:`, `נתונים:`), and Hebrew text is drawn right-to-left. After the answers, the next line with **less** indentation joins all branches again.
 

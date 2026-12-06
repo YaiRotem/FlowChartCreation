@@ -51,6 +51,10 @@ SECTION_RE = re.compile("^==" + S + "*(.+?)" + S + "*==$")
 NOTE_RE = re.compile(r"^(?:note|notes|הערה|הערות)" + S + r"*:" + S + r"*(.*)$", re.I)   # "note: …" under a block = a description line
 ENTRY_RE = re.compile(r"^(?:in|entry|כניסה)" + S + r"*:" + S + r"*(.+)$", re.I)        # "in: Name" before a step = a named entry
 ENTRY_JUMP_RE = re.compile(r"^(.+?)" + S + r"*:" + S + r"*(.+)$")
+SKIP_RE = re.compile(r"^(?:\.\.\.|…)(?:" + S + r"*([0-9]{1,2}))?$")                      # "..." = one empty level, "... 3" = three
+PAR_RE = re.compile(r"^(?:parallel|במקביל)" + S + r"*:" + S + r"*$", re.I)                    # "parallel:" = the indented paths below run side by side
+BAND_RE = re.compile(r"^(?:section|קטע)" + S + r"*:" + S + r"*(.*)$", re.I)                  # "section: text" = comment over the levels below
+BAND_END = ["", "end", "סוף", "סיום"]
 NOTE_MARK = "\u2063"
 DEPTH_DEFAULT, DEPTH_CEILING = 5, 20
 
@@ -75,6 +79,9 @@ MESSAGES = {
     "entryNoStep": "Line {n}: the entry “{x}” must be followed by a step at the same indentation.",
     "entryDuplicate": "Line {n}: there is already an entry called “{x}” in this flow.",
     "subEntryUnknown": "Line {n}: the sub-flow has no entry called “{x}” (add “in: {x}” before the step where it should start).",
+    "parallelEmpty": "Line {n}: “parallel:” needs the paths that run side by side indented under it.",
+    "sectionEmpty": "Line {n}: the comment “{x}” covers no blocks (put it before the first block it describes).",
+    "sectionNoStart": "Line {n}: “section: end” closes nothing – there is no open comment above it.",
 }
 NO_SUGGEST = {"subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
 
@@ -89,6 +96,11 @@ def norm(s: str) -> str:
 
 def classify(raw: str) -> dict:
     text = jtrim(raw)
+    sk = SKIP_RE.match(text)
+    if sk:
+        return {"type": "skip", "n": min(20, max(1, int(sk.group(1)) if sk.group(1) else 1))}
+    if PAR_RE.match(text):
+        return {"type": "parallel"}
     j = JUMP_RE.match(text)
     if j:
         return {"type": "jump", "target": jtrim(j.group(1))}
@@ -190,7 +202,9 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     edges: list[dict] = []
     jumps: list[dict] = []
     groups: list[dict] = []
+    bands: list[dict] = []
     group_of_line = None
+    open_band = None
 
     # ---- 1. tokenize ----
     lines: list[dict] = []
@@ -206,6 +220,19 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         if section != only:
             continue
         if not text or text.startswith("//"):
+            continue
+        bm = BAND_RE.match(text)
+        if bm:
+            body = jtrim(bm.group(1))
+            if norm(body) in BAND_END:
+                if open_band:
+                    open_band["end"] = no; open_band = None
+                else:
+                    issues.append({"level": "warn", "code": "sectionNoStart", "line": no})
+            else:
+                if open_band:
+                    open_band["end"] = no
+                open_band = {"text": body, "line": no, "end": None}; bands.append(open_band)
             continue
         if text.startswith("#"):
             name = jtrim(re.sub(r"^#+" + S + "*", "", text, count=1))
@@ -245,7 +272,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         issues.append({"level": "warn", "code": "entryNoStep", "line": pe["line"], "x": pe["name"]})
     lines = kept
     if not lines:
-        return {"ok": False, "empty": True, "entries": [], "notesOf": {}, "code": "", "layoutCode": "", "loops": [], "issues": issues + [{"level": "info", "code": "empty", "line": 0}],
+        return {"ok": False, "empty": True, "entries": [], "notesOf": {}, "code": "", "layoutCode": "", "loops": [], "levels": {"nodes": [], "edges": [], "groups": [], "bands": [], "frames": {}}, "issues": issues + [{"level": "info", "code": "empty", "line": 0}],
                 "nodes": nodes, "edges": edges, "blocks": [], "ends": [], "lineOf": {}, "stepNames": []}
 
     # ---- 2. parse (indentation tree) ----
@@ -257,6 +284,12 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
 
     def make_items(text: str, L: dict, c_from: int, c_to: int, own: bool = True) -> list[dict]:
         c = classify(text)
+        if c["type"] == "skip":
+            return [{**c, "line": L["no"]}, *(parse_seq(c_from, c_to) if c_from < c_to else [])]
+        if c["type"] == "parallel":
+            if c_from >= c_to:
+                issues.append({"level": "warn", "code": "parallelEmpty", "line": L["no"]}); return []
+            return [{**c, "line": L["no"], "group": L["group"], "L": L, "branches": parse_tree(c_from, c_to)}]
         if c["type"] == "decision":
             return [{**c, "line": L["no"], "group": L["group"], "L": L, "branches": parse_branches(c_from, c_to, L)}]
         if c["type"] == "node" and c["shape"] == "sub" and c_from < c_to and any(x["indent"] == lines[c_from]["indent"] and branch_label(x["text"]) for x in lines[c_from:c_to]):
@@ -316,7 +349,8 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
 
     def add_node(it: dict, shape: str) -> dict:
         counter[0] += 1
-        n = {"id": id_prefix + "n" + str(counter[0]), "text": it["text"], "shape": shape, "line": it["line"], "group": it["group"], "notes": [], "entries": []}
+        n = {"id": id_prefix + "n" + str(counter[0]), "text": it["text"], "shape": shape, "line": it["line"], "group": it["group"], "notes": [], "entries": [],
+             "minLevel": it.get("_gap") or 0, "parStart": bool(it.get("_par"))}
         src_line = it.get("L")
         if src_line is not None:
             src_line["_used"] = True
@@ -336,10 +370,28 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
 
     def connect(entries: list[dict], to: str) -> None:
         for e in entries:
-            edges.append({"from": e["from"], "to": to, "label": e.get("label") or ""})
+            edges.append({"from": e["from"], "to": to, "label": e.get("label") or "", "gap": e.get("gap") or 0})
 
-    def build(items: list[dict], entries: list[dict]) -> list[dict]:
+    def build(items: list[dict], entries: list[dict], par: bool = False) -> list[dict]:
+        gap0 = 0   # empty levels asked for before the first block of a path that has no arrow coming in
         for it in items:
+            if it["type"] == "skip":
+                if entries:
+                    entries = [{**e, "gap": (e.get("gap") or 0) + it["n"]} for e in entries]
+                else:
+                    gap0 += it["n"]
+                continue
+            if not entries and (gap0 or par):
+                it["_gap"] = gap0; it["_par"] = bool(par); it["_first"] = bool(it.get("_first")) or bool(par); gap0 = 0; par = False
+            if it["type"] == "parallel":
+                exits: list[dict] = []
+                for br in (list(reversed(it["branches"])) if rtl else it["branches"]):
+                    ins = [{**e, "label": br["label"] or e.get("label") or ""} for e in entries]
+                    if not br["items"]:
+                        exits.extend(ins)
+                    else:
+                        exits.extend(build(br["items"], ins, not entries))
+                entries = exits; continue
             if it["type"] == "jump":
                 jumps.append({"entries": list(entries), "target": it["target"], "line": it["line"]}); entries = []; continue
             if not entries and nodes and not it.get("_first") and not (it.get("L") and it["L"].get("entries")):
@@ -388,7 +440,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 entry_uses.append({"id": blk["id"], "entry": en, "line": jmp["line"]})
                 for e in jmp["entries"]:
                     lab0 = e.get("label") or ""
-                    edges.append({"from": e["from"], "to": blk["id"], "label": (lab0 + " · " + en) if lab0 else en, "jump": True, "entry": en})
+                    edges.append({"from": e["from"], "to": blk["id"], "label": (lab0 + " · " + en) if lab0 else en, "jump": True, "entry": en, "gap": e.get("gap") or 0})
                 continue
         t = k_of(jmp["target"])
         cands = [{"n": n, "k": k_of(n["text"])} for n in nodes]
@@ -404,7 +456,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         if not jmp["entries"]:
             issues.append({"level": "warn", "code": "jumpNoSource", "line": jmp["line"], "x": jmp["target"]})
         for e in jmp["entries"]:
-            edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "jump": True})
+            edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "jump": True, "gap": e.get("gap") or 0})
 
     # a step reached only by "go to" arrows (e.g. a sub-flow entered through its entries) is not unreachable after all
     has_in = {e["to"] for e in edges}
@@ -414,7 +466,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     for i, n in enumerate(nodes):
         if n["shape"] != "step":
             continue
-        if i == 0:
+        if i == 0 or n.get("parStart"):
             n["shape"] = "start"
         elif n["id"] not in outgoing:
             n["shape"] = "end"
@@ -489,10 +541,10 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         members = [n for n in nodes if n["group"] is g]
         if not members:
             continue
-        out.append(f'    subgraph {g["id"]}["{esc(g["name"])}"]'); lay.append(f'    subgraph {id_prefix}{g["id"]}["{esc(g["name"])}"]')
+        out.append(f'    subgraph {g["id"]}["{esc(g["name"])}"]')
         for n in members:
-            out += ["    " + c for c in comment(n)] + ["        " + decl(n)]; lay += ldecl(n, "        ")
-        out.append("    end"); lay.append("    end")
+            out += ["    " + c for c in comment(n)] + ["        " + decl(n)]; lay += ldecl(n, "    ")
+        out.append("    end")
     fwd: dict[str, list[str]] = {}
     for e in edges:
         if not e.get("jump"):
@@ -509,15 +561,19 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                     seen.add(y); st.append(y)
         return False
 
-    loops, layout = [], lay
+    def arrow(e: dict) -> str:   # a longer arrow spans the empty levels
+        g = e.get("gap") or 0
+        return "-." + "." * g + "->" if e.get("jump") else "--" + "-" * g + ">"
+
+    loops, layout, lv_edges = [], lay, []
     for e in edges:
         lab = f'|"{label(e["label"], 18)}"|' if e["label"] else ""
-        line = f'    {e["from"]} {"-.->" if e.get("jump") else "-->"}{lab} {e["to"]}'
+        line = f'    {e["from"]} {arrow(e)}{lab} {e["to"]}'
         out.append(line)
         if e.get("jump") and reaches(e["to"], e["from"]):
             loops.append({"from": e["from"], "to": e["to"], "label": e["label"] or ""})
         else:
-            layout.append(line)
+            layout.append(line); lv_edges.append([e["from"], e["to"], e["label"] or "", e.get("gap") or 0, 1 if e.get("jump") else 0])
     cls = {"start": [], "end": [], "decision": []}
     for n in nodes:
         if n["shape"] in cls:
@@ -537,7 +593,16 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     if linked:
         layout.append("    class " + ",".join(linked) + " fcSub")
     layout += ["    classDef fcStart stroke:#10b981,stroke-width:2px", "    classDef fcEnd stroke:#f43f5e,stroke-width:2px", "    classDef fcSub stroke:#a78bfa,stroke-width:3px"]
-    return {"ok": not any(i["level"] == "error" for i in issues), "code": "\n".join(out), "layoutCode": "\n".join(layout), "loops": loops,
+    # what the level layout needs: blocks (group, empty levels before), arrows, groups (lanes), comment bands
+    levels = {"nodes": [[n["id"], (id_prefix + n["group"]["id"]) if n["group"] else "", n.get("minLevel") or 0] for n in nodes], "edges": lv_edges,
+              "groups": [[id_prefix + g["id"], g["name"]] for g in groups if any(n["group"] is g for n in nodes)], "bands": [], "frames": {}}
+    for b in bands:
+        ids = [n["id"] for n in nodes if n["line"] > b["line"] and (b["end"] is None or n["line"] < b["end"])]
+        if not ids:
+            issues.append({"level": "warn", "code": "sectionEmpty", "line": b["line"], "x": b["text"]})
+        else:
+            levels["bands"].append([b["text"], ids])
+    return {"ok": not any(i["level"] == "error" for i in issues), "code": "\n".join(out), "layoutCode": "\n".join(layout), "loops": loops, "levels": levels,
             "rtl": bool(rtl), "issues": issues, "nodes": nodes, "edges": edges, "blocks": blocks, "ends": ends, "entries": entry_list, "linked": linked,
             "lineOf": {n["id"]: n["line"] for n in nodes}, "notesOf": {n["id"]: n["notes"] for n in nodes if n["notes"]},
             "stepNames": [n["text"] for n in nodes]}

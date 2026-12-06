@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-NAME, VERSION = "flowchartcreation", "2.7.1"
+NAME, VERSION = "flowchartcreation", "2.9.3"
 PROTOCOL = "2025-06-18"
 
 GUIDE = """FlowChartCreation workflow text – one step per line, the diagram draws itself.
@@ -55,6 +55,22 @@ Branches without a question (a tree): indent several lines under an ordinary ste
     Email: Send email             ← optional label on the arrow
     SMS
   Log the case                    ← the branches join again here (like answers)
+
+Layout: blocks are arranged by level (longest route from a start); blocks on one level sit side by side.
+  parallel:                       ← the indented paths start side by side (parallel starts), each with a start oval
+    Sensor A reads
+    Sensor B reads
+  Fuse data                       ← the paths join here
+  section: Ethernet from here     ← a comment band over the levels of the blocks below, until "section: end"
+  Data valid?
+    Yes:
+      Check range
+      Store result
+    No:
+      ...                         ← leave one empty level here ("... 2" = two); without it the gap is at the end
+      Log fault
+  section: end
+  Groups (# Department) are lanes across the flow, one after another. Hebrew: "במקביל:", "קטע:", "קטע: סוף".
 
 Sub-flows (a block with its own inner flow):
   sub: Check stock                ← a block; its steps are in the "== Check stock ==" section at the END of the text

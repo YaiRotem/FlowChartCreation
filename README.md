@@ -1,4 +1,4 @@
-# FlowChartCreation 2.7 – user guide
+# FlowChartCreation 2.9.2 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
 
@@ -99,6 +99,7 @@ The **ⓘ** button (top right) opens *About*: description, version, creator and 
 | "unknown host name" | Open the app with the address shown in the server window (an IP address like `http://192.168.1.20:8765`). To use a name instead (e.g. a DNS name or a VPN name), start the server with `py server.py --allow-host thatname`. |
 | "Sharing needs the local server" | You opened the file directly. Open the `http://…` address that the server window shows. |
 | A reviewer sees an old version | Click **Share** again — review links update within 4 seconds. |
+| An export went to Downloads instead of the folder I chose | That folder refused the file (it was open in another program, or blocked by antivirus or cloud sync). The message shows the reason; close the other program or choose another folder. |
 | My diagrams disappeared | You're probably in the other library (file vs. server address, or another browser). Open the other one, or restore a *Backup all* file. |
 
 Server options: `--port 9000` · `--read-only` (view only, no editing or publishing) · `--host 127.0.0.1` (this computer only) · `--data <folder>` · `--allow-host <name>` (an extra name for this computer in links).
@@ -128,10 +129,13 @@ end: Order completed
 | `note: …` indented under a block | a line of description inside the block |
 | `in: Name` before a step (in a sub-flow), `→ Sub: Name` | a named entry into a sub-flow, and a path that uses it |
 | a step with indented lines under it (`Email: …`, `SMS`) | branches from that step – a tree, no question needed (label optional) |
+| `parallel:` with paths indented under it | parallel starts: the paths start side by side and join at the next less-indented line |
+| `...` (or `... 2`) | leave one (or two) empty levels at this spot |
+| `section: text` … `section: end` | a comment band over the levels of the blocks between them |
 | `→ step`, `go to step`, `חזור ל…` | dashed arrow back (or forward) to an existing step |
 | `end: …` / `סוף: …`, `data: …` / `נתונים: …`, `input: …` / `קלט: …` | end, database, input/output |
 | `sub: Name` + `== Name ==`, or `sub: @Name` | sub-flow block (see *Sub-flows* below) |
-| `# Warehouse` | group / swim lane for the following lines (`#` alone ends it) |
+| `# Warehouse` | group – a lane across the flow for the following lines (`#` alone ends it) |
 | `// …` | comment (not drawn) |
 
 **Branches without a question (trees):** indent several lines under an ordinary step and each becomes a branch from it. A label is optional (`Email: Send email` puts "Email" on the arrow). Like answers, the branches join again at the next line with less indentation; a branch that ends with `end:` stops there.
@@ -165,9 +169,39 @@ The notes button in the diagram toolbar (next to the palette) shows or hides the
 
 ![Block colours, with a tree of branches](docs/06_colours.png)
 
-**Loop arrows** ("go back to…") leave a box from the bottom, run along their own lane beside the diagram and enter the target box from the side; several loops get separate lanes, so arrows never pile up on each other.
+**Layout by levels:** the diagram is arranged by hierarchy. A block's level is its longest route from a start, and blocks on the same level sit side by side in one row, under the blocks they connect to.
 
-**Arrow labels** (Yes / No) sit beside their line, not on it.
+- An arrow to the next level leaves the bottom of a block and enters the top of the next one, with square bends.
+- Loops ("go back to…"), arrows that skip levels and arrows between blocks on the same level leave from a side and enter a side, along their own lanes beside the blocks. If leaving straight out of the side would cut through a block, the arrow first takes a short step into the gap between rows.
+- Arrow labels (Yes / No) sit beside their line, not on it.
+
+**Parallel starts:** `parallel:` (Hebrew `במקביל:`) with the paths indented under it. Each path starts with its own start oval; the paths join at the next line with less indentation.
+
+```
+parallel:
+  Sensor A reads
+    Filter A
+  Sensor B reads
+Fuse data                         ← both paths join here
+```
+
+**Empty levels:** when one answer has fewer steps than another, its steps come right after the question and the gap is left at the end. Write `...` where you want the empty level instead (`... 2` for two levels):
+
+```
+Data valid?
+  Yes:
+    Check range
+    Store result
+  No:
+    ...                           ← "Log fault" moves down one level, next to "Store result"
+    Log fault
+```
+
+**Groups as lanes:** each `# Group` is a lane across the flow – rows in a top-to-bottom chart, columns in a left-to-right or right-to-left one – in the order the groups are written. Where two groups have blocks on the same level, the lane border steps around their blocks. A group written again later gets a new lane further along.
+
+**Section comments:** `section: Ethernet between levels from here` (Hebrew `קטע:`) draws a band over the levels of the blocks that follow, until `section: end` (`קטע: סוף`) or the next `section:`. The text sits in the band's top corner – left for English, right for Hebrew, following the writing direction – on its own line, clear of arrows; the band's border keeps a clear distance from blocks and arrows. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
+
+![Layout by levels: parallel starts, lanes, an empty level, side arrows and a section comment](docs/08_levels.png)
 
 **Hebrew:** when most of the text is Hebrew, the editor switches to right-to-left and right-aligned, a left-to-right flow becomes right-to-left, and the first answer is placed on the right. The **⇄ Auto / RTL / LTR** box next to the direction box lets you choose manually.
 
@@ -245,8 +279,11 @@ Manager signs
 
 - **Saving:** autosave with read-back verification, Library (Ctrl+O), History (20 snapshots per diagram), *Save as…* `.flowchart` files with your own file name, *Backup all*.
 - **Export without losing data:** real text in the diagram, PNG 2×/3×/4×, PDF (exact size, A4/A3, or A4 real size over several pages), SVG, `.mmd`.
+- **Reliable saving to disk:** the file is made first, then the Save window opens, so a failed export never leaves an empty file. If the chosen file is busy for a moment (antivirus, cloud sync), saving is tried again; if the folder keeps refusing, the file goes to your **Downloads** folder and a message says why. Each saved file is read back to check its size.
+- **Save folders:** each chart remembers its own folder – where it was last saved (any format) or the file it was opened from (**Open file**). The Save window starts there; saving somewhere else makes that the chart's folder from then on. A chart that was never saved starts in **Documents**. *Backup all* has its own folder. This is kept after the browser is closed.
+- **Fast typing in large charts:** the chart is checked once you pause typing (about a tenth of a second), not on every key.
 - **Mouse:** wheel zooms around the pointer, left-drag moves, double-click fits (on a ⊕ block: opens the sub-flow).
-- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, arrow routing, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
+- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
 
 ## Files
 
@@ -272,6 +309,20 @@ Manager signs
 | Ctrl+O | Library |
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
+
+## What's new in 2.9
+
+- **Layout by levels:** blocks are arranged by hierarchy (longest route from a start), side by side on each level, ordered to keep arrows from crossing; arrows to the next level go bottom → top with square bends; loops, skips and same-level arrows go side → side along their own lanes.
+- **Parallel starts** (`parallel:` / `במקביל:`), **empty levels** (`...`, `... 2`) to choose where a short branch has its gap, and **section comments** (`section:` … `section: end` / `קטע:` … `קטע: סוף`) drawn as bands.
+- **Groups are lanes across the flow**, one after another; lanes step around shared levels; a group written again gets a new lane.
+- **Section text placement:** in the band's corner (left for English, right for Hebrew), dragged above the band, or beside it (left / right) – one choice for the whole chart, saved with it.
+- **Fixed:** a new chart could open with a sub-flow expanded from the previous chart.
+
+## What's new in 2.8
+
+- **Each chart remembers its save folder** (last save, or the file it was opened from); new charts start in Documents; kept after the browser is closed. **Open file** now uses the browser's Open window.
+- **Faster typing in large charts** (about 10× less work per key) and lighter checking of sub-flows on the server.
+- **2.7.1 – export fix:** PNG, PDF and SVG exports no longer leave an empty file: the file is made before the Save window opens, a busy file is retried, a refusing folder falls back to Downloads, and a second click while exporting is ignored.
 
 ## What's new in 2.7
 
