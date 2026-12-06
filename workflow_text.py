@@ -43,6 +43,7 @@ JUMP_RE = re.compile(
     r"^(?:→|->|=>|⟶|go" + S + r"*to" + S + r"+|goto" + S + r"+|back" + S + r"+to" + S + r"+|return" + S + r"+to" + S + r"+|jump" + S + r"+to" + S + r"+"
     r"|חזור" + S + r"+ל-?|חזרה" + S + r"+ל-?|עבור" + S + r"+ל-?|מעבר" + S + r"+ל-?|לך" + S + r"+ל-?|חזרה" + S + r"+אל" + S + r"+|עבור" + S + r"+אל" + S + r"+)"
     + S + r"*(.+)$", re.I)
+BIDI_RE = re.compile(r"^(?:<->|<=>|↔|⟷|both" + S + r"*ways" + S + r"+(?:to" + S + r"+)?|הלוך" + S + r"+ושוב" + S + r"+ל-?|הלוך" + S + r"+ושוב" + S + r"+אל" + S + r"+)" + S + r"*(.+)$", re.I)   # "<-> step" = a two-way arrow
 IF_RE = re.compile(r"^(?:if|אם)" + S + r"+(.+)$", re.I)
 COLON_24 = re.compile(r"^([^:]{1,24}):" + S + r"*(.*)$")
 COLON_40 = re.compile(r"^([^:]{1,40}):" + S + r"*(.*)$")
@@ -78,6 +79,8 @@ MESSAGES = {
     "noteNoBlock": "Line {n}: this note is not under a block (indent it under the step it describes).",
     "entryNoStep": "Line {n}: the entry “{x}” must be followed by a step at the same indentation.",
     "entryDuplicate": "Line {n}: there is already an entry called “{x}” in this flow.",
+"bidiNotFound": "Line {n}: there is no step called “{x}” to connect both ways.",
+    "bidiNoSource": "Line {n}: there is no step above this two-way arrow to connect from.",
     "subEntryUnknown": "Line {n}: the sub-flow has no entry called “{x}” (add “in: {x}” before the step where it should start).",
     "parallelEmpty": "Line {n}: “parallel:” needs the paths that run side by side indented under it.",
     "sectionEmpty": "Line {n}: the comment “{x}” covers no blocks (put it before the first block it describes).",
@@ -101,9 +104,21 @@ def classify(raw: str) -> dict:
         return {"type": "skip", "n": min(20, max(1, int(sk.group(1)) if sk.group(1) else 1))}
     if PAR_RE.match(text):
         return {"type": "parallel"}
+    bi = BIDI_RE.match(text)
+    if bi:
+        return {"type": "bidi", "target": jtrim(bi.group(1))}
     j = JUMP_RE.match(text)
     if j:
         return {"type": "jump", "target": jtrim(j.group(1))}
+    # "Back: → Do B" / "חזור: -> תעשה B" in a sequence = a go-to from the step before, with "Back" as the arrow's text
+    lj = COLON_40.match(text)
+    if lj and norm(lj.group(1)) not in KW_LOOKUP and not NOTE_RE.match(text) and not ENTRY_RE.match(text):
+        bb = BIDI_RE.match(jtrim(lj.group(2)))
+        if bb:
+            return {"type": "bidi", "target": jtrim(bb.group(1)), "label": jtrim(lj.group(1))}
+        jj = JUMP_RE.match(jtrim(lj.group(2)))
+        if jj:
+            return {"type": "jump", "target": jtrim(jj.group(1)), "label": jtrim(lj.group(1))}
     kw_alone = KW_LOOKUP.get(re.sub(r"[.!:]$", "", norm(text), count=1))
     if kw_alone == "end":
         return {"type": "node", "shape": "end", "text": re.sub(r"^[a-z]", lambda m: m.group(0).upper(), text, count=1)}
@@ -130,7 +145,7 @@ def branch_label(text: str) -> dict | None:
         return None
     if norm(m.group(1)) in KW_LOOKUP:
         return None
-    if JUMP_RE.match(text):
+    if JUMP_RE.match(text) or BIDI_RE.match(text):
         return None
     return {"label": jtrim(m.group(1)), "rest": jtrim(m.group(2))}
 
@@ -392,8 +407,11 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                     else:
                         exits.extend(build(br["items"], ins, not entries))
                 entries = exits; continue
+            if it["type"] == "bidi":   # two-way: the path goes on
+                jumps.append({"bidi": True, "entries": [{**e, "label": it.get("label") or e.get("label") or ""} for e in entries], "target": it["target"], "line": it["line"]}); continue
             if it["type"] == "jump":
-                jumps.append({"entries": list(entries), "target": it["target"], "line": it["line"]}); entries = []; continue
+                ents = [{**e, "label": (e.get("label") + " · " + it["label"]) if e.get("label") else it["label"]} for e in entries] if it.get("label") else list(entries)
+                jumps.append({"entries": ents, "target": it["target"], "line": it["line"]}); entries = []; continue
             if not entries and nodes and not it.get("_first") and not (it.get("L") and it["L"].get("entries")):
                 issues.append({"level": "info", "code": "unreachable", "line": it["line"], "x": it["text"]})
             if it["type"] == "decision" or it.get("branches") is not None:
@@ -403,11 +421,16 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 exits: list[dict] = []
                 if not it["branches"]:
                     exits.append({"from": dn["id"]})
+                side_only = False
                 for br in (list(reversed(it["branches"])) if rtl else it["branches"]):
+                    if it.get("tree") and br["items"] and all(x["type"] == "bidi" for x in br["items"]):   # two-way lines under a step are not branches
+                        build(br["items"], [{"from": dn["id"], "label": br["label"]}]); side_only = True; continue
                     if not br["items"]:
                         exits.append({"from": dn["id"], "label": br["label"]})
                     else:
                         exits.extend(build(br["items"], [{"from": dn["id"], "label": br["label"]}]))
+                if side_only and not exits:
+                    exits.append({"from": dn["id"]})
                 entries = exits; continue
             n = add_node(it, it["shape"]); connect(entries, n["id"])
             entries = [] if it["shape"] == "end" else [{"from": n["id"]}]
@@ -429,7 +452,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
 
     entry_uses: list[dict] = []
     for jmp in jumps:
-        ej = ENTRY_JUMP_RE.match(jmp["target"])
+        ej = None if jmp.get("bidi") else ENTRY_JUMP_RE.match(jmp["target"])
         if ej:
             bn = norm(re.sub(r"^@" + S + "*", "", ej.group(1), count=1))
             blk = next((n for n in nodes if n.get("sub") and norm(n["sub"]["name"]) == bn), None)
@@ -450,19 +473,23 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         if not hit:
             ranked = sorted(({"c": c, "s": similarity(c["k"], t)} for c in cands), key=lambda r: -r["s"])
             best = ranked[0] if ranked else None
-            issues.append({"level": "error", "code": "jumpNotFound", "line": jmp["line"], "x": jmp["target"],
+            issues.append({"level": "error", "code": "bidiNotFound" if jmp.get("bidi") else "jumpNotFound", "line": jmp["line"], "x": jmp["target"],
                            "s": best["c"]["n"]["text"] if best and best["s"] > 0.35 else ""})
             continue
         if not jmp["entries"]:
-            issues.append({"level": "warn", "code": "jumpNoSource", "line": jmp["line"], "x": jmp["target"]})
+            issues.append({"level": "warn", "code": "bidiNoSource" if jmp.get("bidi") else "jumpNoSource", "line": jmp["line"], "x": jmp["target"]})
         for e in jmp["entries"]:
-            edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "jump": True, "gap": e.get("gap") or 0})
+            if jmp.get("bidi"):
+                if e["from"] != hit["n"]["id"]:
+                    edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "bidi": True})
+            else:
+                edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "jump": True, "gap": e.get("gap") or 0})
 
     # a step reached only by "go to" arrows (e.g. a sub-flow entered through its entries) is not unreachable after all
     has_in = {e["to"] for e in edges}
     issues[:] = [it for it in issues if not (it["code"] == "unreachable" and any(n["line"] == it["line"] and n["id"] in has_in for n in nodes))]
     # ---- 5. automatic start / end ovals ----
-    outgoing = {e["from"] for e in edges}
+    outgoing = {x for e in edges for x in ((e["from"], e["to"]) if e.get("bidi") else (e["from"],))}   # a two-way arrow counts at both ends
     for i, n in enumerate(nodes):
         if n["shape"] != "step":
             continue
@@ -547,7 +574,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         out.append("    end")
     fwd: dict[str, list[str]] = {}
     for e in edges:
-        if not e.get("jump"):
+        if not e.get("jump") and not e.get("bidi"):
             fwd.setdefault(e["from"], []).append(e["to"])
 
     def reaches(a: str, b: str) -> bool:
@@ -563,6 +590,8 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
 
     def arrow(e: dict) -> str:   # a longer arrow spans the empty levels
         g = e.get("gap") or 0
+        if e.get("bidi"):
+            return "<-->"
         return "-." + "." * g + "->" if e.get("jump") else "--" + "-" * g + ">"
 
     loops, layout, lv_edges = [], lay, []
@@ -573,7 +602,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         if e.get("jump") and reaches(e["to"], e["from"]):
             loops.append({"from": e["from"], "to": e["to"], "label": e["label"] or ""})
         else:
-            layout.append(line); lv_edges.append([e["from"], e["to"], e["label"] or "", e.get("gap") or 0, 1 if e.get("jump") else 0])
+            layout.append(line); lv_edges.append([e["from"], e["to"], e["label"] or "", e.get("gap") or 0, 2 if e.get("bidi") else 1 if e.get("jump") else 0])
     cls = {"start": [], "end": [], "decision": []}
     for n in nodes:
         if n["shape"] in cls:
@@ -626,7 +655,7 @@ def summary(result: dict) -> dict:
     names = {n["id"]: n["text"] for n in result.get("nodes", [])}
     return {
         "steps": [{"id": n["id"], "text": n["text"], "shape": n["shape"], "line": n["line"], **({"notes": n["notes"]} if n.get("notes") else {}), **({"entries": n["entries"]} if n.get("entries") else {})} for n in result.get("nodes", [])],
-        "arrows": [{"from": names.get(e["from"]), "to": names.get(e["to"]), "label": e["label"], "loop": bool(e.get("jump"))} for e in result.get("edges", [])],
+        "arrows": [{"from": names.get(e["from"]), "to": names.get(e["to"]), "label": e["label"], "loop": bool(e.get("jump")), "both_ways": bool(e.get("bidi"))} for e in result.get("edges", [])],
         "counts": {"steps": len(result.get("nodes", [])), "arrows": len(result.get("edges", [])), "loops": len(result.get("loops", []))},
     }
 
