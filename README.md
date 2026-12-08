@@ -177,7 +177,7 @@ The notes button in the diagram toolbar (next to the palette) shows or hides the
 - **Back up or on the same level → side to side.** Loops ("go back to…") leave from a side and enter a side along their own lanes; arrows between neighbours on the same level are straight.
 - **Never on top of each other.** A returning arrow never runs along another arrow. Where there is no free lane, the chart is widened (or the gap between rows grows) just as much as needed – also to make room for an arrow's text – and the columns stay straight and as symmetric as possible.
 - **On the shape itself.** Arrows end on the block's real outline. On a question (diamond) every arrow at the top or bottom uses its tip; several arrows at one tip join just before it.
-- Arrow labels (Yes / No) sit beside their line, not on it, clear of blocks and other labels.
+- **Arrow labels** (Yes / No, text on go-to arrows) sit in a clear spot: on no block and across no arrow. Each label is clearly closest to its own arrow; where other arrows run nearby, it moves to a spot where it can't be mistaken for theirs, and the chart makes room if needed. The answers of a question are labelled right next to the block they lead to.
 
 **Text on a go-to arrow:** put the text and a colon in front of the arrow – `Retry: → Check stock` (Hebrew `נסה שוב: -> בדיקת מלאי` or `נסה שוב: חזור לבדיקת מלאי`). This works as an answer under a question and as a line in a sequence, where it ends that sequence with a labelled arrow.
 
@@ -309,7 +309,7 @@ Manager signs
 - **Save folders:** each chart remembers its own folder – where it was last saved (any format) or the file it was opened from (**Open file**). The Save window starts there; saving somewhere else makes that the chart's folder from then on. A chart that was never saved starts in **Documents**. *Backup all* has its own folder. This is kept after the browser is closed.
 - **Fast typing in large charts:** the chart is checked once you pause typing (about a tenth of a second), not on every key.
 - **Mouse:** wheel zooms around the pointer, left-drag moves, double-click fits (on a ⊕ block: opens the sub-flow).
-- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
+- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing (bottom → top, no arrow on top of another, arrows on the real outline and on question tips), text on go-to arrows, two-way arrows, label placement, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
 
 ## Files
 
@@ -341,6 +341,7 @@ Manager signs
 - **Clear arrow rules:** every arrow going down a level (including skips and arrows across to another branch) runs from the bottom of its block to the top of the target by the shortest clear way; returning arrows never run on top of another arrow; the chart widens only as much as needed, also for arrow text, and stays as narrow and symmetric as possible.
 - **Text on go-to arrows:** `Retry: → step` (also in a sequence, and in Hebrew: `נסה שוב: -> שלב`).
 - **Two-way arrows:** `<-> step`, `↔ step`, `הלוך ושוב ל…`, with optional text in front; the path goes on, and existing arrows are never merged.
+- **Arrow labels:** always in a clear spot, never ambiguous, and a question's answers right next to the block they lead to.
 - **Arrows touch the shapes:** arrows on a question block use its tip; on rounded, data and input blocks they end on the real outline (no floating line ends). The start arrowhead of a two-way arrow no longer pokes into its block.
 - **Fixed:** with the app in Hebrew, arrow text in multi-page exports was drawn beside its background.
 - **Behind the scenes (2.9.8):** the program's source is split into readable files and every test runs with one command; the app itself is unchanged apart from the arrow fixes above.
