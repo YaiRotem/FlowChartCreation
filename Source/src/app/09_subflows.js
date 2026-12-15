@@ -15,11 +15,18 @@ const Subs = {
       .replace(/\s+/g, ' ')
       .trim();
   },
-  /** Facts about the shared sub-flows a document uses: from the server when connected, else from this browser's library. */
+  /**
+   * Facts about the shared sub-flows a document uses. The server only knows charts that were shared, so its answer is
+   * joined with this browser's library: for a shared chart (or a review) the server's version of a sub-flow counts, for a
+   * chart that was never shared the library's own version does.
+   */
   sharedFor(d) {
-    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === (d.sharedId || null))
-      return S.subCheck.shared || {};
-    return this.localShared(d, new Set([d.id]));
+    const local = this.localShared(d, new Set([d.id]));
+    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === (d.sharedId || null)) {
+      const server = S.subCheck.shared || {};
+      return d.sharedId || S.review ? { ...local, ...server } : { ...server, ...local };
+    }
+    return local;
   },
   /**
    * Checker results are pure functions of (text, options), and the same chart is checked several times per keystroke
@@ -144,7 +151,8 @@ const Subs = {
           const cur = (d.subLinks || {})[k] || {};
           d.subLinks = { ...(d.subLinks || {}), [k]: { ...cur, sid: v.id, srev: cur.srev != null ? cur.srev : v.rev } };
         }
-        const mine = this.docResult(d)
+        // compare the two checkers on the same facts (the library may know sub-flows that were never shared)
+        const mine = this.compile(src, { ...this.baseOpts(d), shared: r.shared || {} })
           .issues.map(i => [i.level, i.code, i.line].join(':'))
           .sort()
           .join('|');

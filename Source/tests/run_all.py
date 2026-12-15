@@ -65,6 +65,7 @@ def main():
         step(f'self-tests, app in {"English" if lang == "en" else "Hebrew"}, opened as a file', [PY, os.path.join(HERE, 'st.py'), 'file', lang])
     step('bilingual layout (EN/HE, 4 directions, both app languages)', [PY, os.path.join(HERE, 'bilingual.py'), B + '/'])
     srv.terminate()
+    step('saved charts and backups open through the server', [PY, os.path.join(HERE, 'open_on_server.py')])
     step('server, agent API and sub-flows in English and Hebrew', [PY, os.path.join(HERE, 'api_bilingual.py')])
     step('sub-flow rules on the server', [PY, os.path.join(HERE, 'sub_api.py')])
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])
