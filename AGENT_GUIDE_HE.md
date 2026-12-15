@@ -101,7 +101,7 @@ parallel:                       ← המסלולים המוזחים מתחילי
   Sensor A reads
   Sensor B reads
 Fuse data                       ← המסלולים מתחברים כאן
-section: Ethernet from here     ← פס הערה על הרמות שמתחת, עד "section: end" (בעברית: קטע: … / קטע: סוף)
+section: Ethernet from here     ← פס הערה על הרמות שמתחת, עד "section: end" (האחרון שנפתח) או "section: end <שם>"; קטעים יכולים לחפוף (בעברית: קטע: … / קטע: סוף)
 Data valid?
   Yes:
     Check range
@@ -111,7 +111,7 @@ Data valid?
     Log fault
 section: end
 Controller
-  Ethernet: <-> Sensor unit     ← חץ דו-כיווני (ראש בכל קצה) לשלב אחר, אפשר טקסט לפני (בעברית: הלוך ושוב ל…)
+  Ethernet: <-> Sensor unit     ← חץ דו-כיווני (ראש בכל קצה) לשלב אחר, אפשר טקסט לפני – לא לשאלות או לסיומים (בעברית: הלוך ושוב ל…)
 Compute                         ← הזרימה ממשיכה מ-Controller
 ```
 
