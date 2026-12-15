@@ -408,8 +408,17 @@ const App = {
           ['התחלות במקביל', '„במקביל:” ומתחתיו המסלולים, מוזחים', 'במקביל:\n  חיישן א\n  חיישן ב\nאיחוד נתונים'],
           ['רמה ריקה', '„...” (או „... 2”) – משאיר רמה ריקה במקום הזה', '  לא:\n    ...\n    רישום תקלה'],
           ['הערה לקטע', '„קטע: …” עד „קטע: סוף” – פס הערה על הרמות', 'קטע: מכאן תקשורת באתרנט'],
+          [
+            'קטעים חופפים',
+            '„קטע: סוף שם” מסיים את הקטע הזה; האחרים נשארים פתוחים',
+            'קטע: אתרנט\nהתחברות\nקטע: מוצפן\nשליחה\nקטע: סוף אתרנט'
+          ],
           ['טקסט על חץ חזרה', '„תווית:” לפני החזרה', '  תעשה C\n  חזור: -> תעשה B'],
-          ['חץ דו-כיווני', '„הלוך ושוב ל…” (או <->) והבלוק השני – המסלול ממשיך', '  אתרנט: הלוך ושוב ליחידת חיישן'],
+          [
+            'חץ דו-כיווני',
+            '„הלוך ושוב ל…” (או <->) ושלב אחר – קו כפול; לא שאלות או סיומים',
+            '  אתרנט: הלוך ושוב ליחידת חיישן'
+          ],
           ['קבוצה / מחלקה', '# שם (נתיב לאורך הזרימה)', '# מחסן'],
           ['תת-תהליך מקומי', 'בלוק + קטע „== שם ==” בסוף', 'תת-תהליך: אישור\n\n== אישור ==\nבדיקת הבקשה'],
           ['תת-תהליך משותף', 'תרשים נפרד, עם @', 'תת-תהליך: @אישור'],
@@ -450,8 +459,17 @@ const App = {
             '"section: …" until "section: end" – a band over those levels',
             'section: Ethernet from here on'
           ],
+          [
+            'Overlapping sections',
+            '"section: end Name" ends that one; the others stay open',
+            'section: Ethernet\nConnect\nsection: Encrypted\nSend\nsection: end Ethernet'
+          ],
           ['Text on a go-to arrow', '"label:" in front of the go-to', '  Do C\n  Back: → Do B'],
-          ['Two-way arrow', '"<->" (or ↔) and the other block – the path goes on', '  Ethernet: <-> Sensor unit'],
+          [
+            'Two-way arrow',
+            '"<->" (or ↔) and another step – a double line; not questions or ends',
+            '  Ethernet: <-> Sensor unit'
+          ],
           ['Group / department', '# name (a lane across the flow)', '# Warehouse'],
           [
             'Local sub-flow',
