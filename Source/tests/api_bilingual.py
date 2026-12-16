@@ -52,6 +52,8 @@ for lg, src0, add in [('en', BL.S[6]['en'], '\nPing: <-> Start'), ('he', BL.S[6]
 # 3. the same mistakes give the same problem in both languages (and a readable message)
 bad = [
     ('two-way to a missing step', 'Start\nController\n  Link: <-> Nowhere\nend: Done', 'התחלה\nבקר\n  קישור: הלוך ושוב לשום מקום\nסוף: הסתיים', 'bidiNotFound'),
+    ('two-way to a question', 'Start\nOK?\n  Ask: <-> Sensor\n  Yes: Run\n  No: Hold\nend: Done\nSensor', 'התחלה\nתקין?\n  שאל: הלוך ושוב לחיישן\n  כן: הפעלה\n  לא: המתנה\nסוף: הסתיים\nחיישן', 'bidiNotAllowed'),
+    ('two-way to an end', 'Start\nController\n  Link: <-> Done\nend: Done', 'התחלה\nבקר\n  קישור: הלוך ושוב להסתיים\nסוף: הסתיים', 'bidiNotAllowed'),
     ('two-way with no step before it', '<-> Start\nStart\nend: Done', 'הלוך ושוב להתחלה\nהתחלה\nסוף: הסתיים', 'bidiNoSource'),
     ('go-to a missing step', 'Start\nOK?\n  Yes: Go\n  No: → Strat', 'התחלה\nתקין?\n  כן: המשך\n  לא: חזור להתחלא', None),
     ('empty parallel', 'parallel:\nStart\nend: Done', 'במקביל:\nהתחלה\nסוף: הסתיים', 'parallelEmpty'),
@@ -84,6 +86,19 @@ for lg, cr, crname, ordr, sub, yes, no, ship, canc in [
     s, j = req('POST', '/api/agent/check', {'text': 'a\n' + ('sub: Revew' if lg == 'en' else 'תת-תהליך: סקירא') + '\n== ' + ('Review' if lg == 'en' else 'סקירה') + ' ==\nb'}, key=K)
     m = (j.get('problems') or [{}])[0].get('message', '')
     ok(('Review' if lg == 'en' else 'סקירה') in m, f'"did you mean" suggestion | {lg}: {m[:100]}')
+
+# 5. the same sub-flow used twice: blocks with their own names
+for lg, src, shared, ambig in [
+        ('en', 'Start\nsub: First = Review\nPack\nsub: Second = Review\nOK?\n  No: → Second\n  Yes: end: Done\n== Review ==\nRead', 'Start\nsub: One = @Credit check\n  Approved: Ship\n  Rejected: → One', 'Start\nsub: Review\nPack\nsub: Review\n→ Review\n== Review ==\nRead'),
+        ('he', 'התחלה\nתת-תהליך: ראשונה = סקירה\nאריזה\nתת-תהליך: שנייה = סקירה\nתקין?\n  לא: חזור לשנייה\n  כן: סוף: הסתיים\n== סקירה ==\nקריאה', 'התחלה\nתת-תהליך: אחת = @בדיקת אשראי\n  אושר: משלוח\n  נדחה: חזור לאחת', 'התחלה\nתת-תהליך: סקירה\nאריזה\nתת-תהליך: סקירה\nחזור לסקירה\n== סקירה ==\nקריאה')]:
+    s, a = req('POST', '/api/agent/check', {'text': src}, key=K)
+    ok(s == 200 and a['ok'] and not a.get('problems'), f'own names accepted | {lg}: ' + json.dumps(a.get('problems'), ensure_ascii=False)[:150])
+    s, c = req('POST', '/api/check', {'src': src, 'dir': 'TD'}); ok(s == 200 and not c['issues'], f'server check of own names | {lg}')
+    s, c = req('POST', '/api/check', {'src': shared, 'dir': 'TD'}); ok(s == 200 and not c['issues'] and len(c['shared']) == 1, f'own name for a shared sub-flow | {lg}: ' + json.dumps(c['issues'], ensure_ascii=False)[:150])
+    s, j = pub('names-' + lg, 'Names ' + lg, shared); s2, d = req('GET', '/api/diagrams/names-' + lg)
+    ok(s == 200 and any(v.get('id') == 'credit-' + lg for v in d.get('subLinks', {}).values()), f'named shared block is linked when saved | {lg}')
+    s, a = req('POST', '/api/agent/check', {'text': ambig}, key=K); m = (a.get('problems') or [{}])[0].get('message', '')
+    ok(a['ok'] and 'more than one block' in m and 'line 2' in m, f'ambiguous go-to explained | {lg}: {m[:140]}')
 
 srv.terminate()
 print(f'\nTOTAL {N[0]} checks, {len(FAILS)} failed'); sys.exit(1 if FAILS else 0)

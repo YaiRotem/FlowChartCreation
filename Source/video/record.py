@@ -195,7 +195,7 @@ async def main():
         durations = {}
 
         if want("01_title"):
-            durations["01_title"] = await card(rec, "01_title", "המדריך המלא – גרסה 2.8",
+            durations["01_title"] = await card(rec, "01_title", "המדריך המלא – גרסה " + (ROOT.parent / "VERSION").read_text().strip(),
                                                "תרשימי זרימה מטקסט פשוט · עברית ואנגלית · בלי אינטרנט", 3.6, size=38)
 
         await page.goto(APP)
@@ -304,6 +304,40 @@ async def main():
                 await page.keyboard.press("Backspace")
             await rec.wait_render(800, 0.6)
             durations["05_loop"] = rec.encode()
+
+        LEVELS_HE = "# שטח\nבמקביל:\n  חיישן א\n  חיישן ב\nקטע: קישור אתרנט\nשער\nאימות?\n  תקין:\n    שמירה\n    התראה\n  לא תקין:\n    ...\n    רישום שגיאה\nקטע: סוף\n# משרד\nסקירה\nסוף: הסתיים"
+        ARROWS_HE = "בקר\nקריאת נתונים\nהנתונים תקינים?\n  כן: חישוב\n  לא:\n    רישום שגיאה\nשליחה למפעיל\nסוף: הסתיים\nיחידת חיישן"
+        set_text = "(t) => { const e = document.getElementById('codeEditor'); e.value = t; e.dispatchEvent(new Event('input')); }"
+
+        if want("05b_levels"):
+            rec.begin("05b_levels")
+            rec.mainId = await page.evaluate("S.doc.id")
+            await rec.click("button[onclick='App.newDoc()']", settle=0.6)
+            await page.evaluate("S.settings.showGuide && App.togglePanel('guide')")
+            await page.evaluate(set_text, LEVELS_HE)
+            await page.wait_for_timeout(1500); await page.evaluate("View.fit()"); await page.wait_for_timeout(400)
+            await rec.hold(2.4)
+            await rec.ring("#diagramOutput g.fc-lane >> nth=0", pad=2); await rec.hold(2.6)
+            await rec.ring("#diagramOutput g.fc-band rect", pad=2); await rec.hold(2.6)
+            await rec.ring(None); await rec.hold(2.0)
+            durations["05b_levels"] = rec.encode()
+
+        if want("05c_arrows"):
+            rec.begin("05c_arrows")
+            await page.evaluate(set_text, ARROWS_HE)
+            await page.wait_for_timeout(1400); await page.evaluate("View.fit()"); await page.wait_for_timeout(400)
+            await rec.hold(2.2)
+            await caret_after(page, "רישום שגיאה")
+            await rec.key("Enter")
+            await rec.type("נסה שוב: -> קריאת נתונים")
+            await rec.wait_render(900, 0.4); await page.evaluate("View.fit()"); await rec.wait_render(300, 2.0)
+            await caret_after(page, "בקר")
+            await rec.key("Enter")
+            await rec.type("  אתרנט: הלוך ושוב ליחידת חיישן")
+            await rec.wait_render(900, 0.4); await page.evaluate("View.fit()"); await rec.wait_render(300, 3.0)
+            durations["05c_arrows"] = rec.encode()
+            await page.evaluate("(id) => App.openDoc(Docs.load(id))", rec.mainId)
+            await page.wait_for_timeout(1500); await page.evaluate("View.fit()"); await page.wait_for_timeout(300)
 
         if want("06_mouse"):
             rec.begin("06_mouse")

@@ -366,17 +366,19 @@ const Subs = {
     if (!b) return false;
     const el = $('subPop'),
       vp = $('canvasViewport').getBoundingClientRect();
-    el.innerHTML = `<div class="ttl">${b.shared ? '@' : ''}${Util.esc(b.name)}</div>
+    el.innerHTML = `<div class="ttl" dir="auto">${b.own ? Util.esc(b.own) + ' = ' : ''}${b.shared ? '@' : ''}${Util.esc(b.name)}</div>
       ${b.linked ? `<button class="btn sm" data-a="open"><svg class="i"><use href="#i-down"/></svg>${Util.esc(t('subOpen'))}</button>` : `<div class="note" style="margin:4px 0">${Util.esc(t('subNotDefined', { x: b.name }))}</div>`}
-      ${b.linked && !b.shared ? `<button class="btn sm" data-a="exp">${b.expanded ? '⊖ ' + Util.esc(t('subCollapse')) : '⊕ ' + Util.esc(t('subExpand'))}</button>` : ''}`;
+      ${b.linked && !b.shared ? `<button class="btn sm" data-a="exp">${b.expanded ? '⊖ ' + Util.esc(t('subCollapse')) : '⊕ ' + Util.esc(t('subExpand'))}</button>` : ''}
+      ${S.review || ed().readOnly ? '' : `<button class="btn sm" data-a="ren">✎ ${Util.esc(t('subRename'))}</button>`}`;
     el.style.left = Math.min(vp.width - 190, Math.max(6, x - vp.left)) + 'px';
-    el.style.top = Math.min(vp.height - 90, Math.max(6, y - vp.top + 8)) + 'px';
+    el.style.top = Math.min(vp.height - 125, Math.max(6, y - vp.top + 8)) + 'px';
     el.classList.remove('hidden');
     el.querySelectorAll('[data-a]').forEach(
       btn =>
         (btn.onclick = e => {
           e.stopPropagation();
-          btn.dataset.a === 'open' ? this.open(blockId) : this.toggleExpand(blockId);
+          if (btn.dataset.a === 'ren') this.rename(blockId);
+          else btn.dataset.a === 'open' ? this.open(blockId) : this.toggleExpand(blockId);
         })
     );
     return true;
@@ -384,6 +386,47 @@ const Subs = {
   hidePop() {
     const el = $('subPop');
     if (el) el.classList.add('hidden');
+  },
+  /** Text after giving a sub-flow block its own name ('' = none): its line, and every go-to line that leads to it. */
+  renamed(src, b, own) {
+    const lines = src.split('\n'),
+      ref = (b.shared ? '@' : '') + b.name,
+      shown = own || b.name;
+    const tail = (n, from, to) => {
+      const l = (lines[n - 1] || '').replace(/\t/g, '    ').trimEnd();
+      if (!l.endsWith(from)) return false;
+      lines[n - 1] = l.slice(0, l.length - from.length) + to;
+      return true;
+    };
+    if (!tail(b.line, b.raw, own ? own + ' = ' + ref : ref)) return null;
+    let gotos = 0;
+    for (const g of b.gotos)
+      if (
+        g.target !== (g.entry ? shown + ': ' + g.entry : shown) &&
+        tail(g.line, g.target, g.entry ? shown + ': ' + g.entry : shown)
+      )
+        gotos++;
+    return { src: lines.join('\n'), gotos };
+  },
+  async rename(blockId) {
+    this.hidePop();
+    const comp = S.compiledShown || S.compiled,
+      b = comp && comp.blockMap && comp.blockMap[blockId],
+      before = S.doc.src || '';
+    if (!b || S.review || ed().readOnly) return;
+    const v = await UI.prompt(t('subRenameTitle'), t('subRenameLabel', { x: b.name }), b.own || '');
+    if (v == null) return;
+    let own = v.replace(/\s+/g, ' ').trim();
+    if (own && !b.own && this.key(own) === this.key(b.name)) own = ''; // that is what it is called already
+    if (own === (b.own || '')) return;
+    if (own && (own.length > 60 || /[=<>:]|^@/.test(own) || !this.key(own))) return UI.toast(t('subRenameBad'), 'warn');
+    const plain = s => this.key(s).replace(/[?.!]$/, '');
+    if (own && b.others.some(x => plain(x) === plain(own))) return UI.toast(t('subRenameTaken', { x: own }), 'warn');
+    // someone else may have typed while the question was open: never edit a line that moved
+    const r = (S.doc.src || '') === before && this.renamed(before, b, own);
+    if (!r) return UI.toast(t('subRenameMoved'), 'warn');
+    this.applyText(r.src);
+    UI.toast(t(r.gotos ? 'subRenamedGoto' : 'subRenamed', { x: own || b.name, n: r.gotos }), 'ok');
   },
   /* ---------- tools: new / extract / link ---------- */
   async ask(title, defName, allowShared = true) {
@@ -725,7 +768,7 @@ const Updates = {
     if (!r || !Subs.validName(r.name, S.doc)) return;
     const src = S.doc.src || '';
     const re = new RegExp(
-      '^(\\s*(?:sub|תת תהליך|תת-תהליך|subprocess)\\s*:\\s*)@\\s*' +
+      '^(\\s*(?:sub|תת תהליך|תת-תהליך|subprocess)\\s*:\\s*(?:[^@=\\n][^=\\n]*=\\s*)?)@\\s*' +
         u.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
         '\\s*$',
       'gmi'

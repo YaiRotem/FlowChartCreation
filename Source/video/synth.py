@@ -1,8 +1,12 @@
-import sys, json, re, numpy as np, soundfile as sf
-sys.path.insert(0, '.')
+"""Speak video/script.py with the IsraWave Hebrew voice -> one .wav per scene + voice.json (timings).
+Voice files (not included): israwave.onnx + espeak-ng-data from github.com/thewh1teagle/israwave releases (v0.1.0).
+Usage: FCC_TTS=<folder with the voice files> python synth.py"""
+import os, sys, json, re, types, numpy as np, soundfile as sf
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.modules.setdefault('sounddevice', types.ModuleType('sounddevice'))   # israwave imports it for playback only
 from script import SCRIPT
 from israwave import IsraWave
-TT = '/tmp/claude-0/-home-claude/c080ee57-9b58-56ef-a5d3-219c0810583b/scratchpad/ttspk/'
+TT = os.path.join(os.environ.get('FCC_TTS', os.path.expanduser('~/tts')), '')
 tts = IsraWave(TT+'israwave.onnx', TT+'espeak-ng-data')
 SPLIT = r'(?<=[.!?:])\s+'
 GAP = 0.25

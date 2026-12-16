@@ -1535,6 +1535,53 @@ const Tests = {
         throw new Error('expanded: the entry arrow should go straight to "Manager signs"');
       return 'entry found, arrow labelled, typo suggested, expanded arrow lands on the entry step';
     });
+    add('Sub-flow used twice: own names, go-to and rename', async () => {
+      const src =
+        'Receive\nsub: First check = Check stock\nPack\nsub: Second check = Check stock\nDamaged?\n  Yes: → Second check\n  No: Ship\n\n== Check stock ==\nLook up\nin: Urgent\nCount\n';
+      const at = s => {
+        const r = Simple.compileDoc(s, { dir: 'TD' });
+        return {
+          r,
+          to: r.main.edges.filter(e => e.jump).map(e => r.main.nodes.find(n => n.id === e.to).line),
+          codes: r.issues.map(i => i.code).join()
+        };
+      };
+      let x = at(src);
+      if (x.codes || x.to.join() !== '4') throw new Error('go-to by own name: ' + JSON.stringify([x.to, x.codes]));
+      x = at(src.replace('→ Second check', '→ Second check: Urgent'));
+      if (x.codes || x.to.join() !== '4') throw new Error('entry by own name: ' + JSON.stringify([x.to, x.codes]));
+      const plain = src
+        .replace('First check = ', '')
+        .replace('Second check = ', '')
+        .replace('→ Second check', '→ Check stock');
+      x = at(plain);
+      if (x.codes !== 'jumpAmbiguous' || x.to.join() !== '2')
+        throw new Error('ambiguous go-to not reported: ' + x.codes);
+      const same = at(src.replace('First check', 'Second check'));
+      if (!same.codes.includes('subOwnTaken')) throw new Error('same name twice not reported');
+      const he = at(
+        'קבלה\nתת-תהליך: בדיקה ראשונה = מלאי\nאריזה\nתת-תהליך: בדיקה שנייה = מלאי\nפגום?\n  כן: חזור לבדיקה שנייה\n  לא: משלוח\n\n== מלאי ==\nספירה\n'
+      );
+      if (he.codes || he.to.join() !== '4') throw new Error('Hebrew names: ' + JSON.stringify([he.to, he.codes]));
+      // rename: the block's line and only the go-to lines that lead to it
+      const view = s => Simple.view(s, { ...Simple.compileDoc(s, { dir: 'TD' }), opts: { dir: 'TD' } }, [], []);
+      const blk = (s, line) => Object.values(view(s).blockMap).find(b => b.line === line);
+      const a = Subs.renamed(plain, blk(plain, 2), 'First check');
+      if (
+        !a ||
+        a.gotos !== 1 ||
+        !/Yes: → First check\n/.test(a.src) ||
+        !/\nsub: First check = Check stock\n/.test(a.src)
+      )
+        throw new Error('rename: ' + JSON.stringify(a));
+      const b = Subs.renamed(src, blk(src, 4), '');
+      if (!b || !/\nsub: Check stock\n/.test(b.src) || !/Yes: → Check stock\n/.test(b.src))
+        throw new Error('name removed: ' + JSON.stringify(b));
+      const el = await this.renderInto(view(src).code, 'default', view(src));
+      const texts = [...el.querySelectorAll('g.node')].map(g => g.textContent.replace(/\u2063/g, ''));
+      if (!texts.some(s => s.includes('Second check') && s.includes('Check stock'))) throw new Error('names not drawn');
+      return 'go-to and entry reach the named block, clashes reported, Hebrew, rename updates its go-to lines';
+    });
     add('Export never leaves an empty file', async () => {
       const mk = fail => {
         let n = 0,

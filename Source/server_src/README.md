@@ -1,4 +1,4 @@
-# FlowChartCreation 2.9.8 – user guide
+# FlowChartCreation 3.0.0 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
 
@@ -137,6 +137,7 @@ end: Order completed
 | `<-> step`, `↔ step`, `הלוך ושוב ל…` (optionally `Link: <-> step`) | two-way arrow (a head at each end) to another step; the path goes on below |
 | `end: …` / `סוף: …`, `data: …` / `נתונים: …`, `input: …` / `קלט: …` | end, database, input/output |
 | `sub: Name` + `== Name ==`, or `sub: @Name` | sub-flow block (see *Sub-flows* below) |
+| `sub: First check = Check stock` | the same, and this block has its own name (*First check*) for go-to lines |
 | `# Warehouse` | group – a lane across the flow for the following lines (`#` alone ends it) |
 | `// …` | comment (not drawn) |
 
@@ -235,7 +236,7 @@ Receive ack
 section: end                      ← ends "Encrypted" (the one opened last)
 ```
 
-A chart written before 2.9.8 that started a new section without ending the previous one now shows a warning, because the two sections overlap; add `section: end` above the new section if they should follow each other. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
+A chart written before 3.0 that started a new section without ending the previous one now shows a warning, because the two sections overlap; add `section: end` above the new section if they should follow each other. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
 
 ![Layout by levels: parallel starts, lanes, an empty level, side arrows and a section comment](docs/08_levels.png)
 
@@ -294,9 +295,31 @@ in: Urgent
 Manager signs
 ```
 
+**Using the same sub-flow more than once:** give each block its own name with `=` – `sub: own name = sub-flow`. A go-to then reaches exactly the block you mean.
+
+```
+Receive order
+sub: First check = Check stock
+Pack
+sub: Second check = Check stock
+Damaged?
+  Yes: → Second check             ← goes to the second block
+  No: Ship
+
+== Check stock ==                 ← written once, used by both blocks
+Look up item
+Count
+```
+
+- The block shows its own name, with the sub-flow's name in small text below. Both blocks open the same inner flow.
+- It works for shared sub-flows (`sub: Manager approval = @Approval`), in Hebrew (`תת-תהליך: בדיקה שנייה = בדיקת מלאי`), and together with entries (`→ Second check: Urgent`).
+- **Rename this block…** (click the block) gives or changes the name for you, and updates the go-to lines that lead to that block. Leave the name empty to go back to the sub-flow's own name.
+- If a go-to could mean more than one sub-flow block, or two blocks have the same name, a warning says so. Without names, a go-to reaches the first block.
+- Before the `=`, a name can't start with `@`. Use a name that no other block in the same flow has.
+
 **Viewing:**
 - **Double-click** a ⊕ block to open it; the **path bar** above the diagram (*Chart › Check stock*) and **Back** take you up again. Opening a shared sub-flow opens its own chart.
-- **Click** a block for *Open* / *Expand here* – *Expand here* shows the inner flow in place, inside a frame (click the frame title area to collapse).
+- **Click** a block for *Open* / *Expand here* / *Rename this block* – *Expand here* shows the inner flow in place, inside a frame (click the frame title area to collapse).
 - When editing together, everyone navigates on their own.
 
 **Depth:** sub-flows inside sub-flows are fine. The limit is 5 levels per chart; when you link a deeper one the limit is raised automatically (you'll see a notice), up to 20. The **Depth n/5** button on the path bar changes it. A sub-flow can never use itself, directly or through others – that is refused with the loop shown.
@@ -346,7 +369,11 @@ Manager signs
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
 
-## What's new in 2.9.3 – 2.9.8
+## Added after 3.0.0
+
+- **Names for sub-flow blocks:** `sub: First check = Check stock` – use the same sub-flow several times and send a go-to to exactly the block you mean; *Rename this block* in the app; a warning when a go-to could mean more than one sub-flow block.
+
+## What's new in 3.0 (since 2.9.2)
 
 - **Clear arrow rules:** every arrow going down a level (including skips and arrows across to another branch) runs from the bottom of its block to the top of the target by the shortest clear way; returning arrows never run on top of another arrow; the chart widens only as much as needed, also for arrow text, and stays as narrow and symmetric as possible.
 - **Text on go-to arrows:** `Retry: → step` (also in a sequence, and in Hebrew: `נסה שוב: -> שלב`).
@@ -357,7 +384,9 @@ Manager signs
 - **Arrow labels:** always in a clear spot, never ambiguous, and a question's answers right next to the block they lead to.
 - **Arrows touch the shapes:** arrows on a question block use its tip; on rounded, data and input blocks they end on the real outline (no floating line ends). The start arrowhead of a two-way arrow no longer pokes into its block.
 - **Fixed:** with the app in Hebrew, arrow text in multi-page exports was drawn beside its background.
-- **Behind the scenes (2.9.8):** the program's source is split into readable files and every test runs with one command; the app itself is unchanged apart from the arrow fixes above.
+- **Two-way arrows only between working blocks:** a two-way arrow to or from a question or an end is reported as an error.
+- **Arrow labels keep away from section and group names**, and section texts keep away from arrow labels.
+- **Behind the scenes:** the program's source is split into readable files, the checker and live-editing twins are guarded on every build, and every test runs with one command (see `BUILD.md` in the source).
 
 ## What's new in 2.9
 

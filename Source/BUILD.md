@@ -16,7 +16,7 @@ How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 | `src/engine/arrows.js` | Arrow drawing for charts written in Mermaid code, and the fallback. |
 | `src/engine/live.js` | Editing together (operational transform client). |
 | `server_src/` | Everything that ships next to the HTML: `server.py`, `workflow_text.py`, `fcc_mcp.py`, guides (README / AGENT_GUIDE, en + he), scripts, `docs/` pictures. |
-| `parity/` | The twin guards: `cases.json` (5106 checker cases, made by `gen_*.py`) compared by `run_js.js` + `compare.py`; `ot_parity.py` + `ot_run.js` compare the live-editing rules. |
+| `parity/` | The twin guards: `cases.json` (7006 checker cases, made by `gen_*.py`) compared by `run_js.js` + `compare.py`; `ot_parity.py` + `ot_run.js` compare the live-editing rules. |
 | `tests/` | The test set (`run_all.py` runs it all); `tests/dev/` keeps one-off development scripts for reference. |
 | `video/` | Scripts for the Hebrew tutorial video. |
 | `.prettierrc.json` | Code formatting (Prettier) for `src/`. |
@@ -30,7 +30,7 @@ python package.py      # dist/FlowChartCreation/ + CHECKSUMS.sha256 + dist/FlowC
 ```
 
 The build stops when the browser and Python twins disagree: the workflow checker (`simple.js` / `workflow_text.py`,
-5106 cases) and the live-editing rules (`live.js` / `server.py`, 4000 random cases). Change both sides together and
+7006 cases) and the live-editing rules (`live.js` / `server.py`, 4000 random cases). Change both sides together and
 add parity cases for new syntax (`parity/gen_levels.py` and friends).
 
 Formatting: `npx prettier --write "src/**/*.{js,css}"` (the build does not reformat).
@@ -49,10 +49,11 @@ It runs:
 
 | Test set | File | What it checks |
 |---|---|---|
-| build + twins | `build.py` | checker 5106/5106 and live editing 4000/4000 identical in browser and server |
+| build + twins | `build.py` | checker 7006/7006 and live editing 4000/4000 identical in browser and server |
 | file check | (built in) | every packaged file against `CHECKSUMS.sha256` |
 | self-tests ×4 | `st.py` | the in-app self-tests (the Self-test button), app in English and Hebrew, served and opened as a file |
 | bilingual layout | `bilingual.py` | every layout feature in English and Hebrew, 4 directions, both app languages: structure, server = browser, arrow rules, arrows on the real outline, labels, section text, editor path |
+| names for sub-flow blocks | `names_ui.py` | click a block, *Rename this block*, go-to lines follow; English and Hebrew |
 | server, bilingual | `api_bilingual.py` | publish / read / agent create in both languages, the same mistakes give the same problem, sub-flows with Hebrew names |
 | sub-flow rules | `sub_api.py` | shared links, loops refused, depth limits, in-use protection |
 | agents | `api_test.py` | agent keys, permissions, history, revoke / disable |
@@ -64,8 +65,19 @@ what differs (the version number and build date are ignored).
 
 Guide pictures: `python tests/docs_shots.py` (after build + package) refreshes `server_src/docs/`.
 
-## Video
+## Video (Hebrew tutorial)
 
-`video/record.py` films the app (Playwright, Hebrew UI) scene by scene; `video/synth.py` speaks `video/script.py` with
-the IsraWave Hebrew voice (model files `israwave.onnx` + `espeak-ng-data` are not included); `video/assemble.py` pads
-scenes to the narration, burns subtitles under the picture and writes the `.srt`.
+```
+# once: the IsraWave voice files (not included) from github.com/thewh1teagle/israwave/releases/tag/v0.1.0
+#   israwave.onnx  and  espeak-ng-data.tar.gz (unpack it) -> one folder, e.g. ~/tts
+pip install israwave soundfile numpy
+# a recording server with the packaged app and an agent called מתכנן (scene 11 uses it):
+#   copy dist/FlowChartCreation to /tmp/vrec/FlowChartCreation, then in that folder:
+#   python server.py agent add "מתכנן" > /tmp/vrec/agent.txt   and   python server.py --port 8765
+python video/record.py            # films every scene (Playwright, Hebrew UI) -> video/scenes/
+FCC_TTS=~/tts python video/synth.py   # speaks video/script.py -> one .wav per scene + voice.json
+python video/assemble.py          # pads scenes to the speech, adds subtitles -> FlowChartCreation_Tutorial_HE_v<VERSION>.mp4 + ext/*.srt
+```
+
+`video/script.py` holds each scene's Hebrew subtitle and the IPA the voice reads; sentences split at `. ! ? :`, so both
+columns must have the same number of sentences. `python video/record.py 05b_levels` re-films one scene only.

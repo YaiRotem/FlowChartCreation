@@ -443,6 +443,11 @@ const App = {
           ['קבוצה / מחלקה', '# שם (נתיב לאורך הזרימה)', '# מחסן'],
           ['תת-תהליך מקומי', 'בלוק + קטע „== שם ==” בסוף', 'תת-תהליך: אישור\n\n== אישור ==\nבדיקת הבקשה'],
           ['תת-תהליך משותף', 'תרשים נפרד, עם @', 'תת-תהליך: @אישור'],
+          [
+            'אותו תת-תהליך פעמיים',
+            '„שם = תת-תהליך” נותן לכל בלוק שם משלו עבור „חזור ל…”',
+            'תת-תהליך: בדיקה ראשונה = אישור\nתת-תהליך: בדיקה שנייה = אישור\nחזור לבדיקה שנייה'
+          ],
           ['כמה יציאות', 'שורות סוף: בתת-התהליך = תשובות', 'תת-תהליך: אישור\n  אושר: שליחה\n  נדחה: סוף: בוטל'],
           ['הערה', '// …', '// לא יוצג בתרשים']
         ]
@@ -498,6 +503,11 @@ const App = {
             'sub: Approval\n\n== Approval ==\nCheck request'
           ],
           ['Shared sub-flow', 'a separate chart, with @', 'sub: @Approval'],
+          [
+            'The same sub-flow, used twice',
+            '"name = sub-flow" gives each block its own name for go-to',
+            'sub: First check = Approval\nsub: Second check = Approval\n→ Second check'
+          ],
           [
             'Several exits',
             'the end: lines of the sub-flow = answers',
