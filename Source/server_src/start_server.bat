@@ -76,14 +76,14 @@ if not exist "%PYW%" set "PYW=%PYEXE%"
 set "FCC_ARGS=%*"
 echo Starting FlowChartCreation...
 start "" "%PYW%" server.py --open --tray %*
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$p=@(8765..8795); if($env:FCC_ARGS -match '--port[ =]+(\d+)'){$p=@([int]$matches[1])}; $end=(Get-Date).AddSeconds(15); while((Get-Date) -lt $end){ foreach($x in $p){ try{ $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 -Uri ('http://127.0.0.1:'+$x+'/api/health'); if($r.Content -match 'app'){exit 0} }catch{} }; Start-Sleep -Milliseconds 400 }; exit 1" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "if($env:FCC_ARGS -match '--data'){exit 0}; $end=(Get-Date).AddSeconds(25); while((Get-Date) -lt $end){ try{ $p=(Get-Content -Raw -LiteralPath 'charts\_app\running.json' -ErrorAction Stop | ConvertFrom-Json).port; $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri ('http://127.0.0.1:'+$p+'/api/health'); if($r.Content -match 'FlowChartCreation'){exit 0} }catch{}; Start-Sleep -Milliseconds 400 }; exit 1" >nul 2>nul
 if errorlevel 1 goto :noanswer
 popd
 exit /b 0
 
 :noanswer
 echo.
-echo The app did not answer within 15 seconds.
+echo The app did not answer within 25 seconds.
 if exist "server.log" (
     echo Last lines of server.log:
     echo ----------------------------------------
