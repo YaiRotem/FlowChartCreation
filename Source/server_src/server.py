@@ -40,6 +40,7 @@ import re
 import signal
 import socket
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
@@ -49,8 +50,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from chart_store import (CONTENT_KEYS, ID_RE, SECTION_TEXT, ChangedOnDisk, ChartStore, Entry, FormatError, PathError, clean_colors,  # noqa: E402
-                         clean_doc, clean_sub_links, parse_file, read_json, same_content, text_of, write_json)
+from chart_store import (CONTENT_KEYS, ID_RE, SECTION_TEXT, ChangedOnDisk, ChartStore, Entry, FormatError, PathError, clean_colors, disk_code,  # noqa: E402
+                         clean_doc, clean_sub_links, parse_file, read_json, safe_name, same_content, text_of, to_file, write_json)
 from workflow_text import DEPTH_CEILING, compile_doc, compile_workflow, hebrew_ratio, messages as wf_messages, norm as wf_norm, summary as wf_summary  # noqa: E402
 try:
     import fcc_names          # the name flowchartonlineviewer.local on the network
@@ -62,6 +63,17 @@ except Exception:  # noqa: BLE001
     fcc_tray = None           # type: ignore[assignment]
 
 APP = "FlowChartCreation"
+# Error codes: every error answer is {"error": English text, "code": one of these}. The app translates by code; never rename one.
+#   request    bad_request (the app sent something wrong)  bad_value (a field of a shared chart)  bad_id  bad_host  bad_origin  not_found
+#              owner_only  read_only  app_missing  busy
+#   charts     chart_not_found  version_not_found  conflict (changed since base_rev; "current")  live_editing (others edit it now; "live")
+#              too_long  in_use / in_use_shared / folder_in_use (a sub-flow; "used_by")  shared_limit  subflow_errors  local_chart  id_used  no_text
+#   folders    folder_bad  folder_deep  folder_not_found  folder_name (none given)  folder_exists  folder_into_itself
+#   disk       disk_full  file_locked (or no permission)  changed_on_disk  disk_error     (also save_error of live sessions, with too_long)
+#   live       live_ended (join again)  live_rejoin (out of step, join again)  live_full  live_limit
+#   agents     agent_key  agent_reason  agent_rate  agent_forbidden  agent_mermaid  text_errors ("problems")
+#   network    port_busy  network_failed     (network_error_code in /api/status)
+#   problems   (files in the library) empty  encoding  format  backup  big  unreadable  link  old_damaged  old_damaged_restored
 VERSION = "3.1.0"
 HERE = Path(__file__).resolve().parent
 HTML_FILE = HERE / "FlowChartCreation.html"
@@ -93,7 +105,9 @@ SAME_WORK = 600               # seconds: saves of the same person in this time a
 LIVE_MAX_HISTORY = 2000       # operations kept for late acknowledgements; older clients re-join
 LIVE_CLIENT_TIMEOUT = 45      # seconds without polling → editor removed from the list
 LIVE_POLL_WAIT = 25           # long-poll duration (seconds)
-LIVE_SAVE_DELAY = 1.5         # seconds of quiet before a live document is written to disk
+LIVE_SAVE_DELAY = 1.5         # seconds of quiet before a live document is written to disk …
+LIVE_SAVE_MAX = 2.7           # … and at the latest so long after the first change, also while typing goes on
+LIVE_RETRY = 4                # seconds between attempts while saving fails
 LIVE_MAX_CLIENTS = 50
 LIVE_MAX_DOCS = 200           # live sessions kept in memory at once
 LIVE_MAX_POLLS = 300          # simultaneous waiting connections (protects the server from being flooded)
@@ -283,7 +297,10 @@ class LiveDoc:
         self.editors_since_save: set[str] = set()
         self.save_timer: threading.Timer | None = None
         self.next_color = 0
+        self.work = secrets.token_hex(4)    # saves of one session within 10 minutes are one version
         self.disk_doc: dict | None = None   # the stored chart that the text was last in line with
+        self.dirty_since: float | None = None
+        self.save_error: str | None = None  # why the last save failed (see the error codes)
         self.by_owner = False               # a new chart of the owner (goes to the top folder)
 
     @property
@@ -330,7 +347,7 @@ def live_get(doc_id: str, init: dict | None = None, owner: bool = False) -> Live
             if not may_create(doc_id, owner):
                 return None
             if shared_count() >= MAX_SHARED:
-                raise LimitError(f"the server already holds {MAX_SHARED} shared diagrams – delete some first")
+                raise LimitError(f"the server already holds {MAX_SHARED} shared diagrams – delete some first", "shared_limit")
             ld = LiveDoc(doc_id, init["text"], init["meta"], init["code"])
             ld.dirty = True; ld.by_owner = owner
         else:
@@ -340,13 +357,14 @@ def live_get(doc_id: str, init: dict | None = None, owner: bool = False) -> Live
                 if not v.clients and not v.dirty:
                     del LIVE[k]
             if len(LIVE) >= LIVE_MAX_DOCS:
-                raise LimitError("too many live sessions at once – try again later")
+                raise LimitError("too many live sessions at once – try again later", "live_limit")
         LIVE[doc_id] = ld
         return ld
 
 
 class LimitError(Exception):
-    pass
+    def __init__(self, msg: str, code: str) -> None:
+        super().__init__(msg); self.code = code
 
 
 def shared_count() -> int:
@@ -379,13 +397,57 @@ def clean_meta(m: object, base: dict | None = None) -> dict:
 
 
 def live_schedule_save(ld: LiveDoc) -> None:
-    """Called with ld.cond held. Write the shared copy after a short quiet period."""
+    """Called with ld.cond held. Write the shared copy after a short quiet period, but never later than LIVE_SAVE_MAX."""
+    now = time.time()
     ld.dirty = True
+    if ld.dirty_since is None:
+        ld.dirty_since = now
     if ld.save_timer:
         ld.save_timer.cancel()
-    ld.save_timer = threading.Timer(LIVE_SAVE_DELAY, live_save, args=(ld,))
+    wait = ld.dirty_since + (LIVE_RETRY if ld.save_error else LIVE_SAVE_MAX) - now
+    ld.save_timer = threading.Timer(max(0.01, wait if ld.save_error else min(LIVE_SAVE_DELAY, wait)), live_save, args=(ld,))
     ld.save_timer.daemon = True
     ld.save_timer.start()
+
+
+def live_state(ld: LiveDoc, error: str | None) -> None:
+    """Caller holds ld.cond. Tell the editors whether their text is stored."""
+    if error != ld.save_error:
+        ld.save_error = error; ld.presence_rev += 1; ld.touch()
+
+
+def live_failed(ld: LiveDoc, error: str) -> None:
+    """Caller holds ld.cond. The text stays in the session and is tried again."""
+    live_state(ld, error)
+    ld.dirty_since = time.time()
+    live_schedule_save(ld)
+
+
+def live_flush(doc_id: str) -> str | None:
+    """Store the typing of a live session now; the session goes on. → None, or the code of the error."""
+    ld = LIVE.get(doc_id)
+    if not ld:
+        return None
+    live_save(ld)
+    return ld.save_error if ld.dirty else None
+
+
+def keep_text(ld: LiveDoc) -> None:
+    """Last resort, caller holds ld.cond: the session ends and its text cannot go into the chart any more. Write it to a file of its own."""
+    if not ld.dirty or (ld.disk_doc is not None and ld.text == text_of(ld.disk_doc)) or not ld.text.strip():
+        return
+    doc = {**clean_doc({**ld.meta, "src" if ld.meta.get("mode") == "simple" else "code": ld.text}), "id": ld.id}
+    name = f"{time.strftime('%Y-%m-%d %H-%M-%S')} {safe_name(doc['name'])[:50].rstrip(' .')}-{secrets.token_hex(2)}.flowchart"
+    for place in (STORE.history / "recovered", Path(tempfile.gettempdir()) / "FlowChartCreation_recovered"):
+        try:
+            place.mkdir(parents=True, exist_ok=True)
+            with open(place / name, "xb") as f:
+                f.write(to_file(doc, False)); f.flush(); os.fsync(f.fileno())
+            sys.stderr.write(f"LIVE TEXT KEPT: the last typing in “{doc['name']}” could not be saved in the chart. It is in {place / name}\n")
+            return
+        except OSError as e:
+            sys.stderr.write(f"{place}: {e}\n")
+    sys.stderr.write(f"LIVE TEXT of “{doc['name']}” could not be written to any file:\n{ld.text}\n")
 
 
 def live_absorb(ld: LiveDoc) -> bool:
@@ -433,21 +495,19 @@ def live_follow() -> None:
             with LOCK:
                 alive = live_absorb(ld)
         if not alive:
-            end_live(ld.id, flush=False)
+            end_live(ld.id)
 
 
-def end_live(doc_id: str, flush: bool) -> None:
+def end_live(doc_id: str) -> None:
+    """End the session (save it before this with live_flush). Text that still is not stored goes to a file of its own."""
     with LIVE_LOCK:
         ld = LIVE.pop(doc_id, None)
     if not ld:
         return
-    if flush:
-        if ld.save_timer:
-            ld.save_timer.cancel()
-        live_save(ld)
     with ld.cond:
         if ld.save_timer:
             ld.save_timer.cancel()
+        keep_text(ld)
         ld.dirty = False; ld.clients.clear(); ld.touch()
 
 
@@ -466,7 +526,10 @@ def live_save(ld: LiveDoc) -> None:
 
 def _live_save(ld: LiveDoc) -> None:
     with ld.cond, LOCK:
+        if ld.save_timer:
+            ld.save_timer.cancel()
         if ld.dirty and not live_absorb(ld):
+            keep_text(ld)
             ld.dirty = False
             return
         if not ld.dirty:
@@ -474,10 +537,9 @@ def _live_save(ld: LiveDoc) -> None:
         text, meta, code = ld.text, dict(ld.meta), ld.code
         editors = sorted(set(ld.editors_since_save) or {v["name"] for v in ld.clients.values()})
         author = ", ".join(editors)[:40]
-        ld.editors_since_save = set()
-        ld.dirty = False
-    if len(text) > MAX_CODE:
-        return
+        if len(text) > MAX_CODE:
+            return live_failed(ld, "too_long")
+        ld.dirty = False; ld.dirty_since = None
     simple = meta["mode"] == "simple"
     if not simple:
         code = text
@@ -495,8 +557,9 @@ def _live_save(ld: LiveDoc) -> None:
                     ld.disk_doc = dict(STORE.save({**current, "code": code}, keep_time=True).doc)
                 except OSError:
                     pass
+            ld.editors_since_save = set(); live_state(ld, None)
             return
-        doc = {"id": ld.id, "name": meta["name"], "code": code, "src": text if simple else None, "mode": meta["mode"],
+        doc = {"id": ld.id, "name": meta["name"], "code": code, "src": text if simple else (current or {}).get("src"), "mode": meta["mode"],
                "dir": meta["dir"], "textDir": meta["textDir"], "theme": meta["theme"], "bg": meta["bg"], "colors": meta.get("colors"), "showNotes": meta.get("showNotes") is not False, "sectionText": meta.get("sectionText") or "inside",
                "author": author or (current or {}).get("author") or "live", "rev": (current.get("rev", 0) + 1) if current else 1,
                "owner": (current or {}).get("owner") or ("human:" + (author or "live")),
@@ -508,19 +571,22 @@ def _live_save(ld: LiveDoc) -> None:
         except Exception as e:  # noqa: BLE001 – a check must never lose typing
             sys.stderr.write(f"sub-flow check skipped for {ld.id}: {e}\n")
         try:
-            commit_doc(ld.id, doc, current, {"type": "human", "name": author or "live"}, "live-edit", "", folder="" if ld.by_owner else FROM_PEOPLE)
+            commit_doc(ld.id, doc, current, {"type": "human", "name": author or "live"}, "live-edit", "", folder="" if ld.by_owner else FROM_PEOPLE, same_work="live:" + ld.work)
             ld.disk_doc = read_doc(ld.id)
+            ld.editors_since_save = set(); live_state(ld, None)
         except OSError as e:
             sys.stderr.write(f"live save failed for {ld.id}: {e}\n")
-            ld.dirty = True
-            ld.save_timer = threading.Timer(5, live_save, args=(ld,)); ld.save_timer.daemon = True; ld.save_timer.start()
+            live_failed(ld, disk_code(e))
 
 
 def live_save_all() -> None:
+    """The server stops: store everything; what cannot be stored goes to a file of its own."""
     for ld in list(LIVE.values()):
-        if ld.save_timer:
-            ld.save_timer.cancel()
         live_save(ld)
+        with ld.cond:
+            if ld.save_timer:
+                ld.save_timer.cancel()
+            keep_text(ld)
 
 
 # ----------------------------------------------------------------- storage
@@ -535,7 +601,7 @@ def public(doc: dict) -> dict:
     """A shared chart as other people get it: without links to charts they cannot see."""
     with LOCK:
         ok = {i for i, e in STORE.entries.items() if e.shared}
-    return {**{k: v for k, v in doc.items() if k not in ("shared", "folder")},
+    return {**{k: v for k, v in doc.items() if k not in ("shared", "folder")}, "src": doc.get("src") if doc.get("mode") == "simple" else None,
             "subLinks": {k: v for k, v in (doc.get("subLinks") or {}).items() if v.get("id") in ok}}
 
 
@@ -600,6 +666,8 @@ def audit_append(doc_id: str, entry: dict, instead_of: int | None = None) -> Non
         with open(p, "ab" if at is None else "r+b") as f:
             if at is not None:
                 f.seek(at)
+            elif f.tell() and p.read_bytes()[-1:] != b"\n":      # a full disk cut the last line
+                line = b"\n" + line
             f.write(line)
             if at is not None:
                 f.truncate()
@@ -622,11 +690,12 @@ def audit_read(doc_id: str, limit: int = 1000) -> list[dict]:
     return out
 
 
-def audit_public(doc_id: str) -> list[dict]:
-    """The audit entries that others may see: nothing about a Local chart, and nothing from the time a chart was Local."""
+def audit_public(doc_id: str, owner: bool = False) -> list[dict]:
+    """The audit entries that others may see: only of charts that are shared now, and nothing from the time a chart was Local.
+    The owner also gets those of deleted charts."""
     with LOCK:
         e = STORE.entries.get(doc_id)
-        if e and not e.shared:
+        if not e and not owner or e and not e.shared:
             return []
     entries = audit_read(doc_id)
     if not e and entries and entries[-1].get("local"):
@@ -650,8 +719,12 @@ def record(e: Entry, prev: dict | None, actor: dict, action: str, reason: str = 
     the time – saves of the same person within 10 minutes are kept as one version and one entry."""
     doc, run, base, now = e.doc, e.run, prev, time.time()
     go_on = bool(same_work and run and run.get("by") == same_work and 0 <= now - run.get("start", 0) < SAME_WORK and not e.viewed
-                 and run.get("last") == (prev or {}).get("rev") and run.get("shared") == e.shared)
+                 and run.get("last") == (prev or {}).get("rev") and run.get("shared") == e.shared
+                 and (prev or {}).get("mode") == doc.get("mode"))      # from simple text to Mermaid or back: always a version of its own
+    people = [x for x in actor["name"].split(", ") if x]
     if go_on:
+        if same_work.startswith("live:"):
+            people = list(dict.fromkeys((run.get("names") or []) + people)); actor = {**actor, "name": ", ".join(people)[:120]}
         base = STORE.version_read(e.id, run["base"]) if run.get("base") is not None else None
         action = run.get("action") or action
     elif prev and e.shared:
@@ -674,9 +747,9 @@ def record(e: Entry, prev: dict | None, actor: dict, action: str, reason: str = 
     except OSError as x:
         sys.stderr.write(f"AUDIT WRITE FAILED for {e.id}: {x}\n")
     if go_on:
-        run["last"] = doc["rev"]
+        run["last"] = doc["rev"]; run["names"] = people
     else:
-        e.run = {"by": same_work, "start": now, "base": (prev or {}).get("rev"), "last": doc["rev"], "shared": e.shared, "action": action} if same_work else None
+        e.run = {"by": same_work, "start": now, "base": (prev or {}).get("rev"), "last": doc["rev"], "shared": e.shared, "action": action, "names": people} if same_work else None
     e.viewed = False
     STORE.state_save(e)
     return entry
@@ -999,12 +1072,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-    def _err(self, status: int, msg: str, **extra) -> None:
-        self._send(status, {"error": msg, **extra})
+    def _err(self, status: int, code: str, msg: str, **extra) -> None:
+        self._send(status, {"error": msg, "code": code, **extra})
 
     def _disk_err(self, e: OSError) -> None:
         sys.stderr.write(f"could not save: {e}\n")
-        self._err(500, f"could not save: {e.strerror or e}" if self.owner else "could not save on the server")   # no paths for others
+        self._err(500, disk_code(e), f"could not save: {e.strerror or e}" if self.owner else "could not save on the server")   # no paths for others
+
+    def _unsaved(self, doc_id: str) -> bool:
+        """Store what was typed in the live session before its chart is changed another way. True: that failed, and the answer was sent."""
+        code = live_flush(doc_id)
+        if code:
+            self._err(500, code, "the text typed in the live session could not be saved yet – nothing was changed")
+        return bool(code)
 
     @property
     def owner(self) -> bool:
@@ -1038,7 +1118,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _guard(self, write: bool) -> bool:
         if not self._host_ok():
-            self._err(421, "unknown host name – open the app with the address that the server window shows "
+            self._err(421, "bad_host", "unknown host name – open the app with the address that the server window shows "
                            "(or start the server with --allow-host <name>)")
             return False
         if write:
@@ -1047,17 +1127,17 @@ class Handler(BaseHTTPRequestHandler):
             if origin is not None:
                 o = urlparse(origin.strip().lower())
                 if origin.strip().lower() == "null" or o.netloc != host:
-                    self._err(403, "request from another website refused")
+                    self._err(403, "bad_origin", "request from another website refused")
                     return False
             elif not urlparse(self.path).path.startswith("/api/agent/"):
                 # People change diagrams through the app in a browser (which always sends Origin). Programs – including
                 # agents – must use /api/agent/ with their key, so their permissions and audit trail apply.
-                self._err(403, "changes must come from the app in a browser; agents must use /api/agent/ with their key")
+                self._err(403, "bad_origin", "changes must come from the app in a browser; agents must use /api/agent/ with their key")
                 return False
             if self.command in ("POST", "PUT"):
                 ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                 if ctype != "application/json":
-                    self._err(415, "Content-Type must be application/json")
+                    self._err(415, "bad_request", "Content-Type must be application/json")
                     return False
         return True
 
@@ -1080,16 +1160,16 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 return self._send(200, HTML_FILE.read_bytes(), "text/html; charset=utf-8")
             except OSError:
-                return self._err(500, f"{HTML_FILE.name} not found next to server.py")
+                return self._err(500, "app_missing", f"{HTML_FILE.name} not found next to server.py")
         if path == "/favicon.ico":
             self.send_response(204); self.end_headers(); return
         m = re.match(r"^/docs/([a-z0-9_]{1,40})\.png$", path)   # pictures for the guides shown inside the app
         if m:
             f = HERE / "docs" / f"{m.group(1)}.png"
             try:
-                return self._send(200, f.read_bytes(), "image/png") if f.is_file() else self._err(404, "not found")
+                return self._send(200, f.read_bytes(), "image/png") if f.is_file() else self._err(404, "not_found", "not found")
             except OSError:
-                return self._err(404, "not found")
+                return self._err(404, "not_found", "not found")
         if path == "/api/health":
             own = {"owner": True, "instance": instance_id()} if self.owner else {"owner": False}
             return self._send(200, {"app": APP, "version": VERSION, "read_only": CFG.read_only, "live": True,
@@ -1105,17 +1185,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"used_by": SubResolver().used_by(m.group(1))})
         m = re.match(r"^/api/diagrams/([a-z0-9-]{1,64})/audit$", path)
         if m:
-            return self._send(200, {"entries": audit_public(m.group(1))})
+            return self._send(200, {"entries": audit_public(m.group(1), self.owner)})
         m = re.match(r"^/api/diagrams/([a-z0-9-]{1,64})/versions/(\d{1,9})$", path)
         if m:
             v = version_read(m.group(1), int(m.group(2)))
-            return self._send(200, v) if v else self._err(404, "version not kept")
+            return self._send(200, v) if v else self._err(404, "version_not_found", "version not kept")
         if path == "/api/audit":
             q = parse_qs(urlparse(self.path).query); who = (q.get("agent", [""])[0] or "").strip()
             entries = []
             for f in (STORE.history / "audit").glob("*.jsonl"):
                 if ID_RE.match(f.stem):
-                    entries += [e for e in audit_public(f.stem) if not who or (e.get("actor", {}).get("type") == "agent" and e["actor"].get("name") == who)]
+                    entries += [e for e in audit_public(f.stem, self.owner) if not who or (e.get("actor", {}).get("type") == "agent" and e["actor"].get("name") == who)]
             entries.sort(key=lambda e: e.get("time") or 0, reverse=True)
             return self._send(200, {"entries": entries[:500]})
         if path.startswith("/api/agent/"):
@@ -1123,20 +1203,20 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/api/diagrams/"):
             doc_id = self._doc_id(path)
             if not doc_id:
-                return self._err(400, "invalid id")
+                return self._err(400, "bad_id", "invalid id")
             d = read_doc(doc_id)
-            return self._send(200, public(d)) if d else self._err(404, "not found")
+            return self._send(200, public(d)) if d else self._err(404, "not_found", "not found")
         m = re.match(r"^/api/live/([a-z0-9-]{1,64})/poll$", path)
         if m:
             return self._live_poll(m.group(1))
-        self._err(404, "not found")
+        self._err(404, "not_found", "not found")
 
     # -- live editing
     def _live_poll(self, doc_id: str) -> None:
         global POLLS
         with POLLS_LOCK:
             if POLLS >= LIVE_MAX_POLLS:
-                return self._err(503, "server busy – retrying")
+                return self._err(503, "busy", "server busy – retrying")
             POLLS += 1
         try:
             self._live_poll_inner(doc_id)
@@ -1154,18 +1234,18 @@ class Handler(BaseHTTPRequestHandler):
         cid, rev, mrev, prev = q.get("cid", [""])[0], qint("rev"), qint("mrev"), qint("prev")
         ld = LIVE.get(doc_id)
         if not ld:
-            return self._err(410, "live session ended – join again")
+            return self._err(410, "live_ended", "live session ended – join again")
         deadline = time.time() + LIVE_POLL_WAIT
         with ld.cond:
             if cid not in ld.clients:
-                return self._err(410, "not joined – join again")
+                return self._err(410, "live_ended", "not joined – join again")
             if rev < ld.base or rev > ld.rev:
-                return self._err(409, "out of date – join again")
+                return self._err(409, "live_rejoin", "out of date – join again")
             while True:
                 ld.clients[cid]["seen"] = time.time()
                 ld.prune()
                 if cid not in ld.clients:
-                    return self._err(410, "not joined – join again")
+                    return self._err(410, "live_ended", "not joined – join again")
                 if ld.rev > rev or ld.meta_rev != mrev or ld.presence_rev != prev:
                     break
                 left = deadline - time.time()
@@ -1173,7 +1253,7 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 ld.cond.wait(min(left, 5))
             ops = ld.history[rev - ld.base:]
-            res = {"rev": ld.rev, "ops": ops, "mrev": ld.meta_rev, "prev": ld.presence_rev, "people": ld.people()}
+            res = {"rev": ld.rev, "ops": ops, "mrev": ld.meta_rev, "prev": ld.presence_rev, "people": ld.people(), "save_error": ld.save_error}
             if ld.meta_rev != mrev:
                 res["meta"] = ld.meta
         self._send(200, res)
@@ -1193,59 +1273,59 @@ class Handler(BaseHTTPRequestHandler):
             return self._check()
         m = re.match(r"^/api/live/([a-z0-9-]{1,64})/(join|op|sel|meta|code|leave)$", path)
         if not m:
-            return self._err(404, "not found")
+            return self._err(404, "not_found", "not found")
         doc_id, action = m.group(1), m.group(2)
         if CFG.read_only:
-            return self._err(403, "server is read-only")
+            return self._err(403, "read_only", "server is read-only")
         try:
             body = self._read_json()
         except (ValueError, UnicodeDecodeError) as e:
-            return self._err(400, f"invalid JSON: {e}")
+            return self._err(400, "bad_request", f"invalid JSON: {e}")
         if not isinstance(body, dict):
-            return self._err(400, "body must be a JSON object")
+            return self._err(400, "bad_request", "body must be a JSON object")
         if action == "join":
             return self._live_join(doc_id, body)
         ld = LIVE.get(doc_id)
         cid = body.get("cid")
         if not ld:
-            return self._err(410, "live session ended – join again")
+            return self._err(410, "live_ended", "live session ended – join again")
         with ld.cond:
             if cid not in ld.clients:
-                return self._err(410, "not joined – join again")
+                return self._err(410, "live_ended", "not joined – join again")
             ld.clients[cid]["seen"] = time.time()
             if action == "leave":
                 del ld.clients[cid]; ld.presence_rev += 1; ld.touch()
-                return self._send(200, {"ok": True})
+                return self._send(200, {"ok": True, "save_error": ld.save_error})
             if action == "sel":
                 sel = body.get("sel")
                 if isinstance(sel, list) and len(sel) == 2 and all(isinstance(x, int) and 0 <= x <= len(ld.units) for x in sel):
                     ld.clients[cid]["sel"] = sel; ld.presence_rev += 1; ld.touch()
-                return self._send(200, {"ok": True})
+                return self._send(200, {"ok": True, "save_error": ld.save_error})
             if action == "meta":
                 ld.meta = clean_meta(body.get("meta"), ld.meta); ld.meta_rev += 1
                 live_schedule_save(ld); ld.touch()
-                return self._send(200, {"ok": True, "mrev": ld.meta_rev})
+                return self._send(200, {"ok": True, "mrev": ld.meta_rev, "save_error": ld.save_error})
             if action == "code":
                 code, at = body.get("code"), body.get("rev")
                 if isinstance(code, str) and code.strip() and len(code) <= MAX_CODE and at == ld.rev:
                     ld.code = code; ld.code_rev = at; live_schedule_save(ld)
-                return self._send(200, {"ok": True})
+                return self._send(200, {"ok": True, "save_error": ld.save_error})
             # action == "op"
             seq = body.get("seq")
             if isinstance(seq, int) and seq <= ld.clients[cid].get("seq", 0):
-                return self._send(200, {"ok": True, "rev": ld.rev, "dup": True})   # a retry of an op we already have
+                return self._send(200, {"ok": True, "rev": ld.rev, "dup": True, "save_error": ld.save_error})   # a retry of an op we already have
             rev = body.get("rev")
             if not isinstance(rev, int) or rev < ld.base or rev > ld.rev:
-                return self._err(409, "out of date – join again")
+                return self._err(409, "live_rejoin", "out of date – join again")
             try:
                 op = check_op(body.get("op"))
                 for h in ld.history[rev - ld.base:]:
                     op, _ = transform(op, h["op"])
                 units = apply_op(ld.units, op)
             except OpError as e:
-                return self._err(409, f"operation rejected ({e}) – join again")
+                return self._err(409, "live_rejoin", f"operation rejected ({e}) – join again")
             if len(units) > MAX_CODE:
-                return self._err(413, f"text too long (max {MAX_CODE} characters)")
+                return self._err(413, "too_long", f"text too long (max {MAX_CODE} characters)")
             ld.units = units
             ld.history.append({"op": op, "cid": cid}); ld.rev += 1
             ld.editors_since_save.add(ld.clients[cid]["name"])
@@ -1258,7 +1338,7 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(sel, list) and len(sel) == 2 and all(isinstance(x, int) and 0 <= x <= len(ld.units) for x in sel):
                 ld.clients[cid]["sel"] = sel; ld.presence_rev += 1
             live_schedule_save(ld); ld.touch()
-            return self._send(200, {"ok": True, "rev": ld.rev})
+            return self._send(200, {"ok": True, "rev": ld.rev, "save_error": ld.save_error})
 
     def _live_join(self, doc_id: str, body: dict) -> None:
         name = body.get("name") if isinstance(body.get("name"), str) else ""
@@ -1272,13 +1352,13 @@ class Handler(BaseHTTPRequestHandler):
         try:
             ld = live_get(doc_id, init, self.owner)
         except LimitError as e:
-            return self._err(507, str(e))
+            return self._err(507, e.code, str(e))
         if not ld:
-            return self._err(404, "diagram not found – share it first")
+            return self._err(404, "chart_not_found", "diagram not found – share it first")
         with ld.cond:
             ld.prune()
             if len(ld.clients) >= LIVE_MAX_CLIENTS:
-                return self._err(429, "too many editors in this diagram")
+                return self._err(429, "live_full", "too many editors in this diagram")
             cid = os.urandom(8).hex()
             used = {v["color"] for v in ld.clients.values()}
             color = next((c for c in PALETTE if c not in used), PALETTE[ld.next_color % len(PALETTE)])
@@ -1289,7 +1369,7 @@ class Handler(BaseHTTPRequestHandler):
                 live_schedule_save(ld)
             ld.touch()
             res = {"cid": cid, "color": color, "text": ld.text, "rev": ld.rev, "meta": ld.meta, "mrev": ld.meta_rev,
-                   "prev": ld.presence_rev, "people": ld.people()}
+                   "prev": ld.presence_rev, "people": ld.people(), "save_error": ld.save_error}
         self._send(200, res)
 
     # -- sub-flow check for the app (the server's verdict + facts about shared sub-flows)
@@ -1297,9 +1377,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self._read_json()
         except (ValueError, UnicodeDecodeError) as e:
-            return self._err(400, f"invalid JSON: {e}")
+            return self._err(400, "bad_request", f"invalid JSON: {e}")
         if not isinstance(body, dict) or not isinstance(body.get("src"), str) or len(body["src"]) > MAX_CODE:
-            return self._err(422, "src must be workflow text")
+            return self._err(422, "bad_request", "src must be workflow text")
         self_id = body.get("selfId") if isinstance(body.get("selfId"), str) and ID_RE.match(body["selfId"]) else None
         doc = {"mode": "simple", "src": body["src"], "dir": body.get("dir") if body.get("dir") in DIRS else "TD",
                "textDir": body.get("textDir") if body.get("textDir") in ("auto", "rtl", "ltr") else "auto",
@@ -1315,27 +1395,30 @@ class Handler(BaseHTTPRequestHandler):
     # -- versions
     def _restore(self, doc_id: str) -> None:
         if CFG.read_only:
-            return self._err(403, "server is read-only")
+            return self._err(403, "read_only", "server is read-only")
         try:
             body = self._read_json()
         except (ValueError, UnicodeDecodeError) as e:
-            return self._err(400, f"invalid JSON: {e}")
+            return self._err(400, "bad_request", f"invalid JSON: {e}")
         rev = body.get("rev") if isinstance(body, dict) else None
         who = (body.get("author") if isinstance(body, dict) and isinstance(body.get("author"), str) else "") .strip()[:40] or "anonymous"
         if not isinstance(rev, int):
-            return self._err(422, "rev must be a number")
-        end_live(doc_id, flush=True)
+            return self._err(422, "bad_request", "rev must be a number")
+        if self._unsaved(doc_id):
+            return
         with LOCK:
             current, old = read_doc(doc_id), version_read(doc_id, rev)
+            old = STORE.version_read(doc_id, rev) if old else None
             if not current or not old:
-                return self._err(404, "diagram or version not found")
+                return self._err(404, "version_not_found", "diagram or version not found")
             now = time.time()
-            doc = {**old, "subLinks": {**hidden_links(current), **(old.get("subLinks") or {})}, "id": doc_id, "rev": current.get("rev", 0) + 1, "updated": now, "author": who,
+            doc = {**{k: v for k, v in old.items() if k != "shared"}, "subLinks": {**hidden_links(current), **(old.get("subLinks") or {})}, "id": doc_id, "rev": current.get("rev", 0) + 1, "updated": now, "author": who,
                    "owner": current.get("owner") or old.get("owner"), "created": current.get("created", now)}
             try:
                 commit_doc(doc_id, doc, current, {"type": "human", "name": who}, "restore", f"restored version {rev}")
             except OSError as e:
                 return self._disk_err(e)
+        end_live(doc_id)
         self._send(200, meta(doc))
 
     # -- agents
@@ -1344,7 +1427,7 @@ class Handler(BaseHTTPRequestHandler):
         key = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
         hit = agent_by_key(key)
         if not hit:
-            self._err(401, "unknown or missing agent key (header: Authorization: Bearer <key>)")
+            self._err(401, "agent_key", "unknown or missing agent key (header: Authorization: Bearer <key>)")
             return None
         return hit
 
@@ -1378,11 +1461,11 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/api/agent/diagrams/([a-z0-9-]{1,64})$", path)
         if m:
             d = read_doc(m.group(1))
-            return self._send(200, self._agent_doc_view(name, a, d, True)) if d else self._err(404, "diagram not found")
+            return self._send(200, self._agent_doc_view(name, a, d, True)) if d else self._err(404, "chart_not_found", "diagram not found")
         m = re.match(r"^/api/agent/diagrams/([a-z0-9-]{1,64})/history$", path)
         if m:
             return self._send(200, {"entries": [{k: e.get(k) for k in ("when", "rev", "actor", "action", "reason", "summary")} for e in audit_public(m.group(1))][-100:]})
-        self._err(404, "not found")
+        self._err(404, "not_found", "not found")
 
     def _agent_write(self, path: str) -> None:
         hit = self._agent()
@@ -1392,31 +1475,31 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self._read_json()
         except (ValueError, UnicodeDecodeError) as e:
-            return self._err(400, f"invalid JSON: {e}")
+            return self._err(400, "bad_request", f"invalid JSON: {e}")
         if not isinstance(body, dict):
-            return self._err(400, "body must be a JSON object")
+            return self._err(400, "bad_request", "body must be a JSON object")
         if path == "/api/agent/check" and self.command == "POST":
             text = body.get("text")
             if not isinstance(text, str) or len(text) > MAX_CODE:
-                return self._err(422, f"text must be a string of at most {MAX_CODE} characters")
+                return self._err(422, "bad_request", f"text must be a string of at most {MAX_CODE} characters")
             direction = body.get("direction") if body.get("direction") in DIRS else "TD"
             f = {"text": text, "dir": direction, "textDir": body.get("text_direction") if body.get("text_direction") in ("auto", "rtl", "ltr") else "auto", "name": ""}
             r, probs = self._agent_compile(f)
             return self._send(200, {"ok": r["ok"] and not r.get("empty"), "problems": probs, "understood": wf_summary(r)})
         if CFG.read_only:
-            return self._err(403, "server is read-only")
+            return self._err(403, "read_only", "server is read-only")
         reason = body.get("reason")
         if not isinstance(reason, str) or not reason.strip():
-            return self._err(422, "reason is required: say in a sentence why you are making this change")
+            return self._err(422, "agent_reason", "reason is required: say in a sentence why you are making this change")
         reason = re.sub(r"[\x00-\x08\x0b-\x1f]", " ", reason).strip()[:500]
         if not agent_rate_ok(name):
-            return self._err(429, f"too many changes – at most {AGENT_RATE} per minute")
+            return self._err(429, "agent_rate", f"too many changes – at most {AGENT_RATE} per minute")
         if path == "/api/agent/diagrams" and self.command == "POST":
             return self._agent_create(name, body, reason)
         m = re.match(r"^/api/agent/diagrams/([a-z0-9-]{1,64})$", path)
         if m and self.command == "PUT":
             return self._agent_update(name, a, m.group(1), body, reason)
-        self._err(404, "not found")
+        self._err(404, "not_found", "not found")
 
     def _agent_fields(self, body: dict, base: dict | None) -> tuple[dict | None, str | None]:
         """Validate the fields an agent may set; returns the new diagram values or an error message."""
@@ -1453,18 +1536,18 @@ class Handler(BaseHTTPRequestHandler):
     def _agent_create(self, name: str, body: dict, reason: str) -> None:
         f, err = self._agent_fields(body, None)
         if err:
-            return self._err(422, err)
+            return self._err(422, "too_long" if "too long" in err else "bad_value", err)
         doc_id = "a-" + format(int(time.time() * 1000), "x")[-8:] + "-" + secrets.token_hex(3)
         r, probs = self._agent_compile(f, doc_id)
         if not r["ok"] or r.get("empty"):
-            return self._err(422, "the workflow text has errors – fix them and try again", problems=probs)
+            return self._err(422, "text_errors", "the workflow text has errors – fix them and try again", problems=probs)
         now = time.time()
         doc = {"id": doc_id, "name": f["name"], "code": r["code"], "src": f["text"], "mode": "simple", "dir": f["dir"], "textDir": f["textDir"],
                "theme": "dark", "bg": "dark", "author": f"{name} (agent)", "owner": "agent:" + name, "rev": 1, "created": now, "updated": now,
                "subLinks": r["subLinks"], "depthLimit": r["depthLimit"]}
         with LOCK:
             if shared_count() >= MAX_SHARED:
-                return self._err(507, f"the server already holds {MAX_SHARED} shared diagrams")
+                return self._err(507, "shared_limit", f"the server already holds {MAX_SHARED} shared diagrams")
             try:
                 commit_doc(doc_id, doc, None, {"type": "agent", "name": name}, "create", reason, folder=FROM_AGENTS)
             except OSError as e:
@@ -1476,21 +1559,21 @@ class Handler(BaseHTTPRequestHandler):
     def _agent_update(self, name: str, a: dict, doc_id: str, body: dict, reason: str) -> None:
         base_rev = body.get("base_rev")
         if not isinstance(base_rev, int):
-            return self._err(422, "base_rev is required: the rev you read with get_workflow (protects other people's newer changes)")
+            return self._err(422, "bad_request", "base_rev is required: the rev you read with get_workflow (protects other people's newer changes)")
         current = read_doc(doc_id)
         if not current:
-            return self._err(404, "diagram not found")
+            return self._err(404, "chart_not_found", "diagram not found")
         if current.get("mode") != "simple":
-            return self._err(409, "this diagram is in Mermaid-code mode – agents can only change workflow-text diagrams")
+            return self._err(409, "agent_mermaid", "this diagram is in Mermaid-code mode – agents can only change workflow-text diagrams")
         if not agent_can_edit(name, a, current):
-            return self._err(403, f"no permission to change “{current.get('name')}”: it was not created by you. "
+            return self._err(403, "agent_forbidden", f"no permission to change “{current.get('name')}”: it was not created by you. "
                                   f"The server owner can allow it with:  server.py agent grant \"{name}\" {doc_id}")
         f, err = self._agent_fields(body, current)
         if err:
-            return self._err(422, err)
+            return self._err(422, "too_long" if "too long" in err else "bad_value", err)
         r, probs = self._agent_compile(f, doc_id, current)
         if not r["ok"] or r.get("empty"):
-            return self._err(422, "the workflow text has errors – fix them and try again", problems=probs)
+            return self._err(422, "text_errors", "the workflow text has errors – fix them and try again", problems=probs)
         with LIVE_LOCK:
             ld = LIVE.get(doc_id)
         if ld:   # people are (or were) editing together: save their typing first, so nothing of theirs is overwritten
@@ -1502,10 +1585,10 @@ class Handler(BaseHTTPRequestHandler):
             with LOCK:
                 current = read_doc(doc_id)
                 if not current or current.get("rev") != base_rev:
-                    return self._err(409, "the diagram changed since you read it – read it again (get_workflow) and redo your change",
+                    return self._err(409, "conflict", "the diagram changed since you read it – read it again (get_workflow) and redo your change",
                                      current_rev=(current or {}).get("rev"))
                 if ld and from_units(ld.units) != text_of(current):
-                    return self._err(409, "people are typing in this diagram right now – read it again and retry in a moment")
+                    return self._err(409, "live_editing", "people are typing in this diagram right now – read it again and retry in a moment")
                 now = time.time()
                 doc = {**current, "name": f["name"], "src": f["text"], "code": r["code"], "dir": f["dir"], "textDir": f["textDir"],
                        "rev": current.get("rev", 0) + 1, "updated": now, "author": f"{name} (agent)", "subLinks": r["subLinks"], "depthLimit": r["depthLimit"]}
@@ -1544,31 +1627,33 @@ class Handler(BaseHTTPRequestHandler):
         if path in OWNER_PATHS or path.startswith("/api/library"):
             return self._library("PUT", path)
         if not path.startswith("/api/diagrams/"):
-            return self._err(404, "not found")
+            return self._err(404, "not_found", "not found")
         if CFG.read_only:
-            return self._err(403, "server is read-only")
+            return self._err(403, "read_only", "server is read-only")
         doc_id = self._doc_id(path)
         if not doc_id:
-            return self._err(400, "invalid id")
+            return self._err(400, "bad_id", "invalid id")
         try:
             body = self._read_json()
         except (ValueError, UnicodeDecodeError) as e:
-            return self._err(400, f"invalid JSON: {e}")
+            return self._err(400, "bad_request", f"invalid JSON: {e}")
         clean, err = validate_body(body)
         if err:
-            return self._err(422, err)
+            return self._err(422, "too_long" if "too long" in err else "bad_value", err)
+        if self._unsaved(doc_id):      # typing that the publisher has not seen makes this a conflict
+            return
         with LOCK:
             current = read_doc(doc_id)
             if not current and not may_create(doc_id, self.owner):
-                return self._err(409, "this chart is Local – change it in the library, or share it there" if self.owner else
+                return self._err(409, "local_chart" if self.owner else "id_used", "this chart is Local – change it in the library, or share it there" if self.owner else
                                  "this address cannot be used for a new shared chart – make a copy of the chart and share the copy")
             if not current and shared_count() >= MAX_SHARED:
-                return self._err(507, f"the server already holds {MAX_SHARED} shared diagrams – delete some first")
+                return self._err(507, "shared_limit", f"the server already holds {MAX_SHARED} shared diagrams – delete some first")
             if current and not clean["force"] and clean["base_rev"] != current.get("rev"):
-                return self._err(409, "conflict: diagram changed since your last publish", current=meta(current))
+                return self._err(409, "conflict", "conflict: diagram changed since your last publish", current=meta(current))
             now = time.time()
             doc = {
-                "id": doc_id, "name": clean["name"], "code": clean["code"], "src": clean["src"], "mode": clean["mode"], "dir": clean["dir"], "textDir": clean["textDir"],
+                "id": doc_id, "name": clean["name"], "code": clean["code"], "src": clean["src"] if clean["mode"] == "simple" else (current or {}).get("src"), "mode": clean["mode"], "dir": clean["dir"], "textDir": clean["textDir"],
                 "theme": clean["theme"], "bg": clean["bg"], "colors": clean["colors"], "showNotes": clean["showNotes"], "sectionText": clean["sectionText"],
                 "author": clean["author"], "rev": (current.get("rev", 0) + 1) if current else 1,
                 "owner": (current or {}).get("owner") or ("human:" + clean["author"]),
@@ -1577,7 +1662,7 @@ class Handler(BaseHTTPRequestHandler):
             }
             chk = check_subflows(doc, doc_id)
             if chk["structural"]:
-                return self._err(422, "the sub-flows can't be saved like this", problems=wf_messages({"issues": chk["structural"]}))
+                return self._err(422, "subflow_errors", "the sub-flows can't be saved like this", problems=wf_messages({"issues": chk["structural"]}))
             doc["subLinks"], doc["depthLimit"] = chk["subLinks"], chk["depthLimit"]
             reason = "overwrote a newer version" if current and clean["force"] and clean["base_rev"] != current.get("rev") else ""
             if chk.get("depthRaised"):
@@ -1589,7 +1674,7 @@ class Handler(BaseHTTPRequestHandler):
             except OSError as e:
                 return self._disk_err(e)
         # A normal publish replaces the shared copy: a running live session restarts from it
-        end_live(doc_id, flush=False)
+        end_live(doc_id)
         self._send(200, meta(doc))
 
     def do_DELETE(self) -> None:
@@ -1599,23 +1684,24 @@ class Handler(BaseHTTPRequestHandler):
         if path in OWNER_PATHS or path.startswith("/api/library"):
             return self._library("DELETE", path)
         if not path.startswith("/api/diagrams/"):
-            return self._err(404, "not found")
+            return self._err(404, "not_found", "not found")
         if CFG.read_only:
-            return self._err(403, "server is read-only")
+            return self._err(403, "read_only", "server is read-only")
         doc_id = self._doc_id(path)
         if not doc_id:
-            return self._err(400, "invalid id")
+            return self._err(400, "bad_id", "invalid id")
+        live_flush(doc_id)
         with LOCK:
             if not read_doc(doc_id):
-                return self._err(404, "not found")
+                return self._err(404, "not_found", "not found")
             e = STORE.entries[doc_id]; who = "owner" if self.owner else "?"
             users = SubResolver().used_by(doc_id)
             if users:
-                return self._err(409, "this diagram is used as a sub-flow by: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
+                return self._err(409, "in_use", "this diagram is used as a sub-flow by: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
                                  " – remove it from those charts first", used_by=users)
             own = SubResolver("all").used_by(doc_id)
             if own and self.owner:
-                return self._err(409, "this diagram is used as a sub-flow by: " + ", ".join(u["name"] or u["id"] for u in own[:10]) +
+                return self._err(409, "in_use", "this diagram is used as a sub-flow by: " + ", ".join(u["name"] or u["id"] for u in own[:10]) +
                                  " – remove it from those charts first", used_by=own)
             try:
                 if own:      # a Local chart of the owner needs it: it is gone for everybody else, and the owner keeps it as Local
@@ -1626,54 +1712,54 @@ class Handler(BaseHTTPRequestHandler):
                     STORE.trash(e)
             except OSError as x:
                 return self._disk_err(x)
-        end_live(doc_id, flush=False)
+        end_live(doc_id)
         self._send(200, {"ok": True})
 
     # -- the owner's library (this computer only)
     def _library(self, method: str, path: str) -> None:
         if not self.owner:
-            return self._err(403, "only on the computer that runs the server")
+            return self._err(403, "owner_only", "only on the computer that runs the server")
         body: object = {}
         if method in ("POST", "PUT") and path != "/api/quit":
             try:
                 body = self._read_json(MAX_OWNER_BODY)
             except (ValueError, UnicodeDecodeError, RecursionError) as e:
-                return self._err(400, f"invalid JSON: {e}")
+                return self._err(400, "bad_request", f"invalid JSON: {e}")
             if not isinstance(body, dict):
-                return self._err(400, "body must be a JSON object")
+                return self._err(400, "bad_request", "body must be a JSON object")
         if method != "GET" and path.startswith("/api/library") and path != "/api/library/settings" and CFG.read_only:
-            return self._err(403, "server is read-only")
+            return self._err(403, "read_only", "server is read-only")
         try:
             m = re.match(r"^/api/library/charts/([^/]{1,200})(?:/(shared|move|versions)(?:/(\d{1,9}))?)?$", path)
             if m:
                 doc_id, what, rev = unquote(m.group(1)), m.group(2), m.group(3)
                 if not ID_RE.match(doc_id):
-                    return self._err(400, "invalid id")
+                    return self._err(400, "bad_id", "invalid id")
                 if method == "PUT" and not what:
                     return self._lib_put(doc_id, body)
                 with LOCK:
                     known = STORE.fresh(doc_id)
+                if method == "GET" and what == "versions" and (known or STORE.revs(doc_id)):      # also when the file is damaged or gone
+                    return self._lib_versions(doc_id, int(rev) if rev else None)
                 if not known:
-                    return self._err(404, "chart not found")
+                    return self._err(404, "chart_not_found", "chart not found")
                 if method == "DELETE" and not what:
                     return self._lib_delete(doc_id)
                 if method == "POST" and what == "shared" and not rev:
                     return self._lib_shared(doc_id, body)
                 if method == "POST" and what == "move" and not rev:
                     return self._lib_move(doc_id, body)
-                if method == "GET" and what == "versions":
-                    return self._lib_versions(doc_id, int(rev) if rev else None)
-                return self._err(404, "not found")
+                return self._err(404, "not_found", "not found")
             fn = {("GET", "/api/library"): self._lib_all, ("GET", "/api/library/changes"): self._lib_changes,
                   ("POST", "/api/library/folders"): self._lib_folder_new, ("POST", "/api/library/folders/rename"): self._lib_folder_rename,
                   ("POST", "/api/library/folders/delete"): self._lib_folder_delete, ("PUT", "/api/library/settings"): self._lib_settings,
                   ("POST", "/api/library/import"): self._lib_import, ("GET", "/api/status"): lambda b: self._send(200, NET.status()),
                   ("POST", "/api/network"): self._lib_network, ("POST", "/api/quit"): self._lib_quit}.get((method, path))
-            return fn(body) if fn else self._err(404, "not found")
+            return fn(body) if fn else self._err(404, "not_found", "not found")
         except PathError as e:
-            return self._err(400, str(e))
+            return self._err(400, e.code, str(e))
         except ChangedOnDisk:
-            return self._err(409, "the file was changed by another program at the same moment – try again")
+            return self._err(409, "changed_on_disk", "the file was changed by another program at the same moment – try again")
         except OSError as e:
             if isinstance(e, ConnectionError):
                 raise
@@ -1697,9 +1783,11 @@ class Handler(BaseHTTPRequestHandler):
                 n = live_count(e.id)
                 if n != e.live:
                     e.live = n; STORE.bump(e)
+            bad = {i: ld.save_error for i, ld in list(LIVE.items()) if ld.save_error}
             ch = STORE.changes(since)
             out = {"seq": ch["seq"], "changed": [chart_view(e) for e in ch["changed"]], "removed": ch["removed"],
-                   "folders": list(STORE.folders), "problems": STORE.problem_list()}
+                   "folders": list(STORE.folders), "problems": STORE.problem_list(),
+                   "save_error": next(iter(bad.values()), None), "save_errors": bad}      # live sessions that cannot be stored now: {id: code}
             if ch["full"]:
                 out["full"] = True      # the server was restarted: "changed" holds every chart there is
         self._send(200, out)
@@ -1707,23 +1795,25 @@ class Handler(BaseHTTPRequestHandler):
     def _lib_put(self, doc_id: str, body: dict) -> None:
         base_rev = body.get("base_rev")
         if base_rev is not None and (not isinstance(base_rev, int) or isinstance(base_rev, bool)):
-            return self._err(422, "base_rev must be a number or null")
+            return self._err(422, "bad_request", "base_rev must be a number or null")
         if any(isinstance(body.get(k), str) and len(body[k]) > MAX_CODE for k in ("src",)) or \
                 (body.get("mode") == "mermaid" and isinstance(body.get("code"), str) and len(body["code"]) > MAX_CODE):
-            return self._err(413, f"the chart text is too long (at most {MAX_CODE} characters)", too_long=True)
+            return self._err(413, "too_long", f"the chart text is too long (at most {MAX_CODE} characters)", too_long=True)
         if isinstance(body.get("code"), str) and len(body["code"]) > 4 * MAX_CODE:
             body = {**body, "code": ""}
         if live_count(doc_id):
             with LOCK:
                 e = STORE.fresh(doc_id)
                 cur = chart_view(e) if e else None
-            return self._err(409, "other people are editing this chart live – join them", live=True, **({"current": cur} if cur else {}))
-        end_live(doc_id, flush=True)
+            return self._err(409, "live_editing", "other people are editing this chart live – join them", live=True, **({"current": cur} if cur else {}))
+        if self._unsaved(doc_id):
+            return
+        end_live(doc_id)
         with LOCK:
             e = STORE.fresh(doc_id)
             cur = dict(e.doc) if e else None
             if e and base_rev != cur.get("rev"):
-                return self._err(409, "the chart was changed somewhere else", current=chart_view(e))
+                return self._err(409, "conflict", "the chart was changed somewhere else", current=chart_view(e))
             now = time.time()
             st = {} if e else STORE.state_load(doc_id)      # its file was damaged: the chart goes on in a new file
             doc = clean_doc(body, cur)
@@ -1742,8 +1832,8 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as x:  # noqa: BLE001 – unfinished work is stored whatever it holds
                 sys.stderr.write(f"check skipped for {doc_id}: {x}\n")
             if e and same_content(cur, doc):                 # nothing new for the file
-                if doc["code"] != cur.get("code") or doc["subLinks"] != cur.get("subLinks"):
-                    e.doc.update(code=doc["code"], subLinks=doc["subLinks"]); STORE.state_save(e)
+                if doc["code"] != cur.get("code") or doc["subLinks"] != cur.get("subLinks") or doc["src"] != cur.get("src"):
+                    e.doc.update(code=doc["code"], src=doc["src"], subLinks=doc["subLinks"]); STORE.state_save(e)
                     STORE.version_save(e.doc, e.shared)
             else:
                 doc["rev"] = cur["rev"] + 1 if e else max(STORE.next_rev(doc_id), (base_rev or 0) + 1)
@@ -1753,7 +1843,7 @@ class Handler(BaseHTTPRequestHandler):
                                folder=folder if not st else st.get("path", "").rpartition("/")[0], shared=st.get("shared") is True, same_work="owner:" + who)
                 except ChangedOnDisk:
                     e = STORE.fresh(doc_id)
-                    return self._err(409, "the chart was changed somewhere else", **({"current": chart_view(e)} if e else {}))
+                    return self._err(409, "conflict", "the chart was changed somewhere else", **({"current": chart_view(e)} if e else {}))
                 e = STORE.entries[doc_id]
             if folder is not None and cur:
                 was, when = e.moved
@@ -1762,29 +1852,29 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, chart_view(e))
 
     def _lib_delete(self, doc_id: str) -> None:
-        end_live(doc_id, flush=True)
+        live_flush(doc_id)
         with LOCK:
             e = STORE.fresh(doc_id)
             if not e:
-                return self._err(404, "chart not found")
+                return self._err(404, "chart_not_found", "chart not found")
             users = SubResolver("all").used_by(doc_id)
             if users:
-                return self._err(409, "this chart is used as a sub-flow by: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
+                return self._err(409, "in_use", "this chart is used as a sub-flow by: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
                                  " – remove it from those charts first", used_by=users)
             STORE.trash(e)
             audit_note(e, "owner", "delete", "moved to _deleted")
-        end_live(doc_id, flush=False)
+        end_live(doc_id)
         self._send(200, {"ok": True})
 
     def _lib_shared(self, doc_id: str, body: dict) -> None:
         on = body.get("shared")
         if not isinstance(on, bool):
-            return self._err(422, "shared must be true or false")
+            return self._err(422, "bad_request", "shared must be true or false")
         if on:
             with LOCK:
                 e = STORE.fresh(doc_id)
                 if not e:
-                    return self._err(404, "chart not found")
+                    return self._err(404, "chart_not_found", "chart not found")
                 res = SubResolver("all"); todo, st = [], [doc_id]
                 while st:
                     i = st.pop()
@@ -1792,7 +1882,7 @@ class Handler(BaseHTTPRequestHandler):
                         todo.append(i); st += res.children(res.docs[i])
                 todo = [i for i in reversed(todo) if not STORE.entries[i].shared]      # sub-flows first
                 if shared_count() + len(todo) > MAX_SHARED:
-                    return self._err(507, f"at most {MAX_SHARED} charts can be shared")
+                    return self._err(507, "shared_limit", f"at most {MAX_SHARED} charts can be shared")
                 for i in todo:
                     x = STORE.entries[i]
                     links = res.shared_map(x.doc, i)[1]
@@ -1803,26 +1893,27 @@ class Handler(BaseHTTPRequestHandler):
         with LOCK:
             users = SubResolver().used_by(doc_id)
         if users:
-            return self._err(409, "this chart is used as a sub-flow by shared charts: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
+            return self._err(409, "in_use_shared", "this chart is used as a sub-flow by shared charts: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
                              " – make those Local first", used_by=users)
-        end_live(doc_id, flush=True)
+        if self._unsaved(doc_id):
+            return
         with LOCK:
             e = STORE.fresh(doc_id)
             if not e:
-                return self._err(404, "chart not found")
+                return self._err(404, "chart_not_found", "chart not found")
             was = e.shared
             if was:
                 STORE.set_shared(e, False); e.run = None; STORE.state_save(e)
                 audit_note(e, "owner", "make-local", "")
             out = {"changed": [chart_view(e)] if was else []}
-        end_live(doc_id, flush=False)      # somebody who joined in between
+        end_live(doc_id)      # somebody who joined in between
         self._send(200, out)
 
     def _lib_move(self, doc_id: str, body: dict) -> None:
         with LOCK:
             e = STORE.fresh(doc_id)
             if not e:
-                return self._err(404, "chart not found")
+                return self._err(404, "chart_not_found", "chart not found")
             before = e.folder
             STORE.move(e, body.get("folder"))
             if e.folder != before:
@@ -1832,7 +1923,7 @@ class Handler(BaseHTTPRequestHandler):
     def _lib_folder_new(self, body: dict) -> None:
         with LOCK:
             if not STORE.folder_parts(body.get("path")):
-                return self._err(400, "give the folder a name")
+                return self._err(400, "folder_name", "give the folder a name")
             made = STORE.resolve_folder(body["path"], create=True)
             self._send(200, {"path": made, "folders": list(STORE.folders)})
 
@@ -1850,22 +1941,22 @@ class Handler(BaseHTTPRequestHandler):
             STORE.scan()
             folder = STORE.resolve_folder(body.get("path"))
             if not folder:
-                return self._err(400, "choose a folder")
+                return self._err(400, "folder_name", "choose a folder")
             ids = inside()
         for i in ids:
-            end_live(i, flush=True)
+            live_flush(i)
         with LOCK:
             ids = set(inside()); res = SubResolver("all")
             users = [{"id": d["id"], "name": d.get("name")} for d in res.docs.values() if d["id"] not in ids and ids & set(res.children(d))]
             if users:
-                return self._err(409, "charts in this folder are used as sub-flows by: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
+                return self._err(409, "folder_in_use", "charts in this folder are used as sub-flows by: " + ", ".join(u["name"] or u["id"] for u in users[:10]) +
                                  " – remove them from those charts first", used_by=users)
             gone = STORE.folder_delete(folder)
             for e in gone:
                 audit_note(e, "owner", "delete", "moved to _deleted")
             out = {"removed": [e.id for e in gone], "folders": list(STORE.folders)}
         for i in ids:
-            end_live(i, flush=False)
+            end_live(i)
         self._send(200, out)
 
     def _lib_versions(self, doc_id: str, rev: int | None) -> None:
@@ -1880,7 +1971,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"items": items})
             v = STORE.version_read(doc_id, rev)
             if not v:
-                return self._err(404, "version not kept")
+                return self._err(404, "version_not_found", "version not kept")
             if e:
                 e.viewed = True      # perhaps it will be restored: keep the present text as a version of its own
         doc = clean_doc(v)
@@ -1888,7 +1979,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _lib_settings(self, body: dict) -> None:
         if not isinstance(body.get("settings"), dict):
-            return self._err(422, "settings must be an object")
+            return self._err(422, "bad_request", "settings must be an object")
         with LOCK:
             write_json(STORE.app / "settings.json", body["settings"])
         self._send(200, {"ok": True, "settings": body["settings"]})
@@ -1897,7 +1988,7 @@ class Handler(BaseHTTPRequestHandler):
         """Charts from a backup or from the browser. Nothing that is here already is changed."""
         docs = body.get("docs")
         if not isinstance(docs, list) or len(docs) > 20000:
-            return self._err(422, "docs must be a list of charts")
+            return self._err(422, "bad_request", "docs must be a list of charts")
         added = skipped = 0; failed: list = []; ids: dict = {}; new: list = []
         with LOCK:
             STORE.scan()
@@ -1907,10 +1998,10 @@ class Handler(BaseHTTPRequestHandler):
                     texts.setdefault(text_of(e.doc), []).append(e)
             for d in docs:
                 if not isinstance(d, dict) or not (isinstance(d.get("src"), str) or isinstance(d.get("code"), str)):
-                    failed.append({"name": d.get("name") if isinstance(d, dict) else None, "error": "no chart text"}); continue
+                    failed.append({"name": d.get("name") if isinstance(d, dict) else None, "code": "no_text", "error": "no chart text"}); continue
                 doc = clean_doc(d); doc["name"] = doc["name"] or "Untitled"; text = text_of(doc)
                 if len(text) > MAX_CODE:
-                    failed.append({"name": doc["name"], "error": f"the chart text is too long (at most {MAX_CODE} characters)"}); continue
+                    failed.append({"name": doc["name"], "code": "too_long", "error": f"the chart text is too long (at most {MAX_CODE} characters)"}); continue
                 did = d["id"] if isinstance(d.get("id"), str) and ID_RE.match(d["id"]) else None
                 have = STORE.entries.get(did or "")
                 if have and have.doc and text_of(have.doc) == text:
@@ -1941,7 +2032,7 @@ class Handler(BaseHTTPRequestHandler):
                     record(e, None, {"type": "human", "name": "owner"}, "import", "")
                     added += 1; new.append(e); texts.setdefault(text, []).append(e)
                 except OSError as x:
-                    failed.append({"name": doc["name"], "error": x.strerror or str(x)})
+                    failed.append({"name": doc["name"], "code": disk_code(x), "error": x.strerror or str(x)})
             for e in new:      # links between the imported charts follow the copies
                 links = {k: ({**v, "id": ids[v["id"]]} if v["id"] in ids else v) for k, v in (e.doc.get("subLinks") or {}).items()}
                 if links != e.doc.get("subLinks"):
@@ -1950,7 +2041,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _lib_network(self, body: dict) -> None:
         if not isinstance(body.get("on"), bool):
-            return self._err(422, "on must be true or false")
+            return self._err(422, "bad_request", "on must be true or false")
         NET.switch(body["on"])
         self._send(200, NET.status())
 
@@ -2032,6 +2123,7 @@ class Network:
         self.port = main.server_port
         self.on = False
         self.error: str | None = None
+        self.error_code: str | None = None
         self.lan: dict[str, Server] = {}
         self.names = None                  # fcc_names.Responder
         self.local_name: str | None = None
@@ -2045,7 +2137,8 @@ class Network:
     def status(self) -> dict:
         return {"network": self.on, "port": self.port, "own_url": f"http://{APP_HOST}.localhost:{self.port}",
                 "name_url": f"http://{self.local_name}:{self.port}" if self.on and self.local_name and self.lan else None,
-                "lan_urls": self.lan_urls(), "tray": self.tray is not None, "can_quit": True, "network_error": self.error if self.on else None}
+                "lan_urls": self.lan_urls(), "tray": self.tray is not None, "can_quit": True, "network_error": self.error if self.on else None,
+                "network_error_code": self.error_code if self.on and self.error else None}
 
     def refresh(self) -> None:
         """Open a listener on every network address of this computer (they change: Wi-Fi, cable, sleep)."""
@@ -2063,6 +2156,7 @@ class Network:
                     srv = Server(ip, self.port)
                 except OSError as e:
                     self.error = f"{ip}:{self.port} – {e.strerror or e}"
+                    self.error_code = "port_busy" if e.errno in (errno.EADDRINUSE, errno.EACCES, 10048, 10013) else "network_failed"
                     continue
                 threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True).start()
                 self.lan[ip] = srv

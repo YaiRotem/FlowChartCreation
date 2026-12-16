@@ -19,6 +19,8 @@ def ok(cond, msg):
 
 
 class Api:
+    prog = None
+
     def __init__(self, name, data=None, *flags, port=None):
         self.T = Path(C.temp_dir(name)) if data is None else Path(data).parent
         self.D = self.T / 'data' if data is None else Path(data)
@@ -27,7 +29,7 @@ class Api:
     def start(self, *flags, port=None):
         self.port = port or C.free_port()
         self.log = str(self.T / f'server-{self.port}.log')
-        self.p = subprocess.Popen([C.PY, 'server.py', '--port', str(self.port), '--data', str(self.D), *flags], cwd=C.DIST, stdout=open(self.log, 'w'), stderr=subprocess.STDOUT)
+        self.p = subprocess.Popen([C.PY, *(self.prog or ['server.py']), '--port', str(self.port), '--data', str(self.D), *flags], cwd=C.DIST, stdout=open(self.log, 'w'), stderr=subprocess.STDOUT)
         C.atexit.register(lambda p=self.p: p.poll() is None and p.kill())
         for _ in range(100):
             try: self.req('GET', '/api/health'); return
@@ -368,8 +370,72 @@ def crash():
     A.start(); ch = A.charts(); ok(len(ch) == 4 and all(isinstance(done.get(i), int) and int(ch[f'k{i}']['src'].split()[0]) >= done[i] and ch[f'k{i}']['src'].endswith('שורה\n') for i in range(4)), f'killed while saving: every confirmed save is there {done} {[c["src"][:6] for c in ch.values()]}'); ok(not A.lib()['problems'], 'no damaged file'); A.stop()
 
 
+# the server with a disk that is full as long as the file <data>/../full exists
+FULL = """import os, sys, errno
+sys.path.insert(0, os.getcwd()); flag = os.path.join(os.path.dirname(sys.argv[sys.argv.index('--data') + 1]), 'full'); real = os.fsync
+def fsync(fd):
+    if os.path.exists(flag): raise OSError(errno.ENOSPC, 'No space left on device')
+    real(fd)
+os.fsync = fsync; import server; server.__dict__['HTML_FILE']; sys.exit(server.main())
+"""
+
+
+def fixes():
+    Api.prog = ['-c', FULL]; A = Api('fix'); D = A.D; full = A.T / 'full'
+    def join(i, **k): return A.req('POST', f'/api/live/{i}/join', {'name': 'G', **k}, guest=True)[1]
+    def op(i, j, o, rev, seq): return A.req('POST', f'/api/live/{i}/op', {'cid': j['cid'], 'rev': rev, 'op': o, 'seq': seq}, guest=True)[1]
+    def share(i, on=True): return A.req('POST', f'/api/library/charts/{i}/shared', {'shared': on})
+    def src(i): return A.charts()[i]['src']
+    # S1
+    A.put('s1', 'x', None, name='S1'); share('s1'); j = join('s1'); t0 = time.time(); n = 1; first = None
+    while time.time() - t0 < 5:
+        op('s1', j, [n, 'y'], n - 1, n); n += 1
+        if first is None and src('s1') != 'x': first = time.time() - t0
+        time.sleep(0.2)
+    ok(first and first <= 3.3, f'S1 saved while typing goes on, after {first} s'); ok(len(A.req('GET', '/api/library/charts/s1/versions')[1]['items']) == 2, 'S1 one session is one version')
+    # S2
+    A.put('s2', 'a', None, name='S2'); share('s2'); j = join('s2'); full.touch(); r = op('s2', j, [1, ' typed'], 0, 1); ok(r['save_error'] is None, 'S2 save_error in every answer')
+    r = A.wait(lambda: (x := A.req('GET', f"/api/live/s2/poll?cid={j['cid']}&rev=1&mrev=0&prev={j['prev']}", guest=True)[1])['save_error'] and x); ok(r and r['save_error'] == 'disk_full', f'S2 poll says so {r}')
+    c = A.req('GET', '/api/library/changes?since=0')[1]; ok(c['save_error'] == 'disk_full' and c['save_errors'].get('s2') == 'disk_full', 'S2 changes says so')
+    A.req('POST', '/api/live/s2/leave', {'cid': j['cid']}, guest=True)
+    for what, (s, x) in {'owner save': A.put('s2', 'mine', A.charts()['s2']['rev']), 'make Local': share('s2', False), 'publish': A.req('PUT', '/api/diagrams/s2', {'name': 'S2', 'code': 'x', 'force': True}, guest=True)}.items():
+        ok(s == 500 and x['code'] == 'disk_full', f'S2 {what} refused while the typing is not stored {s} {x}')
+    time.sleep(4.5); full.unlink(); ok(A.wait(lambda: src('s2') == 'a typed', 8), 'S2 after Leave the text is stored as soon as there is space'); ok(A.req('GET', '/api/library/changes?since=0')[1]['save_error'] is None, 'S2 error gone')
+    A.put('s2b', 'a', None, name='S2b'); share('s2b'); j = join('s2b'); op('s2b', j, [1, ' unseen'], 0, 1); s, x = A.req('PUT', '/api/diagrams/s2b', {'name': 'S2b', 'code': 'x', 'src': 'z', 'mode': 'simple', 'base_rev': 1}, guest=True); ok(s == 409 and src('s2b') == 'a unseen', 'S2 publishing does not throw live typing away')
+    A.put('s2c', 'a', None, name='S2c'); share('s2c'); j = join('s2c'); op('s2c', j, [1, ' at the end'], 0, 1); (D / 'S2c.flowchart').unlink(); time.sleep(3.5); f = list((D / '_history/recovered').glob('*.flowchart')); ok(A.charts().get('s2c', {}).get('src') == 'a at the end' or len(f) == 1 and cs.parse_file(f[0].read_bytes())[0]['doc']['src'] == 'a at the end', 'S2 chart deleted outside during live typing: the text is kept')
+    # S3
+    A.put('s3', 'first\nprecious', None, name='S3'); s, c = A.put('s3', 'first\nprecious', 1, mode='mermaid', code='flowchart TD\n a-->b'); ok(c['mode'] == 'mermaid' and c['src'] == 'first\nprecious', 'S3 Mermaid keeps the simple text'); s, c = A.req('PUT', '/api/library/charts/s3', {'base_rev': 2, 'src': None, 'code': 'flowchart TD\n a-->c'}); ok(c['src'] == 'first\nprecious', 'S3 also when it is not sent')
+    ok([v['rev'] for v in A.req('GET', '/api/library/charts/s3/versions')[1]['items']] == [3, 1], 'S3 the change of type has its own version'); share('s3'); ok('precious' not in json.dumps(A.req('GET', '/api/diagrams/s3', guest=True)[1]), 'S3 the old text is not shown to guests')
+    s, x = A.req('PUT', '/api/diagrams/s3', {'name': 'S3', 'code': 'graph TD', 'mode': 'mermaid', 'base_rev': 3}, guest=True); ok(s == 200 and src('s3') == 'first\nprecious', 'S3 kept when a guest saves')
+    f = D / 'S3.flowchart'; f.write_text(f.read_text(encoding='utf-8').replace('graph TD', 'graph LR'), encoding='utf-8'); ok(A.wait(lambda: A.charts()['s3']['code'] == 'graph LR') and src('s3') == 'first\nprecious', 'S3 kept after an outside edit')
+    # S4
+    if not (D / 's3.flowchart').exists():      # names that differ in case only can exist here
+        A.put('s4', 'ONE', None, name='Case'); (D / 'case.flowchart').write_text('name: case\nid: s4b\n----------\nTWO\n'); A.wait(lambda: 's4b' in A.charts()); A.put('s4b', 'TWO', 1, name='Case'); ok(len([p for p in D.iterdir() if p.name.lower().startswith('case')]) == 2 and src('s4') == 'ONE', 'S4 rename does not replace a file that differs in case')
+        (D / 'fold').mkdir(); (D / 'FOLD').mkdir(); ok(A.req('POST', '/api/library/folders/rename', {'from': 'fold', 'to': 'FOLD'})[0] == 400 and (D / 'fold').exists() and (D / 'FOLD').exists(), 'S4 nor a folder')
+    A.put('s4c', 'x', None, name='low'); A.put('s4c', 'x', 1, name='LOW'); ok('LOW.flowchart' in os.listdir(D) and 'low.flowchart' not in os.listdir(D), 'S4 only the case of a name changed')
+    # S5
+    for i in ('s5-local', 's5-gone'): A.put(i, 'x', None, name='S5'); share(i)
+    share('s5-local', False); A.req('DELETE', '/api/library/charts/s5-gone'); pub = {'name': 'g', 'code': 'x', 'base_rev': None}; K = {'Authorization': 'Bearer ' + C.agent_key(str(D), 'S5bot', '--extended', 'all')}
+    for m, p, b in (('GET', '/api/diagrams/{}/audit', None), ('GET', '/api/diagrams/{}', None), ('GET', '/api/diagrams/{}/versions/1', None), ('GET', '/api/agent/diagrams/{}/history', None), ('GET', '/api/agent/diagrams/{}', None), ('DELETE', '/api/diagrams/{}', None), ('POST', '/api/live/{}/join', {'name': 'g'}), ('PUT', '/api/diagrams/{}', pub), ('POST', '/api/live/{}/join', {'name': 'g', 'init': {'text': 'x', 'code': 'x'}})):
+        r = [A.req(m, p.format(i), b, guest=True, headers=K) for i in ('s5-local', 's5-gone', 's5-never')]; ok(r[0] == r[1] and (r[1] == r[2] or b and ('code' in b or 'init' in b)), f'S5 {m} {p} {r}')
+    ok('s5-' not in json.dumps([e for e in A.req('GET', '/api/audit', guest=True)[1]['entries'] if e['diagram'] != 's5-never']) and 's5-gone' in json.dumps(A.req('GET', '/api/audit')[1]), 'S5 /api/audit')
+    # S6
+    text = (C.DIST / 'server.py').read_text(encoding='utf-8'); table = text[text.index('# Error codes'):text.index('VERSION =')]; import re
+    used = set(re.findall(r'_err\(\d+, "([a-z_]+)"', text)) | set(re.findall(r'"code": "([a-z_]+)"', text + (C.DIST / 'chart_store.py').read_text(encoding='utf-8'))) | set(re.findall(r'PathError\([^\n]*?, "([a-z_]+)"\)', (C.DIST / 'chart_store.py').read_text(encoding='utf-8')))
+    ok(len(used) > 30 and not [x for x in used if not re.search(rf'\b{x}\b', table)], f'S6 every code is in the list: {len(used)} {[x for x in used if not re.search(rf"{x}", table)]}'); ok(len(re.findall(r'_err\(\d', text)) == len(re.findall(r'_err\(\d+, (?:"[a-z_]+"|disk_code|code|e\.code)', text)), 'S6 no answer without a code')
+    for r, code in ((A.put('s3', 'x', 1), 'conflict'), (A.put('q', 'x' * 200_001), 'too_long'), (A.req('GET', '/api/library/charts/nope/versions'), 'chart_not_found'), (A.req('POST', '/api/library/folders', {'path': '../x'}), 'folder_bad'), (A.req('POST', '/api/library/folders', {'path': '1/2/3/4/5/6/7'}), 'folder_deep'), (A.req('GET', '/api/library', guest=True), 'owner_only')): ok(r[1].get('code') == code, f'S6 {code} {r}')
+    # S7
+    A.put('s7s', 'in', None, name='S7sub'); A.put('s7', 'a', None, name='S7'); share('s7'); A.put('s7', 'a\nsub: @S7sub', 1); s, x = share('s7'); ok(s == 200 and [c['id'] for c in x['changed']] == ['s7s'] and A.req('GET', '/api/diagrams/s7s', guest=True)[0] == 200 and 's7sub' in A.req('GET', '/api/diagrams/s7', guest=True)[1]['subLinks'], f'S7 Share again shares the new sub-flow {x}')
+    # S8
+    A.put('s8', 'keep me', None, name='S8'); (D / 'S8.flowchart').write_bytes(b''); A.wait(lambda: 's8' not in A.charts(), 6); s, x = A.req('GET', '/api/library/charts/s8/versions'); ok(s == 200 and x['items'], 'S8 versions of a chart whose file was emptied'); s, v = A.req('GET', f"/api/library/charts/s8/versions/{x['items'][0]['rev']}"); ok(v['src'] == 'keep me', 'S8 and their text')
+    s, c = A.put('s8', v['src'], v['rev'], name=v['name']); ok(s == 200 and src('s8') == 'keep me' and (D / 'S8.flowchart').read_bytes() == b'', 'S8 restored in a new file'); ok(A.req('GET', '/api/library/charts/s8/versions', guest=True)[0] == 403, 'S8 owner only')
+    # S2 quit, S3 without _app
+    j = join('s1'); full.touch(); n = len(j['text']); op('s1', j, [n, ' QUIT'], j['rev'], 1); A.stop(); full.unlink(); import tempfile; log = open(A.log, encoding='utf-8').read(); got = [p for p in [*(D / '_history/recovered').glob('*'), *(Path(tempfile.gettempdir()) / 'FlowChartCreation_recovered').glob('*')] if b' QUIT' in p.read_bytes()]; ok('LIVE TEXT' in log and ' QUIT' in log + ''.join(p.read_text(encoding='utf-8') for p in got), 'S2 quit with a full disk: the text is kept, and server.log says where')
+    [p.unlink() for p in got]; A.start(); ok(src('s3') == 'first\nprecious', 'S3 after a restart'); A.stop(); shutil.rmtree(D / '_app'); A.start(); ok(src('s3') == 'first\nprecious', 'S3 without _app'); A.stop(); Api.prog = None
+
+
 only = sys.argv[1:]
-for part in (round_trip, names, library, outside, migration, guests, network, crash):
+for part in (round_trip, names, library, outside, migration, guests, network, crash, fixes):
     if only and part.__name__ not in only: continue
     try: part()
     except Exception as e:

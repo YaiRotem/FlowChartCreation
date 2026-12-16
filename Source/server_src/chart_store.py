@@ -55,11 +55,25 @@ class FormatError(ValueError):
 
 
 class PathError(ValueError):
-    """A folder or chart path that is not allowed."""
+    """A folder or chart path that is not allowed. code: folder_bad | folder_deep | folder_not_found | folder_name | folder_exists | folder_into_itself"""
+    def __init__(self, msg: str, code: str = "folder_bad") -> None:
+        super().__init__(msg); self.code = code
 
 
 class ChangedOnDisk(OSError):
     """The file was changed by another program since it was read."""
+
+
+def disk_code(e: OSError) -> str:
+    """A stable name for what went wrong on the disk (see the error codes in server.py)."""
+    if isinstance(e, ChangedOnDisk):
+        return "changed_on_disk"
+    win = getattr(e, "winerror", None)
+    if e.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)) or win in (39, 112):
+        return "disk_full"
+    if isinstance(e, PermissionError) or e.errno == errno.EROFS or win in (5, 32, 33):
+        return "file_locked"
+    return "disk_error"
 
 
 # ----------------------------------------------------------------- values
@@ -111,7 +125,7 @@ def clean_doc(d: dict, base: dict | None = None) -> dict:
     mode = d.get("mode") if d.get("mode") in ("simple", "mermaid") else b.get("mode") or ("simple" if isinstance(d.get("src"), str) else "mermaid")
     if mode == "simple" and not isinstance(d.get("src"), str) and not (b.get("mode") == "simple" and isinstance(b.get("src"), str)):
         mode = "mermaid"
-    src = clean_text(d["src"]) if isinstance(d.get("src"), str) else b.get("src")
+    src = clean_text(d["src"]) if isinstance(d.get("src"), str) and (mode == "simple" or d["src"].strip()) else b.get("src")   # a Mermaid chart keeps the simple text it came from
     code = clean_text(d["code"]) if isinstance(d.get("code"), str) else None
     if code is None:   # the old generated code belongs to the old text
         code = (b.get("code") or "") if mode == "mermaid" or src == b.get("src") else ""
@@ -121,7 +135,7 @@ def clean_doc(d: dict, base: dict | None = None) -> dict:
     lim = d.get("depthLimit") if "depthLimit" in d else b.get("depthLimit")
     return {
         "name": clean_line(d.get("name"), 80) or b.get("name") or "",
-        "mode": mode, "src": (src or "") if mode == "simple" else None, "code": code,
+        "mode": mode, "src": (src or "") if mode == "simple" else src or None, "code": code,
         "dir": pick("dir", tuple(DIR_WORDS), "TD"), "textDir": pick("textDir", TEXT_DIRS, "auto"),
         "theme": pick("theme", THEMES, "dark"), "bg": pick("bg", BGS, "dark"),
         "colors": clean_colors(d["colors"]) if "colors" in d else b.get("colors"),
@@ -315,10 +329,13 @@ def move_new(src: str, dst: str) -> None:
         os.link(src, dst)
     except FileExistsError:
         raise
-    except OSError:                                    # a disk without hard links
-        if os.path.lexists(dst):
-            raise FileExistsError(errno.EEXIST, "already exists", dst)
-        os.rename(src, dst); return
+    except OSError:                                    # a disk without hard links: take the name first, then move onto our own empty file
+        os.close(os.open(dst, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        try:
+            os.rename(src, dst)
+        except OSError:
+            os.unlink(dst); raise
+        return
     os.unlink(src)
 
 
@@ -422,7 +439,8 @@ class ChartStore:
         d = e.doc or {}
         try:
             write_json(self.state_path(e.id), {"id": e.id, "path": e.rel, "hash": e.hash, "name": d.get("name"), "shared": e.shared, "code": d.get("code"),
-                                               "created": d.get("created"), "owner": d.get("owner"), "rev": d.get("rev"), "subLinks": d.get("subLinks"), "run": e.run}, sync=False)
+                                               "created": d.get("created"), "owner": d.get("owner"), "rev": d.get("rev"), "subLinks": d.get("subLinks"), "run": e.run,
+                                               **({"src": d["src"]} if d.get("mode") != "simple" and d.get("src") else {})}, sync=False)
         except OSError as x:      # can be rebuilt
             sys.stderr.write(f"state of {e.id} not saved: {x}\n")
 
@@ -488,7 +506,7 @@ class ChartStore:
         if any(not p.strip() or not p.strip(" .") for p in parts):
             raise PathError("this folder path is not allowed")
         if len(parts) > MAX_DEPTH:
-            raise PathError(f"folders can be at most {MAX_DEPTH} levels deep")
+            raise PathError(f"folders can be at most {MAX_DEPTH} levels deep", "folder_deep")
         return parts
 
     def resolve_folder(self, folder: object, create: bool = False) -> str:
@@ -507,7 +525,7 @@ class ChartStore:
             else:
                 p = safe_name(p)
                 if not create:
-                    raise PathError("folder not found")
+                    raise PathError("folder not found", "folder_not_found")
                 os.mkdir(here / p)
             here = here / p; rel.append(p)
         out = "/".join(rel)
@@ -524,9 +542,11 @@ class ChartStore:
 
     def _free_stem(self, d: Path, name: str, ext: str = EXT, own: str = "") -> str:
         limit = MAX_STEM if os.name != "nt" else max(12, min(MAX_STEM, 235 - len(str(d)) - len(ext)))
-        base = safe_name(name, limit); names = self._names(d)
-        if own:
-            names.pop(fold(own), None)
+        base = safe_name(name, limit)
+        try:
+            names = {fold(n) for n in os.listdir(d) if n != own}      # (on Linux two names can differ in case only)
+        except FileNotFoundError:
+            names = set()
         stem, i = base, 1
         while fold(stem + ext) in names:
             i += 1; tail = f" ({i})"
@@ -646,10 +666,12 @@ class ChartStore:
         if rel == e.rel:
             return
         try:
-            if same and fold(stem + EXT) == fold(old.name):
-                retry(lambda: os.rename(old, self.path(rel)))        # only upper/lower case differs
-            else:
+            try:
                 move_new(str(old), str(self.path(rel)))
+            except FileExistsError:
+                if not (same and fold(stem + EXT) == fold(old.name) and os.path.samefile(old, self.path(rel))):
+                    raise
+                os.rename(old, self.path(rel))        # only upper/lower case differs, on a disk that ignores it: the same file
         except OSError:
             if strict:
                 raise
@@ -696,20 +718,19 @@ class ChartStore:
             a = self.resolve_folder(src)
             parts = self.folder_parts(dst)
             if not a or not parts:
-                raise PathError("choose a folder")
+                raise PathError("choose a folder", "folder_name")
             deep = max([f.count("/") + 1 for f in self.folders if f == a or f.startswith(a + "/")] + [a.count("/") + 1]) - a.count("/") - 1
             if len(parts) + deep > MAX_DEPTH:
-                raise PathError(f"folders can be at most {MAX_DEPTH} levels deep")
+                raise PathError(f"folders can be at most {MAX_DEPTH} levels deep", "folder_deep")
             if [fold(p) for p in parts[:a.count("/") + 1]] == [fold(p) for p in a.split("/")] and len(parts) > a.count("/") + 1:
-                raise PathError("a folder cannot be moved into itself")
+                raise PathError("a folder cannot be moved into itself", "folder_into_itself")
             parent = self.resolve_folder("/".join(parts[:-1]), create=True)
             name = safe_name(parts[-1])
             b = (parent + "/" if parent else "") + name
             if b == a:
                 return a
-            hit = self._names(self.path(parent)).get(fold(name))
-            if hit and (parent + "/" if parent else "") + hit != a:
-                raise PathError("there is already a folder or file with this name")
+            if any(fold(n) == fold(name) and (parent + "/" if parent else "") + n != a for n in os.listdir(self.path(parent))):
+                raise PathError("there is already a folder or file with this name", "folder_exists")
             retry(lambda: os.rename(self.path(a), self.path(b)))
             for e in self.entries.values():
                 if e.rel.startswith(a + "/"):
@@ -946,6 +967,8 @@ class ChartStore:
         doc["owner"] = st.get("owner") or old.get("owner") or "human:" + (doc["author"] or "owner")
         doc["subLinks"] = {**(clean_sub_links(st.get("subLinks")) or clean_sub_links(old.get("subLinks"))), **doc["subLinks"], **links}
         code_ok = doc["mode"] != "simple"
+        if code_ok and not doc["src"]:                 # the readable file does not hold the simple text that a Mermaid chart came from
+            doc["src"] = next((x["src"] for x in (st, old) if isinstance(x.get("src"), str) and x["src"].strip()), None)
         if not code_ok and text_of(old) == text_of(doc) and old.get("dir") == doc["dir"] and old.get("code"):
             doc["code"] = old["code"]; code_ok = True
         if not code_ok and h == st.get("hash") and st.get("code"):
@@ -1047,7 +1070,7 @@ class ChartStore:
                 if not text:
                     d = read_json(p.with_name(p.name + ".bak"))      # the copy that the old server kept of the version before
                     text = isinstance(d, dict) and (isinstance(d.get("src"), str) or isinstance(d.get("code"), str))
-                    self.fixed_problems.append({"path": f"{source.name}/{p.name}", "code": "format",
+                    self.fixed_problems.append({"path": f"{source.name}/{p.name}", "code": "old_damaged_restored" if text else "old_damaged",
                                                 "error": "This older shared chart is damaged" + (" – the version before it was brought in" if text else " and could not be brought in")})
                     if not text:
                         continue
