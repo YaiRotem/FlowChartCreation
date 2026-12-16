@@ -109,7 +109,7 @@ def empty_library(b, s):
     K.ok(until(lambda: s.files() == ['Order handling.flowchart']), f'renaming renames the file {s.files()}')
     f = s.root / 'Order handling.flowchart'
     K.ok('First step\nend: Done\n' in f.read_text('utf-8') and f.read_text('utf-8').startswith('name:'), 'the file is readable and holds the text')
-    K.ok('Saved' in g.locator('#saveStatus').inner_text(), 'the header says saved')
+    K.ok('Saved' in g.locator('#saveStatus').inner_text() and g.evaluate("()=>{const x=$('saveStatus').querySelector('.lbl');return x.scrollWidth<=x.clientWidth}"), 'the header says saved, in full')
     g.reload(); g.wait_for_function(READY)
     K.ok(g.evaluate("()=>[S.doc.name,S.doc.src,Docs.index().length].join('|')") == 'Order handling|First step\nend: Done|1', 'reload: the same chart, from the server')
     K.ok(g.evaluate("()=>Object.keys(localStorage).filter(k=>/doc\\.|index|outbox/.test(k)).length") == 0, 'nothing of it is kept in the browser')
@@ -156,7 +156,7 @@ def outside(s, g):
 def offline(s, g):
     settle(g); s.stop()
     typ(g, 'Typed while the server was away\nend: Done')
-    K.ok(until(lambda: 'not answering' in g.locator('#saveStatus').inner_text()), 'the header says that the server does not answer')
+    K.ok(until(lambda: 'kept here' in g.locator('#saveStatus').inner_text() and 'not answering' in g.locator('#netBtn').inner_text()), 'the header says that the server does not answer')
     shot(g, 'offline_en'); K.ok(g.evaluate('()=>document.documentElement.scrollWidth<=innerWidth&&$("aboutBtn").getBoundingClientRect().right<=innerWidth'), 'the header fits with the long message')
     K.ok(g.evaluate("()=>Object.keys(localStorage).some(k=>k.includes('outbox')&&localStorage[k].includes('was away'))"), 'the change waits in the browser')
     s.start(); n = len(s.files())

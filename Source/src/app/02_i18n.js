@@ -428,7 +428,7 @@ const I18N = {
     ownLoadFail: 'The charts cannot be read from the server ({e}). Trying again…',
     ownSaving: 'Saving…',
     ownOffline: 'Server not answering',
-    ownOfflineKept: 'Server not answering – changes kept here',
+    ownOfflineKept: 'Changes kept here – waiting for the server',
     ownOfflineHint:
       'The server is not answering. You can go on working: your changes are kept in this browser and saved to the files when it is back. If you closed it, start FlowChartCreation again.',
     ownOfflineAct: 'The server is not answering, so this cannot be done now.',
@@ -943,7 +943,7 @@ const I18N = {
     ownLoadFail: 'לא ניתן לקרוא את התרשימים מהשרת ({e}). מנסה שוב…',
     ownSaving: 'שומר…',
     ownOffline: 'השרת לא מגיב',
-    ownOfflineKept: 'השרת לא מגיב – השינויים נשמרים כאן',
+    ownOfflineKept: 'השינויים נשמרים כאן – ממתין לשרת',
     ownOfflineHint:
       'השרת לא מגיב. אפשר להמשיך לעבוד: השינויים נשמרים בדפדפן הזה וייכתבו לקבצים כשהשרת יחזור. אם סגרתם אותו, הפעילו שוב את FlowChartCreation.',
     ownOfflineAct: 'השרת לא מגיב, ולכן אי אפשר לבצע זאת כרגע.',
