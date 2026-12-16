@@ -1,0 +1,13 @@
+# your own charts and the Python installer: never commit them
+charts/
+shared_diagrams/
+FlowChartCreation_library.json
+library_backups/
+server.log*
+python-*.exe
+
+# build output and tools
+Source/node_modules
+Source/dist/
+Source/parity/js_out.json
+__pycache__/
