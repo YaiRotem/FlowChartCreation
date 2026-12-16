@@ -591,7 +591,7 @@ const Owner = {
         return false;
       }
       this.setOnline(true);
-      if (x.status === 409 && x.data.live) await this.liveConflict(id);
+      if (x.status === 409 && x.data.live) await this.liveConflict(id, x.data.current);
       else if (x.status === 409 && x.data.current && depth < 4) {
         await this.conflict(id, x.data.current);
         return this.send(id, depth + 1);
@@ -712,11 +712,7 @@ const Owner = {
     return d;
   },
   /** Others are editing this chart together right now: keep my text if it differs, and join them. */
-  async liveConflict(id) {
-    let cur = null;
-    try {
-      cur = await this.api('GET', 'diagrams/' + encodeURIComponent(id));
-    } catch {}
+  async liveConflict(id, cur) {
     if (this.typing(id)) App.saveNow(true);
     const e = this.out.get(id),
       open = this.isOpen(id);
@@ -760,7 +756,7 @@ const Owner = {
       let j = null;
       if (!this.needFull) {
         j = await this.api('GET', 'library/changes?since=' + this.seq);
-        if (!(j.seq >= this.seq)) this.needFull = true;
+        if (j.full || !(j.seq >= this.seq)) this.needFull = true; // the server was restarted
       }
       this.setOnline(true);
       if (this.paused) return;

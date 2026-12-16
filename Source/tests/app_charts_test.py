@@ -346,7 +346,7 @@ def main():
 
 def guard(name, fn):
     try: return fn()
-    except Exception as e: K.ok(False, f'{name}: stopped – {type(e).__name__} {str(e)[:400]}')
+    except (Exception, SystemExit) as e: K.ok(False, f'{name}: stopped – {type(e).__name__} {str(e)[:400]}')
 
 
 if __name__ == '__main__': main()
