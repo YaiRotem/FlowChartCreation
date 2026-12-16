@@ -111,5 +111,6 @@ exit /b 0
 :probe
 "%~1" -c "import sys;sys.exit(0 if sys.version_info[:2]>=(3,8) else 1)" >nul 2>nul
 if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
 set "PYEXE=%~1"
 exit /b 0
