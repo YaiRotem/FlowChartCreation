@@ -1744,6 +1744,7 @@ class Handler(BaseHTTPRequestHandler):
             if e and same_content(cur, doc):                 # nothing new for the file
                 if doc["code"] != cur.get("code") or doc["subLinks"] != cur.get("subLinks"):
                     e.doc.update(code=doc["code"], subLinks=doc["subLinks"]); STORE.state_save(e)
+                    STORE.version_save(e.doc, e.shared)
             else:
                 doc["rev"] = cur["rev"] + 1 if e else max(STORE.next_rev(doc_id), (base_rev or 0) + 1)
                 who = doc["author"] or "owner"
@@ -1944,7 +1945,7 @@ class Handler(BaseHTTPRequestHandler):
             for e in new:      # links between the imported charts follow the copies
                 links = {k: ({**v, "id": ids[v["id"]]} if v["id"] in ids else v) for k, v in (e.doc.get("subLinks") or {}).items()}
                 if links != e.doc.get("subLinks"):
-                    e.doc["subLinks"] = links; STORE.state_save(e); STORE.bump(e)
+                    e.doc["subLinks"] = links; STORE.version_save(e.doc, e.shared); STORE.state_save(e); STORE.bump(e)
         self._send(200, {"added": added, "skipped": skipped, "failed": failed})
 
     def _lib_network(self, body: dict) -> None:
@@ -1983,7 +1984,6 @@ def lan_addresses() -> list[str]:
 class Server(ThreadingHTTPServer):
     """One listening address. main: the loopback address of this computer (the owner); the others serve the network."""
     daemon_threads = True
-    allow_reuse_address = os.name != "nt"     # on Windows this would let two programs use the same port
     main = False
 
     def __init__(self, host: str, port: int, main: bool = False) -> None:
@@ -1991,8 +1991,10 @@ class Server(ThreadingHTTPServer):
         super().__init__((host, port), Handler)
 
     def server_bind(self) -> None:
-        if os.name == "nt":
+        if os.name == "nt":      # (SO_REUSEADDR would let two programs use the same port on Windows)
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.socket.bind(self.server_address)          # (without the slow name lookup of HTTPServer)
         self.server_address = self.socket.getsockname()
         self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
