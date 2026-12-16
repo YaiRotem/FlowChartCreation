@@ -1627,7 +1627,7 @@ svg.i.olmini {
   unicode-bidi: normal;
 }
 .owner #docName {
-  flex: 0 1 280px;
+  flex: 0 30 280px;
   min-width: 110px;
 }
 .owner #saveStatus {
@@ -1636,6 +1636,9 @@ svg.i.olmini {
 .owner #saveStatus .lbl {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+#saveStatus .dot {
+  flex: none;
 }
 .owner .brand {
   flex: none;
