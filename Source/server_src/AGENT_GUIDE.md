@@ -101,7 +101,7 @@ parallel:                       ← the indented paths start side by side (paral
   Sensor A reads
   Sensor B reads
 Fuse data                       ← the paths join here
-section: Ethernet from here     ← a comment band over the levels below, until "section: end"
+section: Ethernet from here     ← a comment band over the levels below, until "section: end" (the last opened) or "section: end <name>"
 Data valid?
   Yes:
     Check range
@@ -111,7 +111,7 @@ Data valid?
     Log fault
 section: end
 Controller
-  Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step, optional text in front
+  Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step, optional text in front (not to/from questions or ends)
 Compute                         ← the flow goes on from Controller
 ```
 

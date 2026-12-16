@@ -226,6 +226,7 @@ const Render = {
   /** Compiler issue codes → plain-language messages in the UI language. */
   friendly(list) {
     const NO_SUGGEST = new Set([
+      'sectionOverlap',
       'subNeedsAnswers',
       'subExitMissing',
       'subSingleExit',

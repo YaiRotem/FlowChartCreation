@@ -41,6 +41,9 @@ const I18N = {
     iss_parallelEmpty: 'Line {n}: “parallel:” needs the paths that run side by side indented under it.',
     iss_sectionEmpty: 'Line {n}: the comment “{x}” covers no blocks – put it before the first block it describes.',
     iss_sectionNoStart: 'Line {n}: “section: end” closes nothing – there is no open comment above it.',
+    iss_sectionEndNotFound: 'Line {n}: there is no open comment called “{x}” to end here.',
+    iss_sectionOverlap:
+      'Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.',
     iss_noteNoBlock: 'Line {n}: this note is not under a block – indent it under the step it describes.',
     iss_entryNoStep: 'Line {n}: the entry “{x}” must be followed by a step at the same indentation.',
     iss_entryDuplicate: 'Line {n}: there is already an entry called “{x}” in this flow.',
@@ -234,6 +237,8 @@ const I18N = {
     iss_jumpNoSource: 'Line {n}: nothing leads to this “go to”.',
     iss_bidiNotFound: 'Line {n}: there is no step called “{x}” to connect both ways.',
     iss_bidiNoSource: 'Line {n}: there is no step above this two-way arrow to connect from.',
+    iss_bidiNotAllowed:
+      'Line {n}: a two-way arrow can’t connect to “{x}” – questions and ends don’t exchange with other blocks. Connect it to a step.',
     iss_internal: 'The diagram could not be drawn: {e}',
     toAdvTitle: 'Edit the Mermaid code directly?',
     toAdvMsg:
@@ -450,6 +455,9 @@ const I18N = {
     iss_parallelEmpty: 'שורה {n}: אחרי „במקביל:” צריך להזיח את המסלולים שרצים זה לצד זה.',
     iss_sectionEmpty: 'שורה {n}: ההערה „{x}” לא חלה על אף בלוק – כתבו אותה לפני הבלוק הראשון שהיא מתארת.',
     iss_sectionNoStart: 'שורה {n}: „קטע: סוף” לא סוגר דבר – אין הערה פתוחה מעליו.',
+    iss_sectionEndNotFound: 'שורה {n}: אין הערה פתוחה בשם „{x}” לסיים כאן.',
+    iss_sectionOverlap:
+      'שורה {n}: ההערה „{x}” עדיין פתוחה, ולכן „{s}” חופפת לה. אם „{x}” צריכה להסתיים כאן, כתבו „קטע: סוף” מעל השורה הזו.',
     iss_noteNoBlock: 'שורה {n}: ההערה לא נמצאת מתחת לבלוק – הזיחו אותה מתחת לשלב שהיא מתארת.',
     iss_entryNoStep: 'שורה {n}: אחרי הכניסה „{x}” צריך לבוא שלב באותה הזחה.',
     iss_entryDuplicate: 'שורה {n}: כבר יש כניסה בשם „{x}” בתהליך הזה.',
@@ -639,6 +647,8 @@ const I18N = {
     iss_jumpNoSource: 'שורה {n}: שום דבר לא מוביל ל„חזור ל” הזה.',
     iss_bidiNotFound: 'שורה {n}: אין שלב בשם „{x}” לחבר אליו בשני הכיוונים.',
     iss_bidiNoSource: 'שורה {n}: אין שלב מעל החץ הדו-כיווני הזה שממנו לחבר.',
+    iss_bidiNotAllowed:
+      'שורה {n}: חץ דו-כיווני לא יכול להתחבר ל„{x}” – שאלות וסיומים לא מחליפים מידע עם בלוקים אחרים. חברו אותו לשלב.',
     iss_internal: 'לא ניתן היה לצייר את התרשים: {e}',
     toAdvTitle: 'לערוך את קוד ה-Mermaid ישירות?',
     toAdvMsg:

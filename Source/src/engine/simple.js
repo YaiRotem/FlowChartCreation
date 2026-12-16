@@ -156,7 +156,7 @@ const Simple = (() => {
       groups = [],
       bands = [];
     let groupOfLine = null,
-      openBand = null;
+      openBands = []; // comment bands still open (several may overlap)
 
     // ---- 1. tokenize ----
     const lines = [];
@@ -181,16 +181,35 @@ const Simple = (() => {
         const bm = text.match(BAND_RE);
         if (bm) {
           const body = bm[1].trim();
+          const byName = /^(?:end|סוף|סיום)\s+(.+)$/i.exec(body);
           if (BAND_END.includes(norm(body))) {
-            if (openBand) {
-              openBand.end = no;
-              openBand = null;
-            } else issues.push({ level: 'warn', code: 'sectionNoStart', line: no });
-          } else {
-            if (openBand) openBand.end = no;
-            openBand = { text: body, line: no, end: null };
-            bands.push(openBand);
+            // "section: end" closes the comment opened last
+            if (openBands.length) openBands.pop().end = no;
+            else issues.push({ level: 'warn', code: 'sectionNoStart', line: no });
+            return;
           }
+          if (byName) {
+            // "section: end Name" closes that comment; a near miss gets a "did you mean"
+            const name = byName[1].trim(),
+              k = openBands.map(b => norm(b.text)).lastIndexOf(norm(name));
+            if (k >= 0) {
+              openBands[k].end = no;
+              openBands.splice(k, 1);
+              return;
+            }
+            const sug = bestName(
+              name,
+              openBands.map(b => b.text)
+            );
+            if (sug || bands.some(b => norm(b.text) === norm(name))) {
+              issues.push({ level: 'warn', code: 'sectionEndNotFound', line: no, x: name, s: sug });
+              return;
+            }
+          }
+          // a new comment; those already open stay open, so comments can overlap or sit one inside another
+          const band = { text: body, line: no, end: null, inside: openBands.slice() };
+          openBands.push(band);
+          bands.push(band);
           return;
         }
         if (/^#/.test(text)) {
@@ -438,11 +457,11 @@ const Simple = (() => {
           if (!it.branches.length) exits.push({ from: d.id });
           let sideOnly = false;
           for (const br of opts.rtl ? it.branches.slice().reverse() : it.branches) {
-            if (it.tree && br.items.length && br.items.every(x => x.type === 'bidi')) {
+            if (br.items.length && br.items.every(x => x.type === 'bidi')) {
               build(br.items, [{ from: d.id, label: br.label }]);
               sideOnly = true;
               continue;
-            } // two-way lines under a step are not branches
+            } // two-way lines (under a step, or as an answer) are side links, not paths onwards
             if (!br.items.length) exits.push({ from: d.id, label: br.label });
             else exits.push(...build(br.items, [{ from: d.id, label: br.label }]));
           }
@@ -510,7 +529,8 @@ const Simple = (() => {
         issues.push({ level: 'warn', code: jmp.bidi ? 'bidiNoSource' : 'jumpNoSource', line: jmp.line, x: jmp.target });
       if (jmp.bidi)
         jmp.entries.forEach(e => {
-          if (e.from !== hit.n.id) edges.push({ from: e.from, to: hit.n.id, label: e.label || '', bidi: true });
+          if (e.from !== hit.n.id)
+            edges.push({ from: e.from, to: hit.n.id, label: e.label || '', bidi: true, line: jmp.line });
         });
       else
         jmp.entries.forEach(e =>
@@ -534,6 +554,20 @@ const Simple = (() => {
       if (i === 0 || n.parStart) n.shape = 'start';
       else if (!outgoing.has(n.id)) n.shape = 'end';
     });
+    // ---- 5a. a two-way arrow links two working blocks – never a question (it routes the flow) or an end (it stops it) ----
+    {
+      const byId = new Map(nodes.map(n => [n.id, n])),
+        bad = [];
+      edges.forEach(e => {
+        if (!e.bidi) return;
+        const w = [byId.get(e.from), byId.get(e.to)].find(n => n && (n.shape === 'decision' || n.shape === 'end'));
+        if (w) {
+          issues.push({ level: 'error', code: 'bidiNotAllowed', line: e.line, x: w.text });
+          bad.push(e);
+        }
+      });
+      for (const e of bad) edges.splice(edges.indexOf(e), 1);
+    }
 
     // ---- 5b. sub-flow blocks: exits must match the sub-flow's ends ----
     const blocks = nodes
@@ -779,6 +813,10 @@ const Simple = (() => {
       frames: {}
     };
     for (const b of bands) {
+      // started while an earlier comment that is never closed is still open: they overlap (charts written before 2.9.8
+      // ended a comment with the next "section:" – point that out)
+      const outer = b.inside.find(o => o.end == null);
+      if (outer) issues.push({ level: 'warn', code: 'sectionOverlap', line: b.line, x: outer.text, s: b.text });
       const ids = nodes.filter(n => n.line > b.line && (b.end == null || n.line < b.end)).map(n => n.id);
       if (!ids.length) issues.push({ level: 'warn', code: 'sectionEmpty', line: b.line, x: b.text });
       else levels.bands.push([b.text, ids]);
