@@ -17,7 +17,7 @@ import datetime, json, pathlib, re, subprocess, sys
 root = pathlib.Path(__file__).resolve().parent
 SRC = root / "src"
 APP_VERSION = (root / "VERSION").read_text(encoding="utf-8").strip()
-assert re.fullmatch(r"\d+\.\d+(\.\d+)?", APP_VERSION), "VERSION must look like 2.9.8"
+assert re.fullmatch(r"\d+\.\d+(\.\d+)?", APP_VERSION), "VERSION must look like 3.0.0"
 
 
 def sync_version():

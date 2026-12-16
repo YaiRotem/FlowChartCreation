@@ -570,7 +570,7 @@ const Levels = (() => {
           return ls.length ? { text, lo: Math.min(...ls), hi: Math.max(...ls) } : null;
         })
         .filter(Boolean);
-      // overlapping comments (2.9.8): d = how many earlier-opened bands it overlaps (its border is drawn that many steps
+      // overlapping comments (3.0): d = how many earlier-opened bands it overlaps (its border is drawn that many steps
       // inside theirs), kLo / kHi = its rank among bands starting / ending on the same level (outer first)
       bandsLv.forEach((b, i) => {
         b.d = bandsLv.slice(0, i).filter(o => o.lo <= b.hi && o.hi >= b.lo).length;

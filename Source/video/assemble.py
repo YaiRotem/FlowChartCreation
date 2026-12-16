@@ -1,5 +1,8 @@
+"""Join the recorded scenes (scenes/), the narration (synth.py) and Hebrew subtitles into the tutorial video.
+Usage: python assemble.py   (after record.py and synth.py; writes FlowChartCreation_Tutorial_HE_v<VERSION>.mp4 here)"""
 import json, subprocess, numpy as np, soundfile as sf, os
-V = '/home/claude/video28'
+V = os.path.dirname(os.path.abspath(__file__)); os.chdir(V)
+VER = open(os.path.join(V, '..', 'VERSION')).read().strip()
 orig = json.load(open(f'{V}/scenes/durations.json'))
 voice = json.load(open('voice.json'))
 ORDER = list(orig)
@@ -65,7 +68,7 @@ for a,b,txt,top in cues:
     ass += f"Dialogue: 0,{ts_ass(a)},{ts_ass(b)},Bot,,0,0,0,,{txt}\n"
 open('ext/subs.ass','w',encoding='utf-8').write(ass)
 
-out = f'{V}/FlowChartCreation_Tutorial_HE_v2.8.mp4'
+out = f'{V}/FlowChartCreation_Tutorial_HE_v{VER}.mp4'
 subprocess.run(['ffmpeg','-y','-v','error','-i','ext/video.mp4','-i','ext/narration.wav',
     '-vf','pad=1280:810:0:0:color=0x0b0f1a,drawbox=x=0:y=720:w=1280:h=2:color=0x2a3350:t=fill,subtitles=ext/subs.ass','-c:v','libx264','-preset','veryfast','-crf','26','-tune','stillimage','-pix_fmt','yuv420p',
     '-c:a','aac','-b:a','64k','-ac','1','-ar','44100','-shortest','-movflags','+faststart',out], check=True)

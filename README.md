@@ -1,4 +1,4 @@
-# FlowChartCreation 2.9.8 – user guide
+# FlowChartCreation 3.0.0 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
 
@@ -236,7 +236,7 @@ Receive ack
 section: end                      ← ends "Encrypted" (the one opened last)
 ```
 
-A chart written before 2.9.8 that started a new section without ending the previous one now shows a warning, because the two sections overlap; add `section: end` above the new section if they should follow each other. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
+A chart written before 3.0 that started a new section without ending the previous one now shows a warning, because the two sections overlap; add `section: end` above the new section if they should follow each other. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
 
 ![Layout by levels: parallel starts, lanes, an empty level, side arrows and a section comment](docs/08_levels.png)
 
@@ -369,10 +369,13 @@ Count
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
 
-## What's new in 2.9.3 – 2.9.8
+## Added after 3.0.0
+
+- **Names for sub-flow blocks:** `sub: First check = Check stock` – use the same sub-flow several times and send a go-to to exactly the block you mean; *Rename this block* in the app; a warning when a go-to could mean more than one sub-flow block.
+
+## What's new in 3.0 (since 2.9.2)
 
 - **Clear arrow rules:** every arrow going down a level (including skips and arrows across to another branch) runs from the bottom of its block to the top of the target by the shortest clear way; returning arrows never run on top of another arrow; the chart widens only as much as needed, also for arrow text, and stays as narrow and symmetric as possible.
-- **Names for sub-flow blocks:** `sub: First check = Check stock` – use the same sub-flow several times and send a go-to to exactly the block you mean; *Rename this block* in the app; a warning when a go-to could mean more than one sub-flow block.
 - **Text on go-to arrows:** `Retry: → step` (also in a sequence, and in Hebrew: `נסה שוב: -> שלב`).
 - **Two-way arrows:** `<-> step`, `↔ step`, `הלוך ושוב ל…`, with optional text in front; the path goes on, and existing arrows are never merged.
 - **Overlapping sections:** `section: end Name` ends a section by name, so sections can overlap or nest; inner bands are drawn inside the outer ones.
@@ -381,7 +384,9 @@ Count
 - **Arrow labels:** always in a clear spot, never ambiguous, and a question's answers right next to the block they lead to.
 - **Arrows touch the shapes:** arrows on a question block use its tip; on rounded, data and input blocks they end on the real outline (no floating line ends). The start arrowhead of a two-way arrow no longer pokes into its block.
 - **Fixed:** with the app in Hebrew, arrow text in multi-page exports was drawn beside its background.
-- **Behind the scenes (2.9.8):** the program's source is split into readable files and every test runs with one command; the app itself is unchanged apart from the arrow fixes above.
+- **Two-way arrows only between working blocks:** a two-way arrow to or from a question or an end is reported as an error.
+- **Arrow labels keep away from section and group names**, and section texts keep away from arrow labels.
+- **Behind the scenes:** the program's source is split into readable files, the checker and live-editing twins are guarded on every build, and every test runs with one command (see `BUILD.md` in the source).
 
 ## What's new in 2.9
 

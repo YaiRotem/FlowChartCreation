@@ -697,7 +697,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     levels = {"nodes": [[n["id"], (id_prefix + n["group"]["id"]) if n["group"] else "", n.get("minLevel") or 0] for n in nodes], "edges": lv_edges,
               "groups": [[id_prefix + g["id"], g["name"]] for g in groups if any(n["group"] is g for n in nodes)], "bands": [], "frames": {}}
     for b in bands:
-        # started while an earlier comment that is never closed is still open: they overlap (charts written before 2.9.8
+        # started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
         # ended a comment with the next "section:" - point that out)
         outer = next((o for o in b["inside"] if o["end"] is None), None)
         if outer:

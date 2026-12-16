@@ -313,7 +313,7 @@ const Tests = {
               .slice(0, 3)
               .join(', ')
         );
-      return 'mermaid ' + (mermaid.version || '10.9.3') + ', jsPDF ' + (window.jspdf.jsPDF.version || '');
+      return 'mermaid ' + (mermaid.version || '__MERMAID_VERSION__') + ', jsPDF ' + (window.jspdf.jsPDF.version || '');
     });
     add('Browser storage read/write (incl. Hebrew)', async () => {
       if (!S.storageOk) return { skip: t('storageUnavailable') };

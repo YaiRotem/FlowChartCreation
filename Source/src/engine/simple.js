@@ -873,7 +873,7 @@ const Simple = (() => {
       frames: {}
     };
     for (const b of bands) {
-      // started while an earlier comment that is never closed is still open: they overlap (charts written before 2.9.8
+      // started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
       // ended a comment with the next "section:" – point that out)
       const outer = b.inside.find(o => o.end == null);
       if (outer) issues.push({ level: 'warn', code: 'sectionOverlap', line: b.line, x: outer.text, s: b.text });

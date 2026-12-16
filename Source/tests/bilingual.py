@@ -230,6 +230,64 @@ end: Done
 סוף: הסתיים
 ''')
 
+pair('overlapping sections', '''
+Start
+section: Ethernet link
+Connect
+section: Encrypted
+Send data
+section: end Ethernet link
+Receive ack
+section: end Encrypted
+section: Outer
+section: Inner
+Check A
+section: end Inner
+Check B
+section: end
+end: Done
+''', '''
+התחלה
+קטע: קישור אתרנט
+התחברות
+קטע: מוצפן
+שליחת נתונים
+קטע: סוף קישור אתרנט
+קבלת אישור
+קטע: סוף מוצפן
+קטע: חיצוני
+קטע: פנימי
+בדיקה א
+קטע: סוף פנימי
+בדיקה ב
+קטע: סוף
+סוף: הסתיים
+''')
+
+pair('two-way arrows, own points', '''
+Start
+Pressure OK?
+  Yes: Run
+  No: Hold
+Controller
+  Query: <-> Sensor
+  Status: <-> Display
+Display
+end: Done
+Sensor
+''', '''
+התחלה
+הלחץ תקין?
+  כן: הפעלה
+  לא: עצירה
+בקר
+  שאילתה: הלוך ושוב לחיישן
+  סטטוס: הלוך ושוב לתצוגה
+תצוגה
+סוף: הסתיים
+חיישן
+''')
+
 pair('everything together', '''
 # Field
 parallel:
@@ -296,6 +354,7 @@ async ({scen, dirs, places}) => {
     const el = await Tests.renderInto(c.code, 'default', Object.assign({}, c, { bandAt: place }));
     if (!el.querySelector('.fc-levels-back')) return ['level layout not applied'];
     prob.push(...Tests.edgeCheck(el, dir).prob);   // arrows on the real outline, question tips
+    prob.push(...Tests.labelCheck(el, dir).prob);  // labels: clear, unambiguous, answers next to their destination
     const nodes = [...el.querySelectorAll('g.node')].map(g => ({ id: (/^flowchart-(.+)-\d+$/.exec(g.id) || [])[1], b: box(el, g), dia: !!g.querySelector(':scope > polygon'), text: strip(g.textContent) }));
     const nb = (id) => (nodes.find(n => n.id === id) || {});
     // block text: every block text from the checker is drawn
