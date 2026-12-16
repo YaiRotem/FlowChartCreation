@@ -5,6 +5,7 @@
  3. in-app self-tests, app language English and Hebrew, served by server.py and opened as a file
  4. bilingual layout test: every layout feature in English and Hebrew, 4 directions, both app languages
  5. server tests: charts folder, owner and guests, network; English/Hebrew API and sub-flows, sub-flow rules, agents and permissions, the MCP connector
+    start-up test: tray icon (mocked Windows API), mDNS responder (real sockets), start_server.bat/.sh review
  6. optional: --compare OLD.html proves the new build behaves like an older one (tests/prove_same.py)
 
 Needs: Python 3.10+, Node.js, `npm install` in this folder, and  pip install playwright mcp  +  python -m playwright install chromium
@@ -72,6 +73,7 @@ def main():
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])
     step('the owner\'s app: library, folders, sharing, saving', [PY, os.path.join(HERE, 'app_charts_test.py')])
     step('MCP connector', [PY, os.path.join(HERE, 'mcp_test.py')])
+    step('start-up: tray (mocked Windows), mDNS name, start scripts', [PY, os.path.join(HERE, 'startup_test.py')])
     if '--compare' in args:
         old = args[args.index('--compare') + 1]
         step('same behaviour as ' + os.path.basename(old) + ' (except allowed parts)', [PY, os.path.join(HERE, 'prove_same.py'), old, str(C.APP)] + args[args.index('--compare') + 2:])
