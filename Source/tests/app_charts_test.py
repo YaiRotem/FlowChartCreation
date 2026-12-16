@@ -31,7 +31,7 @@ class Server:
         self.p.terminate(); self.p.wait(10)
 
     def api(self, method, path, body=None, guest=False):
-        h = {'Content-Type': 'application/json', **(GUEST if guest else {})}
+        h = {'Content-Type': 'application/json', 'Origin': self.base, **(GUEST if guest else {})}
         q = urllib.request.Request(self.base + '/api/' + path, method=method, headers=h, data=None if body is None else json.dumps(body).encode())
         try:
             with urllib.request.urlopen(q, timeout=10) as r: return r.status, json.loads(r.read() or b'{}')
@@ -157,6 +157,7 @@ def offline(s, g):
     settle(g); s.stop()
     typ(g, 'Typed while the server was away\nend: Done')
     K.ok(until(lambda: 'not answering' in g.locator('#saveStatus').inner_text()), 'the header says that the server does not answer')
+    shot(g, 'offline_en'); K.ok(g.evaluate('()=>document.documentElement.scrollWidth<=innerWidth&&$("aboutBtn").getBoundingClientRect().right<=innerWidth'), 'the header fits with the long message')
     K.ok(g.evaluate("()=>Object.keys(localStorage).some(k=>k.includes('outbox')&&localStorage[k].includes('was away'))"), 'the change waits in the browser')
     s.start(); n = len(s.files())
     K.ok(until(lambda: 'was away' in s.chart('Order handling')['src'], 12000), 'it reaches the file when the server is back')
@@ -199,7 +200,7 @@ def folders(b, s, g):
 def versions(s, g):
     c = s.chart('Order handling'); g.evaluate('id=>App.openById(id)', c['id'])
     g.evaluate("()=>Docs.snapshot(S.doc,true)"); typ(g, 'A new text\nend: Done'); settle(g)
-    g.evaluate('()=>UI.openHistory(S.doc.id)'); g.wait_for_selector('[data-back]')
+    g.evaluate('()=>{UI.openHistory(S.doc.id)}'); g.wait_for_selector('[data-back]')
     g.locator('[data-see]').last.click(); g.wait_for_timeout(300); K.ok(g.locator('[data-pre]:not(.hidden)').inner_text().strip() != '', 'a version can be looked at')
     r = g.locator('.row', has=g.locator('[data-back]')); i = g.evaluate("()=>Docs.history(S.doc.id).findIndex(v=>v.src.startsWith('Window closed'))")
     K.ok(i >= 0, 'the state before the change is in the history'); g.locator('.row', has_text='kept in this window').nth(i).locator('[data-back]').click()
@@ -255,7 +256,7 @@ def backup(b, s):
     g = a.page(); toasts(g); g.set_input_files('#impFile', f)
     K.ok(until(lambda: s2.files() == ['In/Deep/One.flowchart', 'Two.flowchart']), f'a backup is imported, folders included {s2.files()}')
     K.ok(until(lambda: g.evaluate('()=>S.doc.name') in ('One', 'Two')), 'an imported chart is opened instead of the example'); K.ok(not s2.chart('One')['shared'], 'imported charts are Local')
-    library(g); g.locator('[data-act=import]').click(); K.ok('1 charts' in re.sub('[⁦-⁩]', '', g.locator('.overlay').last.inner_text()), 'charts of an earlier version in this browser are offered')
+    library(g); g.locator('[data-act=import]').click(); K.ok('this browser: 1' in re.sub('[⁦-⁩]', '', g.locator('.overlay').last.inner_text()), 'charts of an earlier version in this browser are offered')
     g.locator('#impOld').click(); K.ok(until(lambda: s2.chart('Old browser chart')), 'and imported')
     docs[0]['src'] = 'A\nC\nend: B'; json.dump({'app': 'FlowChartCreation', 'format': 2, 'kind': 'library', 'docs': docs}, open(f, 'w')); g.wait_for_timeout(400)
     g.locator('[data-act=import]').click(); g.set_input_files('#impFile', f); K.ok(until(lambda: len(s2.files()) == 4), f'again: the changed one is added as a copy, nothing overwritten {s2.files()}'); K.ok(s2.api('GET', 'library')[1] and sum(c['src'] == 'A\nend: B' for c in s2.lib()['charts'] if c['src']) == 1, 'the first one is unchanged')
@@ -326,7 +327,7 @@ def hebrew(b, s):
     library(g); tx = g.locator('.modal').inner_text(); K.ok('כל התרשימים' in tx and 'משותף' in tx and not re.search(r'\b(Folders|Shared|Local|All charts)\b', tx), 'Hebrew: the library'); g.locator('[data-view="f:מכירות/2026"]').click(); shot(g, 'library_he')
     tr, mn = g.locator('#libTree').bounding_box(), g.locator('#libMain').bounding_box(); K.ok(tr['x'] > mn['x'], 'Hebrew: the folders are on the right')
     close(g); g.locator('#netBtn').click(); shot(g, 'netmenu_he'); bx = g.locator('#netMenu').bounding_box(); K.ok(bx['x'] >= 0 and bx['x'] + bx['width'] <= 1400, 'Hebrew: the network menu is inside the window'); g.keyboard.press('Escape')
-    g.locator('#shareBtn').click(); g.wait_for_selector('#ownShare p'); shot(g, 'share_he'); K.ok('משותף' in g.locator('#ownShare').inner_text(), 'Hebrew: the share window'); close(g)
+    g.locator('#shareBtn').click(); g.wait_for_selector('#ownShare p'); shot(g, 'share_he'); K.ok('משותף' in g.locator('#ownShare').inner_text(), 'Hebrew: the share window'); g.locator('#shareOpenNet').click(); g.wait_for_selector('#ownShare input, #ownShare .note'); shot(g, 'share_open_he'); close(g); s.api('POST', 'network', {'on': False})
     K.ok(g.evaluate("()=>{const a=Object.keys(I18N.en),b=I18N.he;return a.filter(k=>/^(own|lib|imp|net|folder|quit|share|save|link|move)/.test(k)&&!b[k]).join()}") == '', 'every new text exists in Hebrew')
     s.api('PUT', 'library/settings', {'settings': {**st, 'lang': 'en'}}); a.close()
 

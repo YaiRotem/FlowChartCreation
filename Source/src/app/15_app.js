@@ -20,7 +20,7 @@ const App = {
     if (own) {
       el.className = 'pill edit-only ' + own.cls;
       el.querySelector('.lbl').textContent = own.text;
-      el.title = own.title;
+      el.title = own.title || own.text;
       return;
     }
     el.className = 'pill edit-only ' + ({ saved: 'ok', dirty: 'warn', error: 'err' }[st] || '');

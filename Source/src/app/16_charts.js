@@ -1019,7 +1019,8 @@ const Owner = {
   async importDocs(docs) {
     const all = docs.map(d => ({ ...this.payload(d), id: d.id || Util.newId() }));
     let added = 0,
-      skipped = 0;
+      skipped = 0,
+      failed = [];
     const n = x => (Array.isArray(x) ? x.length : +x || 0);
     const before = new Set(this.list.keys());
     for (let i = 0; i < all.length;) {
@@ -1033,8 +1034,14 @@ const Owner = {
       if (!r) return null;
       added += n(r.added);
       skipped += n(r.skipped);
+      failed.push(...(r.failed || []));
     }
-    UI.toast(t('impDone', { a: added, s: skipped }), 'ok', 6000);
+    UI.toast(
+      t('impDone', { a: added, s: skipped }) +
+        (failed.length ? ' ' + t('impFailed', { n: failed.map(x => x.name || '?').join(', ') }) : ''),
+      failed.length ? 'warn' : 'ok',
+      failed.length ? 12000 : 6000
+    );
     if (this.draft && this.isOpen(this.draft) && this.list.size) {
       mem.delete('doc.' + this.draft);
       this.draft = null;
@@ -1223,7 +1230,9 @@ const Owner = {
         on
           ? `<div class="netlinks"><div class="lnl">${Util.esc(t('netAddr'))}</div>${this.bases()
               .map(b => this.linkRow(b + '/'))
-              .join('')}${this.bases().length ? '' : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`}</div>`
+              .join(
+                ''
+              )}${s.network_error ? `<p class="note" dir="auto">${Util.esc(s.network_error)}</p>` : this.bases().length ? '' : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`}</div>`
           : ''
       }
       <div style="padding:4px 10px 8px"><button class="btn ${on ? '' : 'primary'}" id="netToggle" style="width:100%;justify-content:center">${Util.esc(t(on ? 'netClose' : 'netDoOpen'))}</button></div>
@@ -1281,7 +1290,7 @@ const Owner = {
         `<p style="margin-top:0"><b>✓ ${Util.esc(t('shareIsShared', { n: S.doc.name }))}</b><br><span style="color:var(--muted)">${Util.esc(t('shareAuto'))}</span></p>` +
         (on
           ? b.length
-            ? `<h4 style="margin:14px 0 4px">${Util.esc(t('liveViewLink'))}</h4>${links('/?view=')}<h4 style="margin:16px 0 4px">${Util.esc(t('liveEditLink'))}</h4>${links('/?live=')}<p class="note" style="margin-bottom:0">${Util.esc(t('linkIpNote'))}</p>`
+            ? `<h4 style="margin:14px 0 4px">${Util.esc(t('liveViewLink'))}</h4>${links('/?view=')}<h4 style="margin:16px 0 4px">${Util.esc(t('liveEditLink'))}</h4>${links('/?live=')}${b.some(x => !ip(x)) ? `<p class="note" style="margin-bottom:0">${Util.esc(t('linkIpNote'))}</p>` : ''}`
             : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`
           : `<div class="note">${Util.esc(t('shareClosed'))}<br><button class="btn primary" id="shareOpenNet" style="margin-top:10px"><svg class="i"><use href="#i-net"/></svg>${Util.esc(t('netDoOpen'))}</button></div>`);
       const o = $('shareOpenNet');
@@ -1370,7 +1379,7 @@ const OwnerLib = {
     const all = Docs.index(),
       n = f => all.filter(f).length;
     const item = (v, icon, text, count, depth = 0) =>
-      `<button class="olf ${!this.filter.trim() && this.view === v ? 'on' : ''}" data-view="${Util.esc(v)}" style="padding-inline-start:${8 + depth * 14}px"><svg class="i"><use href="#${icon}"/></svg><span dir="auto">${Util.esc(text)}</span><small>${count}</small></button>`;
+      `<button class="olf ${!this.filter.trim() && this.view === v ? 'on' : ''}" data-view="${Util.esc(v)}" style="padding-inline-start:${8 + depth * 14}px"><svg class="i"><use href="#${icon}"/></svg><span><bdi>${Util.esc(text)}</bdi></span><small>${count}</small></button>`;
     const html =
       item('all', 'i-lib', t('libAll'), all.length) +
       item(
@@ -1422,14 +1431,14 @@ const OwnerLib = {
             .map(p => `<div dir="auto"><code>${Util.esc(p.path)}</code> ${Util.esc(p.error)}</div>`)
             .join('')}</div>`
         : '') +
-      `<div class="olhead"><b dir="auto">${Util.esc(title)}</b>${folder ? ic('rndir', 'i-edit', t('folderRename')) + ic('rmdir', 'i-trash', t('folderDelete'), 'danger') : ''}</div>` +
+      `<div class="olhead"><b><bdi>${Util.esc(title)}</bdi></b>${folder ? ic('rndir', 'i-edit', t('folderRename')) + ic('rmdir', 'i-trash', t('folderDelete'), 'danger') : ''}</div>` +
       (items.length
         ? `<div class="list">${items
             .map(
               d => `<div class="row ${Owner.isOpen(d.id) ? 'cur' : ''}" data-id="${d.id}" draggable="true">
-          <div class="nm"><b title="${Util.esc(d.name)}">${Util.esc(d.name)}</b><span>${[
+          <div class="nm"><b title="${Util.esc(d.name)}"><bdi>${Util.esc(d.name)}</bdi></b><span>${[
             folder == null
-              ? `<svg class="i olmini"><use href="#i-folder"/></svg>${Util.esc(this.label(d.folder))}`
+              ? `<svg class="i olmini"><use href="#i-folder"/></svg><bdi>${Util.esc(this.label(d.folder))}</bdi>`
               : '',
             Util.esc(Util.fmtTime(d.updated)),
             d.mode === 'simple' ? '' : 'Mermaid'

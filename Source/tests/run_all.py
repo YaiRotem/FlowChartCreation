@@ -70,6 +70,7 @@ def main():
     step('sub-flow rules on the server', [PY, os.path.join(HERE, 'sub_api.py')])
     step('charts folder, owner and guests, network', [PY, os.path.join(HERE, 'storage_test.py')])
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])
+    step('the owner\'s app: library, folders, sharing, saving', [PY, os.path.join(HERE, 'app_charts_test.py')])
     step('MCP connector', [PY, os.path.join(HERE, 'mcp_test.py')])
     if '--compare' in args:
         old = args[args.index('--compare') + 1]

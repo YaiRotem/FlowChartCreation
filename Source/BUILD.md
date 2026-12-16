@@ -10,7 +10,7 @@ How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 | `VERSION` | The version number – the one place to change it. The build copies it into `server.py`, `fcc_mcp.py` and this file. |
 | `src/index.html` | The page frame: the *ABOUT – EDIT HERE* block, the markup, the boot watchdog, and placeholders the build fills. |
 | `src/styles.css` | All styles. |
-| `src/app/NN_*.js` | The application, in 15 files joined **in file-name order** into one script (see ARCHITECTURE.md for what each holds). |
+| `src/app/NN_*.js` | The application, in 16 files joined **in file-name order** into one script (see ARCHITECTURE.md for what each holds). |
 | `src/engine/simple.js` | Workflow-text checker for the browser (compile, compileDoc, view, sub-flows, trees, layout data). |
 | `src/engine/levels.js` | The level layout for workflow-text charts: rows, side arrows, lanes, comment bands, frames, arrow ends on the real outline. |
 | `src/engine/arrows.js` | Arrow drawing for charts written in Mermaid code, and the fallback. |

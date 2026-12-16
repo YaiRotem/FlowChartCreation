@@ -1622,3 +1622,24 @@ svg.i.olmini {
   vertical-align: -1px;
   margin-inline-end: 3px;
 }
+
+.olmain .row .nm b {
+  unicode-bidi: normal;
+}
+.owner #docName {
+  flex: 0 1 280px;
+  min-width: 110px;
+}
+.owner #saveStatus {
+  min-width: 60px;
+}
+.owner #saveStatus .lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.owner .brand {
+  flex: none;
+}
+.owner .hdr-actions {
+  flex: none;
+}
