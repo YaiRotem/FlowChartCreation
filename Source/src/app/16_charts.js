@@ -1461,6 +1461,10 @@ const OwnerLib = {
   draw() {
     const tree = $('libTree');
     if (!tree) return;
+    if (Date.now() - this.dragging < 20000) {
+      this.late = true; // the list must not change under a chart that is being dragged
+      return;
+    }
     const all = Docs.index(),
       n = f => all.filter(f).length;
     const item = (v, icon, text, count, depth = 0) =>
@@ -1585,13 +1589,22 @@ const OwnerLib = {
     }[b.dataset.act];
     if (act) act();
   },
+  dragging: 0, // when the drag of a chart began
+  late: false,
   drag(body) {
     let id = null;
     body.addEventListener('dragstart', e => {
       const r = e.target.closest && e.target.closest('[data-id]');
       id = r ? r.dataset.id : null;
-      if (id) e.dataTransfer.setData('text/plain', r.querySelector('b').textContent);
+      if (!id) return;
+      e.dataTransfer.setData('text/plain', r.querySelector('b').textContent);
+      this.dragging = Date.now();
     });
+    const end = () => {
+      this.dragging = 0;
+      if (this.late) this.draw();
+      this.late = false;
+    };
     const spot = e => {
       const f = id && e.target.closest('[data-view^="f:"]');
       body.querySelectorAll('.olf.drop').forEach(x => x !== f && x.classList.remove('drop'));
@@ -1601,12 +1614,14 @@ const OwnerLib = {
     body.addEventListener('dragover', spot);
     body.addEventListener('drop', e => {
       const f = spot(e);
+      end();
       if (!f) return;
       f.classList.remove('drop');
       this.moveTo(id, f.dataset.view.slice(2));
     });
     body.addEventListener('dragend', () => {
       id = null;
+      end();
       body.querySelectorAll('.olf.drop').forEach(x => x.classList.remove('drop'));
     });
   },
