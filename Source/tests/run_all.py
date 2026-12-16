@@ -4,7 +4,7 @@
  2. file check: every packaged file against CHECKSUMS.sha256
  3. in-app self-tests, app language English and Hebrew, served by server.py and opened as a file
  4. bilingual layout test: every layout feature in English and Hebrew, 4 directions, both app languages
- 5. server tests: English/Hebrew API and sub-flows, sub-flow rules, agents and permissions, the MCP connector
+ 5. server tests: charts folder, owner and guests, network; English/Hebrew API and sub-flows, sub-flow rules, agents and permissions, the MCP connector
  6. optional: --compare OLD.html proves the new build behaves like an older one (tests/prove_same.py)
 
 Needs: Python 3.10+, Node.js, `npm install` in this folder, and  pip install playwright mcp  +  python -m playwright install chromium
@@ -68,6 +68,7 @@ def main():
     step('saved charts and backups open through the server', [PY, os.path.join(HERE, 'open_on_server.py')])
     step('server, agent API and sub-flows in English and Hebrew', [PY, os.path.join(HERE, 'api_bilingual.py')])
     step('sub-flow rules on the server', [PY, os.path.join(HERE, 'sub_api.py')])
+    step('charts folder, owner and guests, network', [PY, os.path.join(HERE, 'storage_test.py')])
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])
     step('MCP connector', [PY, os.path.join(HERE, 'mcp_test.py')])
     if '--compare' in args:

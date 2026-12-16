@@ -807,6 +807,7 @@ class ChartStore:
             self.folders = sorted(folders, key=fold)
             t = time.time()
             by_rel = {e.rel: e for e in self.entries.values()}
+            sigs = {e.sig for e in self.entries.values()}      # renaming and copying keep size and time: such a file is complete
             cand: list = []
             for rel in sorted(files, key=lambda r: (len(r), r)):
                 sig, e = files[rel], by_rel.get(rel)
@@ -815,7 +816,7 @@ class ChartStore:
                 pr = self.problems.get(rel)
                 if pr and pr["sig"] == sig and pr["sure"] and pr["code"] != "unreadable":
                     continue
-                settled = first or self.seen.get(rel) == sig or (now_for and ((e and e.id == now_for) or not 0 <= t - sig[0] / 1e9 < 0.5))
+                settled = first or self.seen.get(rel) == sig or (not e and sig in sigs) or (now_for and ((e and e.id == now_for) or not 0 <= t - sig[0] / 1e9 < 0.5))
                 self.seen[rel] = sig
                 if not settled:
                     continue
