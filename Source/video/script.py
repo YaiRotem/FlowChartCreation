@@ -1,7 +1,11 @@
-# Hebrew narration v2.6: (scene, hebrew subtitle text, IPA for israwave)
+# Hebrew narration v3.0.0: (scene, hebrew subtitle text, IPA for israwave). Sentences split at . ! ? : – keep both columns aligned.
+import os
+VER = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'VERSION'), encoding='utf-8').read().strip()
+_DIGITS = ['ˈefes', 'ʔeχˈad', 'ʃtˈajim', 'ʃalˈoʃ', 'ʔarbˈa', 'χamˈeʃ', 'ʃˈeʃ', 'ʃˈevaʔ', 'ʃmonˈe', 'tˈejʃa']
+VER_IPA = ' nekudˈa '.join(' '.join(_DIGITS[int(d)] for d in part) for part in VER.split('.'))   # "3.0.0" -> ʃalˈoʃ nekudˈa ˈefes nekudˈa ˈefes
 SCRIPT = [
-("01_title", "ברוכים הבאים! זה המדריך המעודכן לכלי תרשימי הזרימה.",
- "bruχˈim habaʔˈim! zˈe hamadrˈiχ hameʔudkˈan liχlˈi tarʃimˈej hazrimˈa."),
+("01_title", f"ברוכים הבאים! זהו המדריך המלא לאפליקציית FlowChartCreation, גרסה {VER}.",
+ f"bruχˈim habaʔˈim! zˈehu hamadrˈiχ hamalˈe laʔaplikˈatsjat flˈo tʃˈart kriʔˈejʃen, girsˈa {VER_IPA}."),
 ("02_overview", "פותחים את הקובץ – בלי התקנה ובלי אינטרנט. בצד אחד כותבים את התהליך בטקסט פשוט, ובצד השני התרשים מצטייר מעצמו.",
  "potχˈim ʔet hakˈovets, blˈi hatkanˈa ublˈi ʔˈinternet. batsˈad ʔeχˈad kotvˈim ʔet hatahalˈiχ betˈekst paʃˈut, ubatsˈad haʃenˈi hatarʃˈim mitstajˈer meʔatsmˈo."),
 ("03_write", "כל שלב בשורה משלו. שורה שמסתיימת בסימן שאלה היא שאלה, ואנטר מזיח את התשובות. כשכותבים בעברית, התרשים עובר לכיוון מימין לשמאל.",
@@ -10,8 +14,12 @@ SCRIPT = [
  "χadˈaʃ: ʔefʃˈar lefatsˈel ʃlˈav leχamˈa ʔanafˈim, gˈam blˈi ʃeʔelˈa. maziχˈim ʃurˈot mitˈaχat laʃlˈav, vehatavˈit ʔˈal haχˈets hˈi lˈo χovˈa. haʔanafˈim mitχabrˈim ʃˈuv baʃurˈa habaʔˈa."),
 ("04n_notes", "שורת הערה מתחת לבלוק מוסיפה תיאור קטן בתוכו. כפתור ההערות מציג או מסתיר אותן.",
  "ʃurˈat heʔarˈa mitˈaχat lablˈok mosifˈa teʔˈur katˈan betoχˈo. kaftˈor haheʔarˈot matsˈig ʔˈo mastˈir ʔotˈan."),
-("05_loop", "״חזור ל״ יוצר לולאה. החץ יוצא מתחתית הצורה ונכנס מהצד, במסלול משלו. טעויות מוסברות במילים פשוטות, עם הצעה לתיקון.",
- "χazˈor le, jotsˈer lulaʔˈa. haχˈets jotsˈe mitaχtˈit hatsurˈa veniχnˈas mehatsˈad, bemaslˈul miʃelˈo. teʔujˈot musbarˈot bemilˈim pʃutˈot, ʔˈim hatsaʔˈa letikˈun."),
+("05_loop", "״חזור ל״ יוצר לולאה. החץ יוצא מהצד ונכנס מהצד, במסלול משלו. טעויות מוסברות במילים פשוטות, עם הצעה לתיקון.",
+ "χazˈor le, jotsˈer lulaʔˈa. haχˈets jotsˈe mehatsˈad veniχnˈas mehatsˈad, bemaslˈul miʃelˈo. teʔujˈot musbarˈot bemilˈim pʃutˈot, ʔˈim hatsaʔˈa letikˈun."),
+("05b_levels", "התרשים מסודר עכשיו לפי רמות, וכל רמה היא שורה. ״במקביל״ מתחיל כמה מסלולים זה לצד זה, ושלוש נקודות משאירות רמה ריקה. כל קבוצה היא נתיב לרוחב הזרימה, ו״קטע״ מוסיף פס הערה מעל כמה רמות.",
+ "hatarʃˈim mesudˈar ʔaχʃˈav lefˈi ramˈot, vekˈol ramˈa hˈi ʃurˈa. bemakbˈil matχˈil kamˈa maslulˈim zˈe letsˈad zˈe, veʃalˈoʃ nekudˈot maʃʔirˈot ramˈa rejkˈa. kˈol kvutsˈa hˈi natˈiv leroχˈav hazrimˈa, vekˈeta mosˈif pˈas heʔarˈa meʔˈal kamˈa ramˈot."),
+("05c_arrows", "חצים שיורדים ברמה עוברים מתחתית הבלוק לראש הבלוק הבא, וחצי חזרה אף פעם לא עוברים על חץ אחר. טקסט ונקודתיים לפני ״חזור ל״ נכתב על החץ. ו״הלוך ושוב״ יוצר חץ דו־כיווני, למשל לתקשורת בין שני רכיבים.",
+ "χitsˈim ʃejordˈim beramˈa ʔovrˈim mitaχtˈit hablˈok lerˈoʃ hablˈok habˈa, vaχatsˈej χazarˈa ʔˈaf pˈaʔam lˈo ʔovrˈim ʔˈal χˈets ʔaχˈer. tˈekst unkudatˈajim lifnˈej χazˈor le, niχtˈav ʔˈal haχˈets. vehalˈoχ vaʃˈov jotsˈer χˈets du kivunˈi, lemaʃˈal letikʃˈoret bˈejn ʃnˈej rχivˈim."),
 ("06_mouse", "גלגלת העכבר מגדילה ומקטינה, וגרירה מזיזה. לחיצה על צורה מראה את השורה שלה בטקסט.",
  "galgˈelet haʔaχbˈar magdilˈa umaktinˈa, ugrirˈa mezizˈa. leχitsˈa ʔˈal tsurˈa marʔˈa ʔet haʃurˈa ʃelˈa batˈekst."),
 ("07_sub", "תת־תהליך הוא בלוק עם תהליך פנימי משלו. בוחרים אם לשמור אותו מקומי, בתוך התרשים, או משותף לתרשימים אחרים. לחיצה כפולה פותחת אותו, וסרגל הנתיב מחזיר למעלה. ״הרחבה במקום״ מציגה אותו בתוך התרשים.",

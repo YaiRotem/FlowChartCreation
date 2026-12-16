@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-NAME, VERSION = "flowchartcreation", "2.9.8"
+NAME, VERSION = "flowchartcreation", "3.0.0"
 PROTOCOL = "2025-06-18"
 
 GUIDE = """FlowChartCreation workflow text – one step per line, the diagram draws itself.
@@ -62,7 +62,8 @@ Layout: blocks are arranged by level (longest route from a start); blocks on one
     Sensor A reads
     Sensor B reads
   Fuse data                       ← the paths join here
-  section: Ethernet from here     ← a comment band over the levels of the blocks below, until "section: end"
+  section: Ethernet from here     ← a comment band over the levels of the blocks below, until "section: end" (ends the
+                                    last opened one) or "section: end Ethernet from here" (by name); sections may overlap or nest
   Data valid?
     Yes:
       Check range
@@ -72,7 +73,8 @@ Layout: blocks are arranged by level (longest route from a start); blocks on one
       Log fault
   section: end
   Controller
-    Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step; optional text in front
+    Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step; optional text in front;
+                                    never to or from a question or an end (the check refuses it)
   Compute                         ← the flow goes on from Controller as usual; "↔ step" works too
   Groups (# Department) are lanes across the flow, one after another. Hebrew: "במקביל:", "קטע:", "קטע: סוף",
   two-way "הלוך ושוב ל…". Arrows down a level run bottom → top; loops go side to side, never on top of another arrow.

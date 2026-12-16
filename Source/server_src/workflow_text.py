@@ -81,12 +81,15 @@ MESSAGES = {
     "entryDuplicate": "Line {n}: there is already an entry called “{x}” in this flow.",
 "bidiNotFound": "Line {n}: there is no step called “{x}” to connect both ways.",
     "bidiNoSource": "Line {n}: there is no step above this two-way arrow to connect from.",
+    "bidiNotAllowed": "Line {n}: a two-way arrow can't connect to “{x}” – questions and ends don't exchange with other blocks. Connect it to a step.",
     "subEntryUnknown": "Line {n}: the sub-flow has no entry called “{x}” (add “in: {x}” before the step where it should start).",
     "parallelEmpty": "Line {n}: “parallel:” needs the paths that run side by side indented under it.",
     "sectionEmpty": "Line {n}: the comment “{x}” covers no blocks (put it before the first block it describes).",
     "sectionNoStart": "Line {n}: “section: end” closes nothing – there is no open comment above it.",
+    "sectionEndNotFound": "Line {n}: there is no open comment called “{x}” to end here.",
+    "sectionOverlap": "Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.",
 }
-NO_SUGGEST = {"subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
+NO_SUGGEST = {"sectionOverlap", "subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
 
 
 def norm(s: str) -> str:
@@ -219,7 +222,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     groups: list[dict] = []
     bands: list[dict] = []
     group_of_line = None
-    open_band = None
+    open_bands: list[dict] = []   # comment bands still open (several may overlap)
 
     # ---- 1. tokenize ----
     lines: list[dict] = []
@@ -239,15 +242,29 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         bm = BAND_RE.match(text)
         if bm:
             body = jtrim(bm.group(1))
+            by_name = re.match(r"^(?:end|סוף|סיום)" + S + r"+(.+)$", body, re.I)
             if norm(body) in BAND_END:
-                if open_band:
-                    open_band["end"] = no; open_band = None
+                # "section: end" closes the comment opened last
+                if open_bands:
+                    open_bands.pop()["end"] = no
                 else:
                     issues.append({"level": "warn", "code": "sectionNoStart", "line": no})
-            else:
-                if open_band:
-                    open_band["end"] = no
-                open_band = {"text": body, "line": no, "end": None}; bands.append(open_band)
+                continue
+            if by_name:
+                # "section: end Name" closes that comment; a near miss gets a "did you mean"
+                name = jtrim(by_name.group(1))
+                keys = [norm(b["text"]) for b in open_bands]
+                if norm(name) in keys:
+                    k = len(keys) - 1 - keys[::-1].index(norm(name))
+                    open_bands[k]["end"] = no; del open_bands[k]
+                    continue
+                sug = best_name(name, [b["text"] for b in open_bands])
+                if sug or any(norm(b["text"]) == norm(name) for b in bands):
+                    issues.append({"level": "warn", "code": "sectionEndNotFound", "line": no, "x": name, "s": sug})
+                    continue
+            # a new comment; those already open stay open, so comments can overlap or sit one inside another
+            band = {"text": body, "line": no, "end": None, "inside": list(open_bands)}
+            open_bands.append(band); bands.append(band)
             continue
         if text.startswith("#"):
             name = jtrim(re.sub(r"^#+" + S + "*", "", text, count=1))
@@ -423,7 +440,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                     exits.append({"from": dn["id"]})
                 side_only = False
                 for br in (list(reversed(it["branches"])) if rtl else it["branches"]):
-                    if it.get("tree") and br["items"] and all(x["type"] == "bidi" for x in br["items"]):   # two-way lines under a step are not branches
+                    if br["items"] and all(x["type"] == "bidi" for x in br["items"]):   # two-way lines (under a step, or as an answer) are side links, not paths onwards
                         build(br["items"], [{"from": dn["id"], "label": br["label"]}]); side_only = True; continue
                     if not br["items"]:
                         exits.append({"from": dn["id"], "label": br["label"]})
@@ -481,7 +498,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         for e in jmp["entries"]:
             if jmp.get("bidi"):
                 if e["from"] != hit["n"]["id"]:
-                    edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "bidi": True})
+                    edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "bidi": True, "line": jmp["line"]})
             else:
                 edges.append({"from": e["from"], "to": hit["n"]["id"], "label": e.get("label") or "", "jump": True, "gap": e.get("gap") or 0})
 
@@ -497,6 +514,17 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             n["shape"] = "start"
         elif n["id"] not in outgoing:
             n["shape"] = "end"
+    # ---- 5a. a two-way arrow links two working blocks - never a question (it routes the flow) or an end (it stops it) ----
+    by_id = {n["id"]: n for n in nodes}
+    bad = []
+    for e in edges:
+        if not e.get("bidi"):
+            continue
+        w = next((n for n in (by_id.get(e["from"]), by_id.get(e["to"])) if n and n["shape"] in ("decision", "end")), None)
+        if w:
+            issues.append({"level": "error", "code": "bidiNotAllowed", "line": e["line"], "x": w["text"]})
+            bad.append(e)
+    edges[:] = [e for e in edges if not any(e is b for b in bad)]
 
     # ---- 5b. sub-flow blocks: exits must match the sub-flow's ends ----
     blocks = [{"id": n["id"], "name": n["sub"]["name"], "shared": n["sub"]["shared"], "line": n["line"], "answers": n["sub"].get("answers") or []} for n in nodes if n.get("sub")]
@@ -626,6 +654,11 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     levels = {"nodes": [[n["id"], (id_prefix + n["group"]["id"]) if n["group"] else "", n.get("minLevel") or 0] for n in nodes], "edges": lv_edges,
               "groups": [[id_prefix + g["id"], g["name"]] for g in groups if any(n["group"] is g for n in nodes)], "bands": [], "frames": {}}
     for b in bands:
+        # started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
+        # ended a comment with the next "section:" - point that out)
+        outer = next((o for o in b["inside"] if o["end"] is None), None)
+        if outer:
+            issues.append({"level": "warn", "code": "sectionOverlap", "line": b["line"], "x": outer["text"], "s": b["text"]})
         ids = [n["id"] for n in nodes if n["line"] > b["line"] and (b["end"] is None or n["line"] < b["end"])]
         if not ids:
             issues.append({"level": "warn", "code": "sectionEmpty", "line": b["line"], "x": b["text"]})

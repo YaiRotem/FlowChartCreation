@@ -52,6 +52,8 @@ for lg, src0, add in [('en', BL.S[6]['en'], '\nPing: <-> Start'), ('he', BL.S[6]
 # 3. the same mistakes give the same problem in both languages (and a readable message)
 bad = [
     ('two-way to a missing step', 'Start\nController\n  Link: <-> Nowhere\nend: Done', 'התחלה\nבקר\n  קישור: הלוך ושוב לשום מקום\nסוף: הסתיים', 'bidiNotFound'),
+    ('two-way to a question', 'Start\nOK?\n  Ask: <-> Sensor\n  Yes: Run\n  No: Hold\nend: Done\nSensor', 'התחלה\nתקין?\n  שאל: הלוך ושוב לחיישן\n  כן: הפעלה\n  לא: המתנה\nסוף: הסתיים\nחיישן', 'bidiNotAllowed'),
+    ('two-way to an end', 'Start\nController\n  Link: <-> Done\nend: Done', 'התחלה\nבקר\n  קישור: הלוך ושוב להסתיים\nסוף: הסתיים', 'bidiNotAllowed'),
     ('two-way with no step before it', '<-> Start\nStart\nend: Done', 'הלוך ושוב להתחלה\nהתחלה\nסוף: הסתיים', 'bidiNoSource'),
     ('go-to a missing step', 'Start\nOK?\n  Yes: Go\n  No: → Strat', 'התחלה\nתקין?\n  כן: המשך\n  לא: חזור להתחלא', None),
     ('empty parallel', 'parallel:\nStart\nend: Done', 'במקביל:\nהתחלה\nסוף: הסתיים', 'parallelEmpty'),

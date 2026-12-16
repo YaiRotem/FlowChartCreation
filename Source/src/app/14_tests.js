@@ -53,6 +53,117 @@ const Tests = {
     }
     return h;
   }, // ltr like the chart view: in the Hebrew UI, SVG text would otherwise start from its right end
+  /** Arrow labels: (1) on no block and across no arrow, not on another label; (2) its own arrow clearly the nearest
+   *  (at least 6 px closer than any other); (3) a question's answer label next to the destination block. Also used by
+   *  tests/bilingual.py. Returns { prob: [...], n }. */
+  labelCheck(el, dir) {
+    const prob = [];
+    const abs = e => {
+      let m = el.createSVGMatrix();
+      for (let x = e; x && x !== el; x = x.parentNode) {
+        const tl = x.transform && x.transform.baseVal;
+        if (tl && tl.numberOfItems) m = tl.consolidate().matrix.multiply(m);
+      }
+      return m;
+    };
+    const box = g => {
+      const b = g.getBBox(),
+        m = abs(g);
+      return { x1: m.e + b.x, x2: m.e + b.x + b.width, y1: m.f + b.y, y2: m.f + b.y + b.height };
+    };
+    const strip = t => t.replace(/[\u200e\u200f\u202a-\u202e\u2063]/g, '').trim();
+    const nodes = new Map();
+    for (const g of el.querySelectorAll('g.node')) {
+      const id = (/^flowchart-(.+)-\d+$/.exec(g.id) || [])[1];
+      if (!id) continue;
+      const sh = g.querySelector(':scope > polygon');
+      let dia = false;
+      if (sh && sh.points.numberOfItems === 4) {
+        const sb = sh.getBBox();
+        dia = [...sh.points].some(q => Math.abs(q.x - (sb.x + sb.width / 2)) < 1 && Math.abs(q.y - sb.y) < 1);
+      }
+      nodes.set(id, { b: box(g), dia, name: strip(g.textContent) });
+    }
+    const paths = new Map();
+    for (const p of el.querySelectorAll('path.flowchart-link')) {
+      const m = abs(p),
+        L = p.getTotalLength(),
+        pts = [];
+      for (let t = 0; t <= L; t += 2) {
+        const q = p.getPointAtLength(t);
+        pts.push({ x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f });
+      }
+      const cls = p.getAttribute('class') || '';
+      paths.set(p.id, {
+        both: p.classList.contains('fc-both'),
+        pts,
+        s: (/LS-(\S+)/.exec(cls) || [])[1],
+        t: (/LE-(\S+)/.exec(cls) || [])[1],
+        route: p.dataset.fcRoute
+      });
+    }
+    const dist = (R, q) => Math.hypot(Math.max(0, R.x1 - q.x, q.x - R.x2), Math.max(0, R.y1 - q.y, q.y - R.y2));
+    const hit = (a, b, pad) =>
+      Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1) > pad && Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1) > pad;
+    const labs = [];
+    for (const g of el.querySelectorAll('g.edgeLabel')) {
+      const text = strip(g.textContent);
+      if (!text) continue;
+      const R = box(g.querySelector('rect') || g),
+        own = paths.get(g.getAttribute('data-fc-for'));
+      labs.push({ text, R });
+      if (!own) {
+        prob.push('label "' + text + '" is not linked to an arrow');
+        continue;
+      }
+      for (const [, n] of nodes) if (hit(R, n.b, 1)) prob.push('label "' + text + '" is on block "' + n.name + '"');
+      const inner = { x1: R.x1 + 1, x2: R.x2 - 1, y1: R.y1 + 1, y2: R.y2 - 1 };
+      for (const [, q] of paths)
+        if (q.pts.some(pt => dist(inner, pt) === 0)) {
+          prob.push('label "' + text + '" lies across an arrow');
+          break;
+        }
+      const dOwn = Math.min(...own.pts.map(pt => dist(R, pt)));
+      // an arrow behind the label's own line (the own line runs between them) cannot be mistaken for it
+      const mid0 = { x: (R.x1 + R.x2) / 2, y: (R.y1 + R.y2) / 2 };
+      const cross = (p1, p2, q1, q2) => {
+        const o = (a, b, c) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+        return o(p1, p2, q1) * o(p1, p2, q2) < 0 && o(q1, q2, p1) * o(q1, q2, p2) < 0;
+      };
+      const behind = pt => {
+        for (let i = 1; i < own.pts.length; i++) if (cross(mid0, pt, own.pts[i - 1], own.pts[i])) return true;
+        return false;
+      };
+      let dOther = Infinity;
+      for (const [, q] of paths) {
+        if (q === own) continue;
+        for (const pt of q.pts)
+          if (!own.pts.some(o => Math.abs(o.x - pt.x) < 1.6 && Math.abs(o.y - pt.y) < 1.6) && !behind(pt))
+            dOther = Math.min(dOther, dist(R, pt));
+      }
+      if (dOther < dOwn + 6) prob.push('label "' + text + '" is as close to another arrow as to its own');
+      const S = nodes.get(own.s),
+        T = nodes.get(own.t);
+      if (S && S.dia && T && !own.both) {
+        const gap = B => Math.hypot(Math.max(0, B.x1 - R.x2, R.x1 - B.x2), Math.max(0, B.y1 - R.y2, R.y1 - B.y2));
+        if (gap(T.b) > 60 || gap(T.b) >= gap(S.b))
+          prob.push('answer label "' + text + '" is not next to "' + T.name + '"');
+      }
+    }
+    // (4) clear of section (comment) and lane (group) names, with room to spare
+    for (const t of el.querySelectorAll('text.fc-band-label, text.fc-lane-label')) {
+      const N = box(t),
+        name = strip(t.firstChild ? t.firstChild.textContent || '' : '');
+      for (const l of labs) {
+        const g = Math.hypot(Math.max(0, N.x1 - l.R.x2, l.R.x1 - N.x2), Math.max(0, N.y1 - l.R.y2, l.R.y1 - N.y2));
+        if (g < 12) prob.push('label "' + l.text + '" is too close to the name "' + name + '"');
+      }
+    }
+    for (let i = 0; i < labs.length; i++)
+      for (let j = i + 1; j < labs.length; j++)
+        if (hit(labs[i].R, labs[j].R, 1)) prob.push('labels "' + labs[i].text + '" and "' + labs[j].text + '" overlap');
+    return { prob, n: labs.length };
+  },
   /** Every arrow touches its blocks' real outline (start on the edge, arrowhead tip on it); arrows on the top / bottom
    *  of a question block use its tip. Returns { prob: [...], n }. Also used by tests/bilingual.py. */
   edgeCheck(el, dir) {
@@ -144,6 +255,31 @@ const Tests = {
       }
       n++;
     }
+    // two-way arrows: drawn as a double line, and no end shared with another arrow (one-way arrows must not look two-way)
+    const all = [...el.querySelectorAll('path.flowchart-link')].map(p => {
+      const m = abs(p),
+        L = p.getTotalLength(),
+        a = p.getPointAtLength(0),
+        z = p.getPointAtLength(L);
+      return {
+        p,
+        both: p.classList.contains('fc-both'),
+        a: { x: m.a * a.x + m.c * a.y + m.e, y: m.b * a.x + m.d * a.y + m.f },
+        z: { x: m.a * z.x + m.c * z.y + m.e, y: m.b * z.x + m.d * z.y + m.f }
+      };
+    });
+    const nBoth = all.filter(x => x.both).length;
+    if (el.querySelectorAll('path.fc-both-rail').length !== 2 * nBoth)
+      prob.push('a two-way arrow is not drawn as a double line');
+    for (const x of all.filter(q => q.both))
+      for (const y of all)
+        if (y !== x)
+          for (const P of [x.a, x.z])
+            for (const Q of [y.a, y.z])
+              if (Math.hypot(P.x - Q.x, P.y - Q.y) < 5) {
+                prob.push('a two-way arrow shares an end point with another arrow');
+                break;
+              }
     return { prob, n };
   },
   async renderInto(code, theme = 'default', o = null) {
@@ -948,6 +1084,135 @@ const Tests = {
             n += r.n;
           }
         return n + ' arrow ends checked on questions, rounded, data, input and plain blocks';
+      }
+    );
+    add(
+      'Arrow labels: clear of blocks and arrows, never ambiguous, answers next to their destination (4 directions, English and Hebrew)',
+      async () => {
+        const charts = [
+          [
+            'Start\nCheck A?\n  Yes:\n    Step 1\n    Step 2\n    Step 3\n  No: → Review?\n  Later: → Orders DB\nPrepare\ninput: Form\nReview?\n  OK:\n    data: Orders DB\n    end: Done\n  Again: → Step 1\n  Skip: → Done',
+            false
+          ],
+          [
+            'Start\nRoute?\n  A:\n    A1\n    A2\n    A3\n    A4\n    A5\n  B:\n    B1\n    B2\n      Next: B3\n      Cross: → A4\n    B4\n      Retry: → A2\n      Go on: B5\nend: Done',
+            false
+          ],
+          [
+            'Order type?\n  Online: Web shop\n  Phone: Call centre\n  Store: Counter\n  Partner: Reseller\nInvoice\nPaid?\n  Yes: end: Closed\n  No:\n    Send reminder\n    Wait 7 days\n    Try again: → Paid?',
+            false
+          ],
+          [
+            'Start\nMode?\n  Auto:\n    section: Automatic\n    Measure\n    Adjust\n    section: end\n  Manual: Wait for operator\nend: Done',
+            false
+          ],
+          [
+            'האם קרה A?\n  כן: תעשה B\n  לא:\n    תעשה C\n    חזור: -> תעשה B\nבקר\n  אתרנט: הלוך ושוב ליחידת חיישן\nסוף: הסתיים\nיחידת חיישן',
+            true
+          ]
+        ];
+        let n = 0;
+        for (const [src, rtl] of charts)
+          for (const dir of ['TD', 'LR', 'RL', 'BT']) {
+            const c = Simple.compile(src, { dir, rtl }),
+              el = await this.renderInto(c.code, 'default', c);
+            const r = this.labelCheck(el, (/^flowchart (\w+)/.exec(c.code) || [])[1] || dir);
+            if (r.prob.length) throw new Error((rtl ? 'he ' : 'en ') + dir + ': ' + r.prob[0]);
+            n += r.n;
+          }
+        return n + ' labels checked';
+      }
+    );
+    add(
+      'Overlapping sections: "section: end Name", nesting, borders never on top of each other (English and Hebrew)',
+      async () => {
+        const cases = [
+          [
+            'Start\nsection: Ethernet link\nConnect\nsection: Encrypted\nSend data\nsection: end Ethernet link\nReceive ack\nsection: end Encrypted\nend: Done',
+            false,
+            [
+              ['Ethernet link', 2],
+              ['Encrypted', 2]
+            ]
+          ],
+          [
+            'Start\nsection: Outer\nsection: Inner\nStep A\nStep B\nsection: end Inner\nStep C\nsection: end\nend: Done',
+            false,
+            [
+              ['Outer', 3],
+              ['Inner', 2]
+            ]
+          ],
+          [
+            'התחלה\nקטע: קישור\nהתחברות\nקטע: מוצפן\nשליחה\nקטע: סוף קישור\nאישור\nקטע: סוף מוצפן\nסוף: הסתיים',
+            true,
+            [
+              ['קישור', 2],
+              ['מוצפן', 2]
+            ]
+          ]
+        ];
+        let n = 0;
+        for (const [src, rtl, want] of cases) {
+          const c = Simple.compile(src, { dir: 'TD', rtl });
+          if (c.issues.length) throw new Error('unexpected issues: ' + c.issues.map(i => i.code).join(','));
+          const got = c.levels.bands.map(b => [b[0], b[1].length]);
+          if (JSON.stringify(got) !== JSON.stringify(want))
+            throw new Error('sections understood as ' + JSON.stringify(got));
+          for (const dir of ['TD', 'LR', 'BT', 'RL'])
+            for (const at of ['inside', 'above', 'left', 'right']) {
+              const c2 = Simple.compile(src, { dir, rtl }),
+                el = await this.renderInto(c2.code, 'default', Object.assign({}, c2, { bandAt: at }));
+              const rects = [...el.querySelectorAll('g.fc-band rect')].map(r => r.getBBox()),
+                texts = [...el.querySelectorAll('g.fc-band text')].map(t => t.getBBox());
+              if (rects.length !== want.length) throw new Error(dir + ' ' + at + ': ' + rects.length + ' bands drawn');
+              for (let i = 0; i < rects.length; i++)
+                for (let j = i + 1; j < rects.length; j++) {
+                  const a = rects[i],
+                    b = rects[j];
+                  const ov = (p1, p2, q1, q2) => Math.min(p2, q2) - Math.max(p1, q1) > 2;
+                  const same = (x, y) => Math.abs(x - y) < 2;
+                  if (
+                    (ov(a.y, a.y + a.height, b.y, b.y + b.height) &&
+                      (same(a.x, b.x) || same(a.x + a.width, b.x + b.width))) ||
+                    (ov(a.x, a.x + a.width, b.x, b.x + b.width) &&
+                      (same(a.y, b.y) || same(a.y + a.height, b.y + b.height)))
+                  )
+                    throw new Error(dir + ' ' + at + ': two section borders lie on top of each other');
+                  const A = texts[i],
+                    B = texts[j];
+                  if (
+                    Math.min(A.x + A.width, B.x + B.width) - Math.max(A.x, B.x) > 0 &&
+                    Math.min(A.y + A.height, B.y + B.height) - Math.max(A.y, B.y) > 0
+                  )
+                    throw new Error(dir + ' ' + at + ': section texts overlap');
+                }
+              n++;
+            }
+        }
+        const w = Simple.compile('Start\nsection: A\nOne\nsection: B\nTwo\nend: Done', { dir: 'TD' }).issues.map(
+          i => i.code
+        );
+        const nf = Simple.compile(
+          'Start\nsection: Ethernet\nOne\nsection: end Etherent\nTwo\nsection: end\nend: Done',
+          { dir: 'TD' }
+        ).issues;
+        if (!w.includes('sectionOverlap')) throw new Error('old-style overlap not pointed out');
+        if (!nf.some(i => i.code === 'sectionEndNotFound' && i.s === 'Ethernet'))
+          throw new Error('a misspelt section end gets no "did you mean"');
+        const q = Simple.compile(
+          'Start\nPressure OK?\n  Query: <-> Sensor\n  Yes: Run\n  No: Stop\nend: Done\nSensor',
+          { dir: 'TD' }
+        );
+        if (q.edges.some(e => e.label === 'Query') || !q.issues.some(i => i.code === 'bidiNotAllowed'))
+          throw new Error('a two-way arrow at a question is not refused');
+        if (
+          !Simple.compile('Start\nController\n  Link: <-> Done\nend: Done', { dir: 'TD' }).issues.some(
+            i => i.code === 'bidiNotAllowed'
+          )
+        )
+          throw new Error('a two-way arrow to an end is not refused');
+        return n + ' drawings checked; warnings and "did you mean" in place';
       }
     );
     add('A new chart starts with no sub-flow expanded from the previous chart', async () => {

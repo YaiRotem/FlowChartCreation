@@ -517,7 +517,8 @@ const Levels = (() => {
       };
 
       // tracks for the square bends of arrows to the next level
-      const isNormal = e => !e.back && lev.get(e.rt) === lev.get(e.rf) + 1;
+      // a two-way arrow is never an ordinary next-level arrow: it gets its own start and end points (see 'side' below)
+      const isNormal = e => !e.back && !e.bidi && lev.get(e.rt) === lev.get(e.rf) + 1;
       const normal = E.filter(e => !e.back && isNormal(e)),
         trackOf = new Map(),
         tracks = new Array(maxL + 1).fill(1),
@@ -569,6 +570,14 @@ const Levels = (() => {
           return ls.length ? { text, lo: Math.min(...ls), hi: Math.max(...ls) } : null;
         })
         .filter(Boolean);
+      // overlapping comments (3.0): d = how many earlier-opened bands it overlaps (its border is drawn that many steps
+      // inside theirs), kLo / kHi = its rank among bands starting / ending on the same level (outer first)
+      bandsLv.forEach((b, i) => {
+        b.d = bandsLv.slice(0, i).filter(o => o.lo <= b.hi && o.hi >= b.lo).length;
+        b.kLo = bandsLv.slice(0, i).filter(o => o.lo === b.lo).length;
+        b.kHi = bandsLv.slice(0, i).filter(o => o.hi === b.hi).length;
+      });
+      const bandD = bandsLv.reduce((m, b) => Math.max(m, b.d), 0);
       const laneRange = new Map();
       if (hasLanes)
         G.ids.forEach(id => {
@@ -586,18 +595,23 @@ const Levels = (() => {
         postIn = rows.map(() => 0),
         postOut = rows.map(() => 0);
       const TXT = 10 + LH + 8;
+      // bands starting (ending) on the same level: each further one steps in – by a text line on the text's side
+      const textLo = dir === 'TD' && !besides,
+        textHi = dir === 'BT' && !besides;
+      const stepLo = textLo || (vert && besides) ? TXT : 12,
+        stepHi = textHi || (vert && besides) ? TXT : 12;
       for (const b of bandsLv) {
-        preIn[b.lo] = Math.max(preIn[b.lo], BP);
+        preIn[b.lo] = Math.max(preIn[b.lo], BP + b.kLo * stepLo);
         preOut[b.lo] = Math.max(preOut[b.lo], BP);
-        postIn[b.hi] = Math.max(postIn[b.hi], BP);
+        postIn[b.hi] = Math.max(postIn[b.hi], BP + b.kHi * stepHi);
         postOut[b.hi] = Math.max(postOut[b.hi], BP);
         if (dir === 'TD' && !besides) {
           if (above) preOut[b.lo] = Math.max(preOut[b.lo], TXT);
-          else preIn[b.lo] = Math.max(preIn[b.lo], TXT);
+          else preIn[b.lo] = Math.max(preIn[b.lo], TXT + b.kLo * stepLo);
         }
         if (dir === 'BT' && !besides) {
           if (above) postOut[b.hi] = Math.max(postOut[b.hi], TXT);
-          else postIn[b.hi] = Math.max(postIn[b.hi], TXT);
+          else postIn[b.hi] = Math.max(postIn[b.hi], TXT + b.kHi * stepHi);
         }
         if (!vert && besides) {
           // flows across: the text beside the band needs room along the flow on that side
@@ -608,6 +622,13 @@ const Levels = (() => {
           else postOut[b.hi] = Math.max(postOut[b.hi], room);
         }
       }
+      // a band's ends along the flow (its own step in on a shared level), and how far outside the innermost band it is drawn
+      const bandU = b => ({
+        u1: rowTop[b.lo] - strip[b.lo] - preIn[b.lo] + b.kLo * stepLo,
+        u2: rowBot(b.hi) + postIn[b.hi] - b.kHi * stepHi
+      });
+      const ACR = !vert ? TXT : besides ? Math.max(0, ...bandsLv.map(b => nameSize(b.text).w)) + 24 : 12;
+      const bandOut = b => (bandD - b.d) * ACR;
       const before = L => strip[L] + preIn[L] + preOut[L],
         after = L => postIn[L] + postOut[L];
       const rowTop = [],
@@ -1099,6 +1120,12 @@ const Levels = (() => {
             [uu, sideV(A, s, e.from, uu - A.uc)],
             [uu, sideV(B, -s, e.to, uu - B.uc) - s * TIP]
           ];
+          // this side point is taken: a later arrow at the same side uses the next slot, never the same point
+          for (const [id, ss] of [
+            [e.from, s],
+            [e.to, -s]
+          ])
+            slotN.set(id + '|' + ss, (slotN.get(id + '|' + ss) || 0) + 1);
           let at = ls && [uu - 4 - ls.al / 2, (p[0][1] + p[1][1]) / 2];
           if (ls && Math.abs(p[1][1] - p[0][1]) < ls.ac + 8)
             need.push({
@@ -1225,62 +1252,184 @@ const Levels = (() => {
           p.pts = [[a[0] + ((b[0] - a[0]) * TIP) / len, a[1] + ((b[1] - a[1]) * TIP) / len], ...p.pts.slice(1)];
       }
 
-      // ---- labels last, when every line is known: keep a label where it is if that spot is clear, otherwise the first clear
-      // spot beside its own line (longest runs first); no clear spot → widen the gap it sits in by the label's size ----
+      // ---- labels last, when every line is known. A label must be (1) clear – on no block, no arrow line and no other
+      // label; (2) unambiguous – its own arrow clearly the nearest one (AMBIG closer than any other arrow); (3) on an
+      // answer leaving a question block: beside the last stretch, next to the destination block. No such spot → the gap
+      // it sits in is widened by the label's size (see layoutGraphW) ----
+      const AMBIG = 10;
       const allLines = [];
       paths.forEach((p, pi) => {
         for (let i = 1; i < p.pts.length; i++) allLines.push([p.pts[i - 1], p.pts[i], pi]);
       });
       const placed = [];
-      const allObs = [...boxes.values(), ...frames.values(), ...labelBlocks];
+      const allObs = [...boxes.values(), ...frames.values()];
+      const SEC = 12; // distance an arrow label keeps from a lane (group) or comment (section) name
+      // where each comment text will sit (top-to-bottom flows, in or above the band's top corner): reserved now, so arrow
+      // labels keep away from it; the text itself is placed later and also steps past any label on its row
+      const secBlocks = [];
+      if (vert && !besides)
+        bandsLv.forEach(b => {
+          const w = nameSize(b.text).w,
+            { u1, u2 } = bandU(b);
+          const topU = dir === 'TD' ? u1 : u2,
+            inward = dir === 'TD' ? 1 : -1,
+            uu = above ? topU - inward * (6 + LH / 2) : topU + inward * (10 + LH / 2);
+          secBlocks.push({
+            u1: uu - LH / 2,
+            u2: uu + LH / 2,
+            v1: rtl ? NV1 - w - 8 + bandOut(b) : NV0 - 8 - bandOut(b),
+            v2: rtl ? NV1 + 8 + bandOut(b) : NV0 + w + 8 - bandOut(b)
+          });
+        });
+      const segDist = (r, a, b) => {
+        const u1 = Math.min(a[0], b[0]),
+          u2 = Math.max(a[0], b[0]),
+          v1 = Math.min(a[1], b[1]),
+          v2 = Math.max(a[1], b[1]);
+        return Math.hypot(Math.max(0, u1 - r.u2, r.u1 - u2), Math.max(0, v1 - r.v2, r.v1 - v2));
+      };
+      // do the segments p1-p2 and q1-q2 cross (touching ends do not count)?
+      const crosses = (p1, p2, q1, q2) => {
+        const o = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+        return o(p1, p2, q1) * o(p1, p2, q2) < 0 && o(q1, q2, p1) * o(q1, q2, p2) < 0;
+      };
+      // a stretch of another arrow that runs on this arrow (a shared trunk) does not make a label ambiguous
+      const onPath = (a, b, P) => {
+        for (let i = 1; i < P.length; i++) {
+          const c = P[i - 1],
+            d = P[i];
+          if (
+            Math.abs(a[1] - b[1]) < 0.5 &&
+            Math.abs(c[1] - d[1]) < 0.5 &&
+            Math.abs(a[1] - c[1]) < 1.5 &&
+            Math.max(a[0], b[0]) <= Math.max(c[0], d[0]) + 1 &&
+            Math.min(a[0], b[0]) >= Math.min(c[0], d[0]) - 1
+          )
+            return true;
+          if (
+            Math.abs(a[0] - b[0]) < 0.5 &&
+            Math.abs(c[0] - d[0]) < 0.5 &&
+            Math.abs(a[0] - c[0]) < 1.5 &&
+            Math.max(a[1], b[1]) <= Math.max(c[1], d[1]) + 1 &&
+            Math.min(a[1], b[1]) >= Math.min(c[1], d[1]) - 1
+          )
+            return true;
+        }
+        return false;
+      };
       paths.forEach((p, pi) => {
         if (!p.lab) return;
         const ls = p.lab.s,
           P = p.pts;
         const rect = c => ({ u1: c[0] - ls.al / 2, u2: c[0] + ls.al / 2, v1: c[1] - ls.ac / 2, v2: c[1] + ls.ac / 2 });
-        const hitLine = c =>
-          allLines.some(([a, b, qi]) => {
-            if (qi === pi && false) return false;
-            const a1 = Math.min(a[0], b[0]),
-              a2 = Math.max(a[0], b[0]),
-              b1 = Math.min(a[1], b[1]),
-              b2 = Math.max(a[1], b[1]);
-            return (
-              a2 > c[0] - ls.al / 2 - 1 &&
-              a1 < c[0] + ls.al / 2 + 1 &&
-              b2 > c[1] - ls.ac / 2 - 1 &&
-              b1 < c[1] + ls.ac / 2 + 1
-            );
-          });
-        const clear = c => {
+        const hitLine = c => {
           const r = rect(c);
-          return !allObs
-            .concat(placed)
-            .some(o => r.u2 > o.u1 - 2 && r.u1 < o.u2 + 2 && r.v2 > o.v1 - 2 && r.v1 < o.v2 + 2);
+          return allLines.some(
+            ([a, b]) => segDist({ u1: r.u1 - 1, u2: r.u2 + 1, v1: r.v1 - 1, v2: r.v2 + 1 }, a, b) === 0
+          );
         };
-        if (p.lab.at && clear(p.lab.at) && !hitLine(p.lab.at)) {
-          placed.push(rect(p.lab.at));
-          return;
-        }
-        const segs = [];
-        for (let i = 1; i < P.length; i++)
-          segs.push([P[i - 1], P[i], Math.abs(P[i][0] - P[i - 1][0]) + Math.abs(P[i][1] - P[i - 1][1])]);
-        segs.sort((x, y) => y[2] - x[2]);
+        const clear = c => {
+          const r = rect(c),
+            near = (o, g) => r.u2 > o.u1 - g && r.u1 < o.u2 + g && r.v2 > o.v1 - g && r.v1 < o.v2 + g;
+          return !allObs.concat(placed).some(o => near(o, 2)) && !labelBlocks.concat(secBlocks).some(o => near(o, SEC));
+        };
+        // an arrow on the far side of this label's own line (the own line runs between them) cannot be mistaken for it
+        const behindOwn = (c, a, b) => {
+          const q = [
+            Math.max(Math.min(c[0], Math.max(a[0], b[0])), Math.min(a[0], b[0])),
+            Math.max(Math.min(c[1], Math.max(a[1], b[1])), Math.min(a[1], b[1]))
+          ];
+          for (let i = 1; i < P.length; i++) if (crosses(c, q, P[i - 1], P[i])) return true;
+          return false;
+        };
+        const margin = c => {
+          const r = rect(c);
+          let own = Infinity,
+            other = Infinity;
+          for (let i = 1; i < P.length; i++) own = Math.min(own, segDist(r, P[i - 1], P[i]));
+          for (const [a, b, qi] of allLines)
+            if (qi !== pi && !onPath(a, b, P) && !behindOwn(c, a, b)) other = Math.min(other, segDist(r, a, b));
+          for (const o of placed)
+            // a label right next to another label reads as one phrase
+            other = Math.min(
+              other,
+              Math.hypot(Math.max(0, o.u1 - r.u2, r.u1 - o.u2), Math.max(0, o.v1 - r.v2, r.v1 - o.v2)) + own
+            );
+          return own <= LGAP + 4 ? other - own : -Infinity; // how much nearer its own arrow is than any other
+        };
+        const distinct = c => margin(c) >= AMBIG;
+        const good = c => clear(c) && !hitLine(c) && distinct(c);
+        const fromQuestion = diamond.has(p.from) && !p.bidi; // any answer of a question, forward or looping back (a two-way arrow has no single destination)
+        // candidates beside a stretch a→b: at t along it, or (near the end) just before its end b
+        let pairId = 0;
+        const beside = (a, b, u, v, out) => {
+          const k = out.length;
+          if (Math.abs(a[1] - b[1]) < 0.01)
+            out.push([u, v + (ls.ac / 2 + LGAP), a, b], [u, v - (ls.ac / 2 + LGAP), a, b]);
+          else out.push([u - (ls.al / 2 + 4), v, a, b], [u + (ls.al / 2 + 4), v, a, b]);
+          pairId++;
+          for (let q = k; q < out.length; q++) out[q][5] = pairId; // the two sides of one spot
+        };
         const cands = [];
-        for (const [a, b, len] of segs) {
-          if (len < 16) continue;
-          for (const t of [0.5, 0.3, 0.7, 0.15, 0.85]) {
-            const u = a[0] + (b[0] - a[0]) * t,
-              v = a[1] + (b[1] - a[1]) * t;
-            if (Math.abs(a[1] - b[1]) < 0.01)
-              cands.push([u, v + (ls.ac / 2 + LGAP), a, b], [u, v - (ls.ac / 2 + LGAP), a, b]);
-            else cands.push([u - (ls.al / 2 + 4), v, a, b], [u + (ls.al / 2 + 4), v, a, b]);
+        if (fromQuestion) {
+          // from the destination backwards: the last stretch first, starting right before the arrowhead; c[4] = how far
+          // back along the arrow the spot is
+          let acc = 0;
+          for (let i = P.length - 1; i > 0; i--) {
+            const a = P[i - 1],
+              b = P[i],
+              len = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+            const half = Math.abs(a[1] - b[1]) < 0.01 ? ls.al / 2 : ls.ac / 2,
+              first = half + (i === P.length - 1 ? TIP + 3 : 2);
+            for (let d = first; d <= len - half + 0.01 || d === first; d += 6) {
+              const t = Math.min(1, d / Math.max(1, len)),
+                k = cands.length;
+              beside(a, b, b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t, cands);
+              for (let q = k; q < cands.length; q++) cands[q][4] = acc + d;
+              if (d > len) break;
+            }
+            acc += len;
+          }
+        } else {
+          if (p.lab.at) cands.push([p.lab.at[0], p.lab.at[1], null, null]);
+          const segs = [];
+          for (let i = 1; i < P.length; i++)
+            segs.push([P[i - 1], P[i], Math.abs(P[i][0] - P[i - 1][0]) + Math.abs(P[i][1] - P[i - 1][1])]);
+          segs.sort((x, y) => y[2] - x[2]);
+          for (const [a, b, len] of segs) {
+            if (len < 16) continue;
+            for (const t of [0.5, 0.3, 0.7, 0.15, 0.85, 0.05, 0.95])
+              beside(a, b, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, cands);
           }
         }
-        const ok = cands.find(c => clear(c) && !hitLine(c));
+        // an answer: a spot near its destination wins over a far one, also when it is only fairly (6 px) unambiguous
+        const near = fromQuestion ? cands.filter(c => c[4] <= 120) : [];
+        let ok =
+          cands.find(good) && (!near.length || near.find(good))
+            ? cands.find(good)
+            : near.find(c => clear(c) && !hitLine(c) && margin(c) >= 6) || cands.find(good);
+        if (ok && ok[5]) {
+          // of the two sides of that spot, the one where its own arrow is more clearly the nearest
+          const sib = cands.find(x => x !== ok && x[5] === ok[5]);
+          if (sib && clear(sib) && !hitLine(sib) && margin(sib) > margin(ok) + 2 && margin(sib) >= 6) ok = sib;
+        }
+        // no spot meets every rule: of the clear spots, the one whose own arrow is most clearly the nearest (for an
+        // answer, on the last two stretches before the destination when one is clear there)
+        const bestClear = list => {
+          let best = null,
+            bm = -Infinity;
+          for (const c of list)
+            if (clear(c) && !hitLine(c)) {
+              const m = margin(c);
+              if (m > bm + 0.5) ((best = c), (bm = m));
+            }
+          return best;
+        };
+        const nearEnd = fromQuestion ? cands.filter(c => c[3] === P[P.length - 1] || c[3] === P[P.length - 2]) : [];
         const c =
           ok ||
-          (p.lab.at && clear(p.lab.at) ? [...p.lab.at, null, null] : null) ||
+          (nearEnd.length && bestClear(nearEnd)) ||
+          bestClear(cands) ||
           cands.find(clear) ||
           cands[0] ||
           (p.lab.at ? [...p.lab.at, null, null] : null);
@@ -1290,13 +1439,22 @@ const Levels = (() => {
         }
         p.lab.at = [c[0], c[1]];
         placed.push(rect(p.lab.at));
-        if (!ok) {
+        if (!ok && fromQuestion) {
+          // an answer label needs room just before its destination: grow the row gap the arrow ends in (along the flow)
+          const u0 = P[P.length - 1][0];
+          for (let L = 0; L < maxL; L++)
+            if (u0 > rowTop[L] + H[L] - 1 && u0 < rowTop[L + 1] + 1)
+              need.push({ type: 'u', key: String(L), amt: Math.ceil(ls.al + 2 * LGAP + TIP) });
+          widenAt(P[P.length - 1][1], Math.ceil(ls.ac + 2 * LGAP)); // and room beside the last stretch
+        }
+        if (!ok && !fromQuestion) {
           // widen the gap this label sits in (along the flow: between the blocks beside it; across: the row gap)
-          const a = c[2] || P[0],
+          const a = c[2] || P[P.length - 2] || P[0],
             b = c[3] || P[P.length - 1];
           if (Math.abs(a[1] - b[1]) < 0.01) widenAt(a[1], Math.ceil(ls.ac + 2 * LGAP));
           else {
             const u0 = a[0];
+            widenAt((a[1] + b[1]) / 2, Math.ceil(ls.ac + 2 * LGAP)); // a label over a side-to-side line: room across too
             let hit = false;
             for (let L = 0; L < maxL; L++)
               if (u0 > rowTop[L] + H[L] - 1 && u0 < rowTop[L + 1] + 1) {
@@ -1347,29 +1505,32 @@ const Levels = (() => {
       if (vert && !besides)
         bandsLv.forEach(b => {
           const w = nameSize(b.text).w,
-            u1 = rowTop[b.lo] - strip[b.lo] - preIn[b.lo],
-            u2 = rowBot(b.hi) + postIn[b.hi];
+            { u1, u2 } = bandU(b);
           const topU = dir === 'TD' ? u1 : u2,
             inward = dir === 'TD' ? 1 : -1;
           const uu = above ? topU - inward * (6 + LH / 2) : topU + inward * (10 + LH / 2),
-            xs = crossings(uu);
+            xs = crossings(uu).map(v => [v, v]);
+          // arrow labels on the text's row are stepped past like crossing lines (same distance)
+          for (const p of paths)
+            if (p.lab && p.lab.at && Math.abs(p.lab.at[0] - uu) < p.lab.s.al / 2 + LH / 2 + 16)
+              xs.push([p.lab.at[1] - p.lab.s.ac / 2 - 6, p.lab.at[1] + p.lab.s.ac / 2 + 6]); // + 6: 16 px from a label
           if (!rtl) {
-            let x = V0 - 8 + 12;
+            let x = V0 - 8 - bandOut(b) + 12;
             for (let i = 0; i < 30; i++) {
-              const c = xs.filter(v => v > x - 10 && v < x + w + 10);
+              const c = xs.filter(([a, z]) => z > x - 10 && a < x + w + 10);
               if (!c.length) break;
-              x = Math.min(...c) - 12 - w;
+              x = Math.min(...c.map(([a]) => a)) - 12 - w;
             }
-            V0 = Math.min(V0, x - 4);
+            V0 = Math.min(V0, x - 4 + bandOut(b)); // only what the text stepped out beyond its band's corner
             cornerText.set(b, { uu, x });
           } else {
-            let x = V1 + 8 - 12;
+            let x = V1 + 8 + bandOut(b) - 12;
             for (let i = 0; i < 30; i++) {
-              const c = xs.filter(v => v > x - w - 10 && v < x + 10);
+              const c = xs.filter(([a, z]) => z > x - w - 10 && a < x + 10);
               if (!c.length) break;
-              x = Math.max(...c) + 12 + w;
+              x = Math.max(...c.map(([, z]) => z)) + 12 + w;
             }
-            V1 = Math.max(V1, x + 4);
+            V1 = Math.max(V1, x + 4 - bandOut(b));
             cornerText.set(b, { uu, x });
           }
         });
@@ -1446,10 +1607,9 @@ const Levels = (() => {
         bV1 = V1;
       bandsLv.forEach(b => {
         const w = nameSize(b.text).w;
-        const u1 = rowTop[b.lo] - strip[b.lo] - preIn[b.lo],
-          u2 = rowBot(b.hi) + postIn[b.hi];
-        let v1 = V0 - 8,
-          v2 = V1 + 8,
+        const { u1, u2 } = bandU(b);
+        let v1 = V0 - 8 - bandOut(b),
+          v2 = V1 + 8 + bandOut(b),
           at,
           anchor;
         if (vert) {
@@ -1477,8 +1637,27 @@ const Levels = (() => {
             sr = dir === 'LR' ? u2 : u1,
             out = dir === 'LR' ? 1 : -1; // screen left / right edges along the flow
           if (besides) {
-            const vt = v1 + 8 + LH / 2;
-            at = bandAt === 'left' ? [sl - out * 12, vt] : [sr + out * 12, vt];
+            const vt = v1 + 8 + LH / 2,
+              edge = bandAt === 'left' ? sl : sr,
+              way = bandAt === 'left' ? -out : out; // the text runs from the band edge outwards, along the flow
+            // step further out past any arrow label on the text's row (16 px clear)
+            let G = 12;
+            for (let k = 0; k < 20; k++) {
+              const t1 = edge + way * G,
+                t2 = edge + way * (G + w);
+              const hit = paths.find(p => {
+                if (!p.lab || !p.lab.at || Math.abs(p.lab.at[1] - vt) >= p.lab.s.ac / 2 + LH / 2 + 16) return false;
+                const a1 = p.lab.at[0] - p.lab.s.al / 2 - 16,
+                  a2 = p.lab.at[0] + p.lab.s.al / 2 + 16;
+                return a2 > Math.min(t1, t2) && a1 < Math.max(t1, t2);
+              });
+              if (!hit) break;
+              G = Math.max(
+                G + 4,
+                way > 0 ? hit.lab.at[0] + hit.lab.s.al / 2 + 16 - edge : edge - (hit.lab.at[0] - hit.lab.s.al / 2 - 16)
+              );
+            }
+            at = [edge + way * G, vt];
             anchor = bandAt === 'left' ? 'end' : 'start';
           } else {
             const vt = above ? v1 - 6 - LH / 2 : v1 + 10 + LH / 2;
@@ -1614,6 +1793,7 @@ const Levels = (() => {
         el.setAttribute('data-fc-both', '1');
         if (markerStart) el.setAttribute('marker-start', markerStart);
       }
+      const rails = p.bidi ? p.pts.map(([a, c]) => apply(pinv, scr(a, c).x, scr(a, c).y)) : null;
       el.setAttribute('style', 'fill:none;');
       el.setAttribute(
         'd',
@@ -1625,9 +1805,23 @@ const Levels = (() => {
         )
       );
       pathLayer.appendChild(el);
+      if (rails && rails.length > 1) {
+        // a two-way arrow is drawn as a double line: two thin rails either side of its (invisible) centre line, which
+        // keeps the arrowheads at both ends and the geometry the rest of the app reads
+        const col = (getComputedStyle(el).stroke || '').replace(/^none$/, '') || '#94a3b8';
+        el.style.strokeOpacity = '0';
+        for (const side of [1, -1]) {
+          const r = document.createElementNS(NS, 'path');
+          r.setAttribute('class', 'fc-both-rail');
+          r.setAttribute('d', pathD(offsetLine(rails, side * 1.9)));
+          r.setAttribute('style', `fill:none;stroke:${col};stroke-width:1.3px`);
+          pathLayer.insertBefore(r, el);
+        }
+      }
       if (p.lab) {
         const L = makeLabel(p.lab.text);
         labelLayer.appendChild(L.g);
+        L.g.setAttribute('data-fc-for', el.id); // which arrow this label belongs to (tests, readers of the SVG)
         const s = scr(p.lab.at[0], p.lab.at[1]),
           q = apply(linv, s.x, s.y),
           z = p.lab.s;
@@ -1734,6 +1928,21 @@ const Levels = (() => {
     return out;
   }
 
+  /** A polyline moved sideways by off (square corners keep their shape: mitre joins). */
+  function offsetLine(P, off) {
+    const n = (a, b) => {
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        l = Math.hypot(dx, dy) || 1;
+      return { x: -dy / l, y: dx / l };
+    };
+    return P.map((p, i) => {
+      const n1 = i > 0 ? n(P[i - 1], p) : n(p, P[i + 1]),
+        n2 = i < P.length - 1 ? n(p, P[i + 1]) : n1,
+        k = off / (1 + n1.x * n2.x + n1.y * n2.y || 1);
+      return { x: p.x + (n1.x + n2.x) * k, y: p.y + (n1.y + n2.y) * k };
+    });
+  }
   function pathD(P) {
     let d = `M${P[0].x.toFixed(2)},${P[0].y.toFixed(2)}`;
     for (let i = 1; i < P.length; i++) {

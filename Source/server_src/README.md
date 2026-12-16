@@ -1,4 +1,4 @@
-# FlowChartCreation 2.9.8 – user guide
+# FlowChartCreation 3.0.0 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
 
@@ -131,7 +131,7 @@ end: Order completed
 | a step with indented lines under it (`Email: …`, `SMS`) | branches from that step – a tree, no question needed (label optional) |
 | `parallel:` with paths indented under it | parallel starts: the paths start side by side and join at the next less-indented line |
 | `...` (or `... 2`) | leave one (or two) empty levels at this spot |
-| `section: text` … `section: end` | a comment band over the levels of the blocks between them |
+| `section: text` … `section: end` (or `section: end text`) | a comment band over the levels of the blocks between them; sections may overlap or nest |
 | `→ step`, `go to step`, `חזור ל…` | dashed arrow back (or forward) to an existing step |
 | `Retry: → step` (in a sequence or as an answer) | the same arrow with the text "Retry" on it |
 | `<-> step`, `↔ step`, `הלוך ושוב ל…` (optionally `Link: <-> step`) | two-way arrow (a head at each end) to another step; the path goes on below |
@@ -177,7 +177,7 @@ The notes button in the diagram toolbar (next to the palette) shows or hides the
 - **Back up or on the same level → side to side.** Loops ("go back to…") leave from a side and enter a side along their own lanes; arrows between neighbours on the same level are straight.
 - **Never on top of each other.** A returning arrow never runs along another arrow. Where there is no free lane, the chart is widened (or the gap between rows grows) just as much as needed – also to make room for an arrow's text – and the columns stay straight and as symmetric as possible.
 - **On the shape itself.** Arrows end on the block's real outline. On a question (diamond) every arrow at the top or bottom uses its tip; several arrows at one tip join just before it.
-- Arrow labels (Yes / No) sit beside their line, not on it, clear of blocks and other labels.
+- **Arrow labels** (Yes / No, text on go-to arrows) sit in a clear spot: on no block, across no arrow, and well away from section and group names. Each label is clearly closest to its own arrow; where other arrows run nearby, it moves to a spot where it can't be mistaken for theirs, and the chart makes room if needed. The answers of a question are labelled right next to the block they lead to.
 
 **Text on a go-to arrow:** put the text and a colon in front of the arrow – `Retry: → Check stock` (Hebrew `נסה שוב: -> בדיקת מלאי` or `נסה שוב: חזור לבדיקת מלאי`). This works as an answer under a question and as a line in a sequence, where it ends that sequence with a labelled arrow.
 
@@ -189,7 +189,7 @@ Did A happen?
     Back: → Do B                  ← "Back" is written on the dashed arrow from "Do C" to "Do B"
 ```
 
-**Two-way arrows:** for two-way communication, indent `<-> step` (or `↔ step`, Hebrew `הלוך ושוב ל…`) under a step, with optional text in front: `Ethernet: <-> Sensor unit`. The arrow has a head at each end and follows the same rules as the other arrows; the flow continues with the next line as usual. Several two-way arrows under one step are allowed, and they are never merged with other arrows. (Lines written one after another are joined by arrows, also after an `end:` line – so a second partner is best written inside the flow.) A block that is reached only by a two-way arrow sits beside its partner.
+**Two-way arrows:** for two-way communication, indent `<-> step` (or `↔ step`, Hebrew `הלוך ושוב ל…`) under a step, with optional text in front: `Ethernet: <-> Sensor unit`. The arrow is drawn as a **double line** with a head at each end, and it never shares a start or end point with a one-way arrow, so a one-way arrow can't be mistaken for it. Two-way arrows link working blocks (steps, data, input/output, sub-flows) – not questions or ends, which route or stop the flow; the checker reports such a line as an error. Otherwise it follows the same rules as the other arrows; the flow continues with the next line as usual. Several two-way arrows under one step are allowed, and they are never merged with other arrows. (Lines written one after another are joined by arrows, also after an `end:` line – so a second partner is best written inside the flow.) A block that is reached only by a two-way arrow sits beside its partner.
 
 ```
 Controller
@@ -225,7 +225,17 @@ Data valid?
 
 **Groups as lanes:** each `# Group` is a lane across the flow – rows in a top-to-bottom chart, columns in a left-to-right or right-to-left one – in the order the groups are written. Where two groups have blocks on the same level, the lane border steps around their blocks. A group written again later gets a new lane further along.
 
-**Section comments:** `section: Ethernet between levels from here` (Hebrew `קטע:`) draws a band over the levels of the blocks that follow, until `section: end` (`קטע: סוף`) or the next `section:`. The text sits in the band's top corner – left for English, right for Hebrew, following the writing direction – on its own line, clear of arrows; the band's border keeps a clear distance from blocks and arrows. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
+**Section comments:** `section: Ethernet between levels from here` (Hebrew `קטע:`) draws a band over the levels of the blocks that follow. `section: end` (`קטע: סוף`) ends the section opened last; `section: end Name` (`קטע: סוף שם`) ends the section with that name. A new `section:` leaves the open ones running, so sections can **overlap** or sit **one inside another** – an inner band is drawn inside the outer one, so the borders never lie on top of each other. The text sits in the band's top corner – left for English, right for Hebrew, following the writing direction – on its own line, clear of arrows and arrow labels; the band's border keeps a clear distance from blocks and arrows. ```
+section: Ethernet link
+Connect
+section: Encrypted                ← starts while "Ethernet link" is still open
+Send data
+section: end Ethernet link        ← "Ethernet link" ends here, "Encrypted" goes on
+Receive ack
+section: end                      ← ends "Encrypted" (the one opened last)
+```
+
+A chart written before 3.0 that started a new section without ending the previous one now shows a warning, because the two sections overlap; add `section: end` above the new section if they should follow each other. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
 
 ![Layout by levels: parallel starts, lanes, an empty level, side arrows and a section comment](docs/08_levels.png)
 
@@ -309,7 +319,7 @@ Manager signs
 - **Save folders:** each chart remembers its own folder – where it was last saved (any format) or the file it was opened from (**Open file**). The Save window starts there; saving somewhere else makes that the chart's folder from then on. A chart that was never saved starts in **Documents**. *Backup all* has its own folder. This is kept after the browser is closed.
 - **Fast typing in large charts:** the chart is checked once you pause typing (about a tenth of a second), not on every key.
 - **Mouse:** wheel zooms around the pointer, left-drag moves, double-click fits (on a ⊕ block: opens the sub-flow).
-- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
+- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing (bottom → top, no arrow on top of another, arrows on the real outline and on question tips), text on go-to arrows, two-way arrows, label placement, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
 
 ## Files
 
@@ -336,14 +346,20 @@ Manager signs
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
 
-## What's new in 2.9.3 – 2.9.8
+## What's new in 3.0 (since 2.9.2)
 
 - **Clear arrow rules:** every arrow going down a level (including skips and arrows across to another branch) runs from the bottom of its block to the top of the target by the shortest clear way; returning arrows never run on top of another arrow; the chart widens only as much as needed, also for arrow text, and stays as narrow and symmetric as possible.
 - **Text on go-to arrows:** `Retry: → step` (also in a sequence, and in Hebrew: `נסה שוב: -> שלב`).
 - **Two-way arrows:** `<-> step`, `↔ step`, `הלוך ושוב ל…`, with optional text in front; the path goes on, and existing arrows are never merged.
+- **Overlapping sections:** `section: end Name` ends a section by name, so sections can overlap or nest; inner bands are drawn inside the outer ones.
+- **Two-way arrows as a double line** with their own start and end points – a one-way arrow can no longer look two-way.
+- **Fixed:** a two-way arrow written as an answer under a question also made a path onwards.
+- **Arrow labels:** always in a clear spot, never ambiguous, and a question's answers right next to the block they lead to.
 - **Arrows touch the shapes:** arrows on a question block use its tip; on rounded, data and input blocks they end on the real outline (no floating line ends). The start arrowhead of a two-way arrow no longer pokes into its block.
 - **Fixed:** with the app in Hebrew, arrow text in multi-page exports was drawn beside its background.
-- **Behind the scenes (2.9.8):** the program's source is split into readable files and every test runs with one command; the app itself is unchanged apart from the arrow fixes above.
+- **Two-way arrows only between working blocks:** a two-way arrow to or from a question or an end is reported as an error.
+- **Arrow labels keep away from section and group names**, and section texts keep away from arrow labels.
+- **Behind the scenes:** the program's source is split into readable files, the checker and live-editing twins are guarded on every build, and every test runs with one command (see `BUILD.md` in the source).
 
 ## What's new in 2.9
 
