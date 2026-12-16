@@ -80,12 +80,12 @@ window.FCC_ABOUT = {
   <div class="hdr-actions">
     <button class="btn edit-only" onclick="UI.openLibrary()" data-i18n-title="libraryHint"><svg class="i"><use href="#i-lib"/></svg><span data-i18n="library" class="hide-sm"></span></button>
     <button class="btn edit-only" onclick="App.newDoc()" data-i18n-title="newHint"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="newDoc" class="hide-sm"></span></button>
-    <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
+    <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()" data-i18n-title="share"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
     <button class="btn owner-only net-own" id="netBtn" data-menu="netMenu" onclick="Owner.menu(event)"><span class="dot"></span><span class="lbl"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
     <div class="menu hidden" id="netMenu" onclick="event.stopPropagation()"></div>
     <span class="sep"></span>
     <button class="btn" onclick="App.toggleLang()" id="langBtn"><svg class="i"><use href="#i-lang"/></svg><span data-i18n="langBtn"></span></button>
-    <button class="btn" onclick="Tests.open()"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
+    <button class="btn" onclick="Tests.open()" data-i18n-title="tests"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
     <button class="btn icon" onclick="UI.openHelp()" data-i18n-title="help"><svg class="i"><use href="#i-help"/></svg></button>
     <button class="btn icon" onclick="Guides.open('readme')" data-i18n-title="guidesTitle" id="guidesBtn"><svg class="i"><use href="#i-book"/></svg></button>
     <button class="btn icon" onclick="UI.openAbout()" data-i18n-title="about" id="aboutBtn"><svg class="i"><use href="#i-info"/></svg></button>
@@ -196,6 +196,7 @@ window.FCC_ABOUT = {
         </div>
       </div>
     </div>
+    <div id="ownWarn" class="subupd ownwarn hidden"></div>
     <div id="subUpdate" class="subupd hidden"></div>
     <div id="subBar" class="subbar hidden"></div>
     <div id="canvasViewport" class="bg-dark" tabindex="0"><div id="diagramOutput"></div><div class="viewhint" id="viewHint" data-i18n="viewHint"></div><div id="subPop" class="subpop hidden"></div></div>

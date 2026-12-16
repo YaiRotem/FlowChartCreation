@@ -912,10 +912,11 @@ const Files = {
           subLinks: d.subLinks,
           depthLimit: d.depthLimit,
           author: d.author,
-          extra: d.extra
+          extra: d.extra,
+          created: d.created
         };
         try {
-          Docs.save(nd);
+          Docs.save(nd, v.isLibrary && d.updated);
         } catch (e) {
           if (S.storageOk) throw e;
         }

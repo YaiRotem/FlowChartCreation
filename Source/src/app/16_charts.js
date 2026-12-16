@@ -197,8 +197,7 @@ const Owner = {
       ms
     );
     const j = await r.json().catch(() => null);
-    if (!r.ok)
-      throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status, data: j || {} });
+    if (!r.ok) throw Object.assign(new Error(serverText(j, r.status)), { status: r.status, data: j || {} });
     return j || {};
   },
   path(id) {
@@ -301,7 +300,7 @@ const Owner = {
       id: c.id,
       name: c.name,
       mode: simple ? 'simple' : 'mermaid',
-      src: simple ? c.src || '' : undefined,
+      src: simple ? c.src || '' : typeof c.src === 'string' ? c.src : undefined, // Mermaid: the simple text it was made from
       code: c.code || '',
       dir: Simple.DIRS.includes(c.dir) ? c.dir : 'TD',
       textDir: ['rtl', 'ltr'].includes(c.textDir) ? c.textDir : 'auto',
@@ -378,7 +377,7 @@ const Owner = {
     return {
       name: d.name,
       mode: d.mode === 'simple' ? 'simple' : 'mermaid',
-      src: d.mode === 'simple' ? this.text(d) : null,
+      src: d.mode === 'simple' ? this.text(d) : typeof d.src === 'string' ? d.src : null,
       code: d.code || '',
       dir: d.dir || 'TD',
       textDir: d.textDir || 'auto',
@@ -431,6 +430,7 @@ const Owner = {
       return;
     }
     const d = this.toDoc(c);
+    if (this.orphan === c.id) this.orphan = null; // its file is back
     this.later.delete(c.id);
     this.srv.set(c.id, this.baseOf(d));
     mem.set('doc.' + c.id, JSON.stringify(d));
@@ -466,13 +466,84 @@ const Owner = {
       if (this.out.has(id)) this.out.get(id).base = null;
       return;
     }
-    const open = this.isOpen(id) && !Live.on,
-      name = open ? S.doc.name : '';
+    const open = this.isOpen(id) && !Live.on;
     this.forget(id);
     if (!open) return;
     this.reindex();
-    this.openNext();
-    UI.toast(t('ownGone', { n: name }), 'warn', 7000);
+    if (this.deleting === id || this.deleting === true) return this.openNext();
+    // deleted, moved away or damaged outside this window: stay on the text, and let the person decide
+    this.orphan = id;
+    mem.set('doc.' + id, JSON.stringify(S.doc));
+    App.updateSaveStatus();
+  },
+  /** The chart open last time has no readable file now: its last version, if a file is reported as unreadable. */
+  async lostChart(id) {
+    if (!this.problems.length || !ID_RE.test(id)) return null;
+    try {
+      const v = ((await this.api('GET', this.path(id) + '/versions')).items || []).sort((a, b) => b.rev - a.rev)[0];
+      if (!v) return null;
+      const d = this.toDoc({ ...(await this.api('GET', this.path(id) + '/versions/' + v.rev)), id });
+      mem.set('doc.' + id, JSON.stringify(d));
+      this.orphan = id;
+      return d;
+    } catch {
+      return null;
+    }
+  },
+  saveErrors: {}, // live sessions the server cannot write to their file now: {chart id: code}
+  takeErrors(v) {
+    const next = v && typeof v === 'object' ? v : {};
+    if (JSON.stringify(next) === JSON.stringify(this.saveErrors)) return;
+    this.saveErrors = next;
+    this.libChanged();
+  },
+  orphan: null,
+  deleting: null,
+  saveOrphan() {
+    if (!this.orphan || !this.isOpen(this.orphan)) return;
+    mem.delete('doc.' + this.orphan);
+    this.orphan = null;
+    App.saveNow();
+  },
+  /** Everything typed so far is on the server (or it does not answer). */
+  async sent() {
+    if (S.doc && !S.review && !Live.on) App.saveNow(true);
+    await this.run(() => this.flush()).catch(() => {});
+  },
+  /** Local charts that the open Shared chart uses (directly or deeper): colleagues would see a gap there. */
+  localSubs(d, seen = new Set()) {
+    const out = [];
+    for (const nm of Subs.refs(d)) {
+      const id = Subs.resolveLocal(nm, d),
+        c = id && this.list.get(id);
+      if (!c || seen.has(id)) continue;
+      seen.add(id);
+      if (!c.shared) out.push(c);
+      const x = Docs.load(id);
+      if (x) out.push(...this.localSubs(x, seen));
+    }
+    return out;
+  },
+  /** Text typed while editing the open chart together that is not in its file yet. */
+  unsavedLive() {
+    return !!S.doc && (!!this.saveErrors[S.doc.id] || LiveKeep.waiting.has(S.doc.sharedId || S.doc.id));
+  },
+  /** The yellow line above the drawing: something about this chart needs a decision. */
+  drawWarn() {
+    const el = $('ownWarn');
+    if (!el || !S.doc) return;
+    let html = '';
+    if (S.owner && !S.review && this.isOpen(this.orphan))
+      html = `<svg class="i"><use href="#i-warn"/></svg><span>${Util.esc(t('ownOrphan', { n: S.doc.name }))}</span><span class="spacer"></span><button class="btn sm primary" onclick="Owner.saveOrphan()">${Util.esc(t('ownOrphanSave'))}</button>`;
+    else if (!Live.on && !S.review && this.unsavedLive())
+      html = `<svg class="i"><use href="#i-warn"/></svg><span>${Util.esc(t('liveWaiting', { e: codeText(this.saveErrors[S.doc.id]) }))}</span>`;
+    else if (S.owner && !S.review && (this.list.get(S.doc.id) || {}).shared) {
+      const subs = this.localSubs(S.doc, new Set([S.doc.id]));
+      if (subs.length)
+        html = `<svg class="i"><use href="#i-warn"/></svg><span>${Util.esc(t('subIsLocal', { x: subs.map(c => c.name).join(', ') }))}</span><span class="spacer"></span><button class="btn sm primary" onclick="Owner.setShared('${S.doc.id}',true)">${Util.esc(t('subShareToo'))}</button>`;
+    }
+    if (el._html !== html) el.innerHTML = el._html = html;
+    el.classList.toggle('hidden', !html);
   },
   openNext() {
     const next = Docs.index()[0],
@@ -515,15 +586,16 @@ const Owner = {
       App.updateSaveStatus();
       return;
     }
+    this.show(d);
+    UI.toast(t('ownRefreshed'), 'ok', 3000);
+  },
+  /** Put another state of the open chart on the screen, with the caret, scroll and zoom where they were. */
+  show(d) {
     const e = ed(),
       a = e.value,
       b = Model.editorText(d),
       at = [e.selectionStart, e.selectionEnd, e.scrollTop, e.scrollLeft];
-    let p = 0,
-      q = 0;
-    while (p < a.length && p < b.length && a[p] === b[p]) p++;
-    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
-    const move = x => (x <= p ? x : x >= a.length - q ? x + b.length - a.length : Math.min(x, b.length - q));
+    const move = Editor.mover(a, b);
     S.doc = Model.normalize({ ...d });
     S.saveState = 'saved';
     Render.configured = null;
@@ -533,7 +605,6 @@ const Owner = {
     e.scrollLeft = at[3];
     Editor.updateMeta();
     App.updateSaveStatus();
-    UI.toast(t('ownRefreshed'), 'ok', 3000);
   },
   /* ---------- saving ---------- */
   /** Docs.save in owner mode: into memory at once, to the server right after. */
@@ -541,6 +612,10 @@ const Owner = {
     const id = doc.id,
       prev = Docs.load(id),
       s = this.list.get(id);
+    if (this.orphan === id) {
+      if (prev && this.same(prev, doc)) return doc; // its file is gone: only a change or the button makes a new one
+      this.orphan = null;
+    }
     if (!s && this.draft !== id) this.mark(doc, { id, rev: undefined, folder: doc.folder, shared: false });
     if (this.draft === id) {
       if (prev && this.same(prev, doc)) return doc;
@@ -759,6 +834,7 @@ const Owner = {
         if (j.full || !(j.seq >= this.seq)) this.needFull = true; // the server was restarted
       }
       this.setOnline(true);
+      if (j) this.takeErrors(j.save_errors);
       if (this.paused) return;
       if (this.needFull) {
         j = await this.api('GET', 'library', null, 60000);
@@ -897,7 +973,10 @@ const Owner = {
   state() {
     if (!S.doc || S.review) return null;
     const e = this.out.get(S.doc.id);
-    if (e && e.err) return { cls: 'err', text: t('saveFailed'), title: e.err };
+    if (e && e.err) return { cls: 'err', text: t('notSaved'), title: e.err };
+    if (this.unsavedLive())
+      return { cls: 'err', text: t('notSaved'), title: t('liveWaiting', { e: codeText(this.saveErrors[S.doc.id]) }) };
+    if (this.orphan === S.doc.id) return { cls: 'err', text: t('notSaved'), title: t('ownOrphan', { n: S.doc.name }) };
     if (!this.online)
       return { cls: 'err', text: t(this.out.size ? 'ownOfflineKept' : 'ownOffline'), title: t('ownOfflineHint') };
     if (this.draft === S.doc.id) return { cls: '', text: t('ownDraft'), title: '' };
@@ -952,6 +1031,7 @@ const Owner = {
   async setShared(id, on) {
     if (id === this.draft) this.keepDraft();
     if (!on && Live.on && Live.id === id) {
+      await Live.settle(3000);
       Live.leave(true);
       Live.stop();
       history.replaceState(null, '', location.pathname);
@@ -993,11 +1073,13 @@ const Owner = {
     if (!c) return;
     if (!(await UI.confirm(t('del'), t('ownDelQ', { n: c.name }), t('del'), true))) return;
     let used = null;
+    this.deleting = id;
     const r = await this.op('DELETE', this.path(id), null, e => {
       if (e.status !== 409) return false;
       used = this.usedNames(e) || e.message;
       return true;
     });
+    this.deleting = null;
     if (used)
       return UI.dialog({
         title: t('del'),
@@ -1017,7 +1099,7 @@ const Owner = {
   },
   /** Charts from a backup or from this browser's old library. Nothing is overwritten. */
   async importDocs(docs) {
-    const all = docs.map(d => ({ ...this.payload(d), id: d.id || Util.newId() }));
+    const all = docs.map(d => ({ ...this.payload(d), id: d.id || Util.newId() })); // created / updated go along
     let added = 0,
       skipped = 0,
       failed = [];
@@ -1038,7 +1120,9 @@ const Owner = {
     }
     UI.toast(
       t('impDone', { a: added, s: skipped }) +
-        (failed.length ? ' ' + t('impFailed', { n: failed.map(x => x.name || '?').join(', ') }) : ''),
+        (failed.length
+          ? ' ' + t('impFailed', { n: failed.map(x => (x.name || '?') + ' – ' + codeText(x.code, x.error)).join(', ') })
+          : ''),
       failed.length ? 'warn' : 'ok',
       failed.length ? 12000 : 6000
     );
@@ -1232,7 +1316,7 @@ const Owner = {
               .map(b => this.linkRow(b + '/'))
               .join(
                 ''
-              )}${s.network_error ? `<p class="note" dir="auto">${Util.esc(s.network_error)}</p>` : this.bases().length ? '' : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`}</div>`
+              )}${s.network_error ? `<p class="note" dir="auto">${Util.esc(codeText(s.network_error_code, s.network_error))}</p>` : this.bases().length ? '' : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`}</div>`
           : ''
       }
       <div style="padding:4px 10px 8px"><button class="btn ${on ? '' : 'primary'}" id="netToggle" style="width:100%;justify-content:center">${Util.esc(t(on ? 'netClose' : 'netDoOpen'))}</button></div>
@@ -1274,7 +1358,7 @@ const Owner = {
     App.saveNow(true);
     const id = S.doc.id;
     const c = this.list.get(id);
-    if (!c || !c.shared) {
+    if (!c || !c.shared || this.localSubs(S.doc, new Set([id])).length) {
       if (!(await this.setShared(id, true))) return;
     }
     await this.status();
@@ -1316,6 +1400,7 @@ const Owner = {
     if (!el || !S.owner || !S.doc) return;
     const on = !!(this.list.get(S.doc.id) || {}).shared;
     el.innerHTML = this.seg(S.doc.id, on);
+    this.drawWarn();
   },
   seg(id, on) {
     return `<span class="seg" role="group"><button class="${on ? '' : 'on'}" data-share="0" data-id="${id}" aria-pressed="${!on}" title="${Util.esc(t('localHint'))}">${Util.esc(t('local'))}</button><button class="${on ? 'on net' : ''}" data-share="1" data-id="${id}" aria-pressed="${on}" title="${Util.esc(t('sharedHint'))}">${Util.esc(t('shared'))}</button></span>`;
@@ -1428,7 +1513,18 @@ const OwnerLib = {
       (Owner.problems.length
         ? `<div class="note olwarn"><b>${Util.esc(t('libProblems'))}</b>${Owner.problems
             .slice(0, 8)
-            .map(p => `<div dir="auto"><code>${Util.esc(p.path)}</code> ${Util.esc(p.error)}</div>`)
+            .map(
+              p =>
+                `<div dir="auto"><code>${Util.esc(p.path)}</code> ${Util.esc(codeText(p.code, p.error, 'prob_'))}</div>`
+            )
+            .join('')}</div>`
+        : '') +
+      (Object.keys(Owner.saveErrors).length
+        ? `<div class="note olwarn">${Object.entries(Owner.saveErrors)
+            .map(
+              ([id, c]) =>
+                `<div><b><bdi>${Util.esc((Owner.list.get(id) || {}).name || id)}</bdi></b>: ${Util.esc(t('liveNotSaved', { e: codeText(c) }))}</div>`
+            )
             .join('')}</div>`
         : '') +
       `<div class="olhead"><b><bdi>${Util.esc(title)}</bdi></b>${folder ? ic('rndir', 'i-edit', t('folderRename')) + ic('rmdir', 'i-trash', t('folderDelete'), 'danger') : ''}</div>` +
@@ -1578,11 +1674,13 @@ const OwnerLib = {
   async removeDir(path) {
     const n = Docs.index().filter(d => d.folder === path || (d.folder || '').startsWith(path + '/')).length;
     if (!(await UI.confirm(t('folderDelete'), t('folderDelQ', { f: this.label(path), n }), t('del'), true))) return;
+    Owner.deleting = true;
     const r = await Owner.op('POST', 'library/folders/delete', { path }, e => {
       if (e.status !== 409) return false;
       UI.toast(t('folderUsed', { u: Owner.usedNames(e) || e.message }), 'err', 9000);
       return true;
     });
+    Owner.deleting = null;
     if (!r) return;
     this.view = 'all';
     this.draw();

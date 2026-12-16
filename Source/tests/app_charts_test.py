@@ -319,6 +319,87 @@ def formats(b):
     K.ok('empty (0 KB)' in g.evaluate(rd, '') and g.evaluate(rd, '{"app":"FlowChartCreation","format":2,"doc":{"name":"Old","mode":"simple","src":"A\\nend: B","dir":"TD"}}')[0][1] == 'Old', 'an empty file is named as such; the old format opens')
 
 
+def live_end(g): g.evaluate("()=>{const e=ed();e.focus();e.setSelectionRange(e.value.length,e.value.length)}")
+
+
+def add(g, text): live_end(g); g.keyboard.type(text, delay=3)
+
+
+def live_safety(b):
+    """Text typed while editing together is never lost: server killed, reload, crash, Leave, made Local."""
+    s = Server('charts-live'); put = lambda i, **k: s.api('PUT', 'library/charts/d-' + i, {'base_rev': None, 'name': 'C ' + i, 'mode': 'simple', 'src': 'Start\nA\nEnd', **k})
+    s.api('PUT', 'library/settings', {'settings': {'lang': 'en', 'author': 'Own'}})
+    for i in ['one', 'two', 'three', 'four', 'five']: put(i); s.api('POST', f'library/charts/d-{i}/shared', {'shared': True})
+    src = lambda i: s.chart('C ' + i)['src']
+    def kill(): s.p.kill(); s.p.wait(10)
+    def live(g, i): g.evaluate('i=>{App.openById(i)}', 'd-' + i); g.evaluate('i=>Live.start(i)', 'd-' + i); g.wait_for_function('Live.on&&Live.cid')
+    a = App(b, s); g1, g2 = a.page(), a.page(); ga = App(b, s, guest=True); v = ga.page('/', 'window.__fccAppReady&&S.server'); v.evaluate("()=>App.setSetting('author','Gal')"); v.goto(s.base + '/?live=d-one'); v.wait_for_function('Live.on&&Live.cid')
+    live(g1, 'one'); live(g2, 'one'); add(g1, '\nFirst'); K.ok(until(lambda: 'First' in v.evaluate('()=>ed().value')), 'live: three windows')
+    add(g1, '\nJUST-ACKED'); g1.evaluate('()=>Live.settle()'); kill()      # confirmed, perhaps not yet in the file
+    add(g1, '\nOFF-ONE'); add(g2, '\nOFF-TWO'); add(v, '\nOFF-GUEST'); K.ok(until(lambda: 'kept here' in g1.locator('#saveStatus').inner_text()), 'live, server gone: the header says that the changes are kept here, not "Saved"')
+    s.start(); K.ok(until(lambda: all(x in src('one') for x in ['JUST-ACKED', 'OFF-ONE', 'OFF-TWO', 'OFF-GUEST']), 25000), f"live, server killed: the text of all three is in the file {src('one')!r}")
+    K.ok(until(lambda: g1.evaluate('()=>ed().value') == g2.evaluate('()=>ed().value') == v.evaluate('()=>ed().value')) and sorted(src('one').split('\n')) == sorted(set(src('one').split('\n'))), f"everybody sees the same, every line once {src('one')!r}")
+    g2.close(); v.close()
+    kill(); add(g1, '\nRELOADED'); g1.wait_for_timeout(300); g1.close(run_before_unload=False); s.start(); g1 = a.page()
+    K.ok(until(lambda: 'RELOADED' in src('one'), 15000), 'live, window closed while the server is away: brought in at the next start')
+    live(g1, 'two'); kill(); add(g1, '\nLEFT-DOWN'); g1.evaluate('()=>{Live.leave()}'); K.ok(until(lambda: not g1.evaluate('()=>Live.on')), 'Leave works while the server is away'); s.start(); K.ok(until(lambda: 'LEFT-DOWN' in src('two'), 20000), 'Leave while the server is away: the text arrives later')
+    K.ok(until(lambda: 'LEFT-DOWN' in g1.evaluate('()=>ed().value') and 'Saved' in g1.locator('#saveStatus').inner_text(), 15000), 'and the open chart shows it, saved')
+    live(g1, 'three'); g1.route('**/live/*/op', lambda r: (time.sleep(0.5), r.continue_())); add(g1, '\nFAST-LEAVE'); g1.evaluate('()=>{Live.leave()}'); K.ok(until(lambda: (g1.wait_for_timeout(50), src('three').endswith('FAST-LEAVE'))[1], 12000), f"type and Leave at once: complete {src('three')!r}"); g1.unroute('**/live/*/op'); g1.wait_for_function(READY)
+    live(g1, 'four'); add(g1, '\nFAST-LOCAL'); g1.evaluate("()=>{Owner.setShared('d-four',false)}"); K.ok(until(lambda: src('four').endswith('FAST-LOCAL') and not s.chart('C four')['shared'], 12000), 'type and Make it Local at once: complete')
+    v = ga.page('/?live=d-five', 'Live.on&&Live.cid'); v.route('**/live/*/op', lambda r: r.abort()); add(v, '\nGUEST-LAST'); s.api('POST', 'library/charts/d-five/shared', {'shared': False})
+    K.ok(until(lambda: v.evaluate("()=>Docs.index().some(x=>/other copy/.test(x.name)&&Docs.load(x.id).src.includes('GUEST-LAST'))"), 25000), 'a guest whose chart was made Local keeps the text in a copy in the own browser'); v.close()
+    # the server cannot write the file
+    live(g1, 'one'); g1.route('**/live/*/poll*', lambda r: (lambda x: r.fulfill(response=x, json={**x.json(), 'save_error': 'disk_full'}) if x.ok else r.fulfill(response=x))(r.fetch())); add(g1, '\nX')
+    K.ok(until(lambda: 'Not saved' in g1.locator('#saveStatus').inner_text() and 'disk is full' in g1.locator('#liveState').inner_text(), 15000), 'the file cannot be written: header and banner say so'); g1.unroute_all(behavior='ignoreErrors'); g1.evaluate('()=>{Live.leave()}'); g1.wait_for_timeout(1500); g1.wait_for_function(READY)
+    bad = g1.evaluate("""()=>{let bad=[],seed=7;const R=n=>(seed=(seed*1103515245+12345)%2147483648)%n;for(let k=0;k<400;k++){const base=[...Array(R(8))].map((_,i)=>'b'+R(5));const mod=(p)=>{const l=base.slice(),add=[];for(let i=0;i<1+R(4);i++){if(l.length&&R(3)===0){const d=l.splice(R(l.length),1)[0];if(add.includes(d))add.splice(add.indexOf(d),1)}else{const w=p+k+'_'+i;add.push(w);l.splice(R(l.length+1),0,w)}}return [l.join('\\n'),add]};const [m,am]=mod('m'),[t,at]=mod('t'),r=LiveKeep.merge([{text:base.join('\\n')}],m,t).split('\\n');for(const w of [...am,...at])if(r.filter(x=>x===w).length!==1)bad.push([base,m,t,r])}return bad.slice(0,2)}""")
+    K.ok(bad == [], f'joining two texts keeps every new line of both, once {bad}')
+    K.ok(not a.errors and not ga.errors, f'live: no script errors {a.errors} {ga.errors}'); a.ctx.close(); ga.ctx.close(); s.stop()
+
+
+def fixes(b):
+    s = Server('charts-fix'); s.api('PUT', 'library/settings', {'settings': {'lang': 'en', 'author': 'Own'}}); put = lambda i, n, t: s.api('PUT', 'library/charts/' + i, {'base_rev': None, 'name': n, 'mode': 'simple', 'src': t})
+    put('d-m', 'Conv', 'Start\nnote: precious remark\nend: Done'); a = App(b, s); g = a.page()
+    g.evaluate('()=>{App.toAdvanced()}'); g.locator('.overlay .mf .primary').click(); K.ok(until(lambda: s.chart('Conv')['mode'] == 'mermaid'), 'edit as Mermaid'); settle(g); g.reload(); g.wait_for_function(READY)
+    g.evaluate('()=>{App.toSimple()}'); g.wait_for_timeout(300)
+    if g.locator('.overlay .mf .primary').count(): g.locator('.overlay .mf .primary').click()
+    K.ok(until(lambda: 'precious remark' in s.chart('Conv')['src'] and s.chart('Conv')['mode'] == 'simple'), 'back to the simple text works after a reload')
+    # a Shared chart with a Local sub-flow
+    put('d-loc', 'Inner', 'In\nend: Out'); put('d-sh', 'Outer', 'Start\nend: Z'); s.api('POST', 'library/charts/d-sh/shared', {'shared': True}); until(lambda: g.evaluate("()=>!!Docs.load('d-sh')&&!!Docs.load('d-loc')")); g.evaluate("()=>App.openById('d-sh')")
+    K.ok(g.locator('#ownWarn').is_hidden(), 'no warning without reason'); typ(g, 'Start\nsub: @Inner\nend: Z'); K.ok(until(lambda: g.locator('#ownWarn').is_visible() and 'Inner' in g.locator('#ownWarn').inner_text()), 'a Shared chart that uses a Local sub-flow: a warning on the chart'); shot(g, 'warn_local_subflow_en')
+    g.locator('#ownWarn button').click(); K.ok(until(lambda: s.chart('Inner')['shared'] and g.locator('#ownWarn').is_hidden()), 'one click shares it too')
+    put('d-l2', 'Deep', 'In\nend: Out'); until(lambda: g.evaluate("()=>!!Docs.load('d-l2')")); typ(g, 'Start\nsub: @Inner\nsub: @Deep\nend: Z'); settle(g); g.locator('#shareBtn').click(); K.ok(until(lambda: s.chart('Deep')['shared']), 'Share on a Shared chart shares it as well'); until(lambda: g.locator('#ownShare').count()); close(g)
+    # dates of an import
+    t0, t1 = 1700000000000, 1710000000000; f = os.path.join(s.tmp, 'b.json'); json.dump({'app': 'FlowChartCreation', 'format': 2, 'kind': 'library', 'docs': [{'id': 'd-date', 'name': 'Dated', 'mode': 'simple', 'src': 'A\nend: B', 'created': t0, 'updated': t1}]}, open(f, 'w'))
+    library(g); g.locator('[data-act=import]').click(); g.set_input_files('#impFile', f); K.ok(until(lambda: s.chart('Dated')) and (s.chart('Dated')['created'], s.chart('Dated')['updated']) == (t0, t1), f"an import keeps created and updated {s.chart('Dated')}"); close(g)
+    # the header is never cut off
+    bad = []
+    for lang in ['en', 'he']:
+        g.evaluate('l=>{if(S.lang!==l)App.toggleLang()}', lang)
+        for w in (1100, 1180, 1181, 1280, 1340, 1341, 1400, 1480, 1481, 1920):
+            g.set_viewport_size({'width': w, 'height': 900})
+            for k in ['ownOfflineKept', 'ownDraft', 'notSaved', 'unsaved', 'ownSaving', '']:
+                if not g.evaluate("""k=>{const x=$('saveStatus').querySelector('.lbl');x.textContent=k?t(k):t('savedAt',{t:'16.12.26, 18:33'});return x.scrollWidth<=x.clientWidth&&document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('header .btn')].filter(q=>q.offsetWidth).every(q=>{const r=q.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})}""", k): bad.append((lang, w, k))
+    K.ok(not bad, f'the header status is never cut off from 1100 pixels up {bad}'); g.set_viewport_size({'width': 1400, 'height': 900})
+    # server messages by code
+    head = (C.DIST / 'server.py').read_text('utf-8').split('APP = "FlowChartCreation"', 1)[1].split('VERSION =', 1)[0]; he = g.evaluate('()=>Object.keys(I18N.he)'); miss = []
+    for ln in head.splitlines():
+        m = re.match(r'#   (\S+)?\s+(.*)', ln)
+        if m and m[1] != 'agents': kind = m[1] or kind; miss += [c for c in re.findall(r'\b[a-z]+(?:_[a-z]+)+\b|\bbusy\b', re.sub(r'\([^)]*\)|"[^"]*"', '', m[2])) if kind != 'agents' and ('prob_' if kind == 'problems' else 'err_') + c not in he]
+        elif m: kind = 'agents'
+    K.ok(len(head.splitlines()) > 10 and not miss, f'every server message has a Hebrew text {miss}')
+    g.evaluate("()=>{if(S.lang!=='he')App.toggleLang()}"); toasts(g); g.evaluate("()=>Owner.op('POST','library/folders',{path:'CON/../x'})"); msg = g.evaluate('()=>_t.map(x=>x[1]).join()'); K.ok(re.search('[א-ת]', msg) and not re.search('[a-z]{4}', msg), f'a refused folder is explained in Hebrew {msg}')
+    K.ok(g.evaluate("()=>codeText('no_such_code','Plain words')") == 'Plain words', 'an unknown code: the words of the server'); g.evaluate('()=>App.toggleLang()')
+    # the file of the open chart is damaged, emptied, deleted outside
+    g.evaluate("()=>App.openById('d-m')"); settle(g); fp = s.root / 'Conv.flowchart'; good = fp.read_bytes()
+    for what, do in [('emptied', lambda: fp.write_bytes(b'')), ('damaged', lambda: fp.write_bytes(b'\xff\xfa\x00garbage')), ('deleted', lambda: fp.unlink())]:
+        do(); K.ok(until(lambda: g.locator('#ownWarn').is_visible(), 15000) and g.evaluate('()=>S.doc.id') == 'd-m' and 'precious' in g.evaluate('()=>ed().value') and 'Not saved' in g.locator('#saveStatus').inner_text(), f'file {what} outside: the app stays on the chart and says so')
+        if what == 'emptied': shot(g, 'warn_file_damaged_en'); fp.write_bytes(good); K.ok(until(lambda: g.locator('#ownWarn').is_hidden(), 15000), 'repaired outside: the warning goes away'); continue
+        g.evaluate('()=>UI.openLibrary()'); close(g); K.ok(not s.chart('Conv'), f'file {what}: no new file without being asked')
+        g.locator('#ownWarn button').click(); K.ok(until(lambda: 'precious' in s.chart('Conv')['src'], 12000) and until(lambda: 'Saved' in g.locator('#saveStatus').inner_text()), f'file {what}: saved again as a new file')
+        fp = next(p for p in (s.root / x for x in s.files()) if 'precious' in p.read_text('utf-8', 'replace'))
+    K.ok(not a.errors, f'no script errors {a.errors}'); a.ctx.close(); s.stop()
+
+
 def hebrew(b, s):
     g = b.new_context(viewport={'width': 1400, 'height': 900}, locale='he-IL'); a = g
     st = s.lib()['settings']; s.api('PUT', 'library/settings', {'settings': {**st, 'lang': 'he'}})
@@ -340,7 +421,7 @@ def main():
         a = guard('empty library', lambda: empty_library(b, s)); g = guard('two windows', lambda: two_windows(b, s, a))
         guard('outside', lambda: outside(s, g)); g = guard('offline', lambda: offline(s, g)) or g
         for name, fn in [('folders', lambda: folders(b, s, g)), ('versions', lambda: versions(s, g)), ('sharing', lambda: sharing(b, s, g)), ('network', lambda: network(s, g)),
-                         ('library picture', lambda: (library(g), g.locator('[data-view=all]').click(), shot(g, 'library_en'), close(g))), ('hebrew', lambda: hebrew(b, s)), ('import', lambda: backup(b, s)), ('save, owner', lambda: save_fix(b, s, s.base + '/', True))]: guard(name, fn)
+                         ('library picture', lambda: (library(g), g.locator('[data-view=all]').click(), shot(g, 'library_en'), close(g))), ('hebrew', lambda: hebrew(b, s)), ('import', lambda: backup(b, s)), ('editing together', lambda: live_safety(b)), ('fixes', lambda: fixes(b)), ('save, owner', lambda: save_fix(b, s, s.base + '/', True))]: guard(name, fn)
         K.ok(a is not None and not a.errors, f'no script errors in the owner windows {a and a.errors}'); b.close()
     K.finish()
 

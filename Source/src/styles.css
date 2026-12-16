@@ -1626,16 +1626,12 @@ svg.i.olmini {
 .olmain .row .nm b {
   unicode-bidi: normal;
 }
+#saveStatus {
+  flex: none;
+}
 .owner #docName {
-  flex: 0 30 280px;
-  min-width: 110px;
-}
-.owner #saveStatus {
-  min-width: 60px;
-}
-.owner #saveStatus .lbl {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 0 1 280px;
+  min-width: 90px;
 }
 #saveStatus .dot {
   flex: none;
@@ -1645,4 +1641,23 @@ svg.i.olmini {
 }
 .owner .hdr-actions {
   flex: none;
+}
+.ownwarn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+}
+@media (max-width: 1480px) {
+  .owner .brand span {
+    display: none;
+  }
+}
+@media (max-width: 1340px) {
+  .owner .hdr-actions .hide-sm {
+    display: none;
+  }
+}
+@media (max-width: 1180px) {
+  .owner .brand {
+    display: none;
+  }
 }

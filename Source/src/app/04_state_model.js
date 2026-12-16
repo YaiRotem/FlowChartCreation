@@ -271,7 +271,7 @@ const Docs = {
     return d && typeof d.code === 'string' ? d : null;
   },
   /** Save with read-back verification. Throws on failure. */
-  save(doc) {
+  save(doc, when) {
     const nv = Valid.name(doc.name),
       known = S.owner && Owner.list.get(doc.id); // a name given to the file outside the app may hold other characters: it can stay
     if (!nv.ok && !(known && known.name === doc.name)) throw new Error(nv.msg);
@@ -283,7 +283,7 @@ const Docs = {
     }
     if (nv.ok) doc.name = nv.value;
     if (S.owner) return Owner.save(doc);
-    doc.updated = Date.now();
+    doc.updated = when || Date.now();
     doc.created = doc.created || doc.updated;
     const prev = this.load(doc.id); // a local version number, so charts using this one as a sub-flow notice changes
     if (!prev || (prev.src || '') !== (doc.src || '') || prev.code !== doc.code || prev.name !== doc.name)
@@ -483,6 +483,8 @@ const Valid = {
           sectionText: d.sectionText,
           subLinks: this.subLinks(d.subLinks),
           depthLimit: d.depthLimit,
+          created: Number.isFinite(d.created) && d.created > 0 ? d.created : undefined,
+          updated: Number.isFinite(d.updated) && d.updated > 0 ? d.updated : undefined,
           author: typeof d.author === 'string' ? d.author.slice(0, 40) : undefined,
           folder: typeof d.folder === 'string' ? d.folder : undefined,
           shared: d.shared === true || undefined,

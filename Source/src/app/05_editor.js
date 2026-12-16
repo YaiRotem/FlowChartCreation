@@ -82,6 +82,14 @@ const Editor = {
     g.innerHTML = html;
     g.scrollTop = ed().scrollTop;
   },
+  /** Caret positions of text a, carried over to text b (the part that changed lies in between). */
+  mover(a, b) {
+    let p = 0,
+      q = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    return x => (x <= p ? x : x >= a.length - q ? x + b.length - a.length : Math.min(x, b.length - q));
+  },
   set(code) {
     ed().value = code;
     this.updateMeta();

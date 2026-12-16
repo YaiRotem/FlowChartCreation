@@ -15,7 +15,7 @@ const App = {
     const el = $('saveStatus');
     if (!el || !S.doc) return;
     const st = S.saveState,
-      own = S.owner && st !== 'error' && Owner.state();
+      own = st !== 'error' && (Live.headState() || (S.owner && Owner.state()));
     if (S.owner) Owner.drawFlag();
     if (own) {
       el.className = 'pill edit-only ' + own.cls;
@@ -622,7 +622,10 @@ const App = {
     addEventListener('beforeunload', e => {
       if (S.review) return;
       const ok = this.saveNow(true);
-      if (S.owner ? !ok || Owner.unsafe : !ok || !S.storageOk) {
+      if (Live.on && Live.unsafe) {
+        e.preventDefault();
+        e.returnValue = t('unsavedLeave');
+      } else if (S.owner ? !ok || Owner.unsafe : !ok || !S.storageOk) {
         e.preventDefault();
         e.returnValue = t('unsavedLeave');
       }
@@ -659,6 +662,7 @@ const App = {
     Files.initDrop();
     this.initSplitter();
     this.initKeys();
+    setTimeout(() => LiveKeep.init(), 400); // live text an earlier window could not hand over
     // 3) review mode?
     const params = new URLSearchParams(location.search);
     if (params.get('view')) {
@@ -676,6 +680,7 @@ const App = {
     // 4) restore last work (with index repair)
     Docs.repairIndex();
     let doc = S.settings.lastId && Docs.load(S.settings.lastId);
+    if (!doc && S.owner && S.settings.lastId) doc = await Owner.lostChart(S.settings.lastId);
     if (!doc) {
       const first = Docs.index()[0];
       doc = first && Docs.load(first.id);

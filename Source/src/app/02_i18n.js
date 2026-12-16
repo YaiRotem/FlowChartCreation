@@ -150,9 +150,7 @@ const I18N = {
     liveJoined: 'You are editing together. Changes are saved on the server automatically.',
     liveNeedServer: 'Open the link that start_server shows (http://…), not the file.',
     liveRejoined: 'Reconnected.',
-    liveRejoinedSent: 'Reconnected – your changes made while offline were sent.',
-    liveRejoinedLost:
-      'Reconnected. The server copy was loaded; your last unsent change is in History (Library → History).',
+    liveRejoinedSent: 'Reconnected – your changes were joined with the chart.',
     liveNoMode: 'Switching between simple text and Mermaid is not available while editing together.',
     liveViewLink: 'Review link (view only)',
     liveEditLink: 'Edit-together link (everyone can type)',
@@ -428,7 +426,7 @@ const I18N = {
     ownLoadFail: 'The charts cannot be read from the server ({e}). Trying again…',
     ownSaving: 'Saving…',
     ownOffline: 'Server not answering',
-    ownOfflineKept: 'Changes kept here – waiting for the server',
+    ownOfflineKept: 'Changes kept here',
     ownOfflineHint:
       'The server is not answering. You can go on working: your changes are kept in this browser and saved to the files when it is back. If you closed it, start FlowChartCreation again.',
     ownOfflineAct: 'The server is not answering, so this cannot be done now.',
@@ -523,6 +521,22 @@ const I18N = {
     subLinkShare:
       'This chart is Shared, so its sub-flow “{x}” has to be Shared too. Colleagues will be able to see it.',
     subLinkShareOk: 'Share it and link',
+    liveNotSaved: 'NOT saved: {e} Keep this window open – saving is tried again.',
+    liveWaiting:
+      'Your last changes from editing together are not in the file yet. They are kept and will be added. {e}',
+    notSaved: 'Not saved',
+    liveBroughtIn: 'Your last changes from editing “{n}” together were added to it.',
+    liveKeptCopy: 'Your last changes to “{n}” are kept as a chart of their own: “{c}”.',
+    liveTooLongFile: 'The text is too long for a chart. It was downloaded as “{n}”.',
+    ownOrphan: 'The file of “{n}” was deleted, moved away or damaged outside this window. The text is still here.',
+    ownOrphanSave: 'Save it again as a new file',
+    subIsLocal: 'Colleagues cannot see the sub-flow {x}: it is Local.',
+    subShareToo: 'Share it too',
+    err_disk_full: 'The disk is full.',
+    err_file_locked: 'The file is locked by another program, or there is no permission to write it.',
+    err_changed_on_disk: 'The file was changed by another program at the same moment.',
+    err_disk_error: 'The disk reported an error.',
+    err_too_long: 'The text is too long.',
     unsavedLeave: 'Changes could not be saved to browser storage. Leave anyway?'
   },
   he: {
@@ -671,8 +685,7 @@ const I18N = {
     liveJoined: 'אתם בעריכה משותפת. השינויים נשמרים בשרת אוטומטית.',
     liveNeedServer: 'פתחו את הקישור ש-start_server מציג (http://…), לא את הקובץ.',
     liveRejoined: 'החיבור חודש.',
-    liveRejoinedSent: 'החיבור חודש – השינויים שעשיתם בלי חיבור נשלחו.',
-    liveRejoinedLost: 'החיבור חודש. נטען העותק מהשרת; השינוי האחרון שלא נשלח שמור בהיסטוריה (ספרייה ← היסטוריה).',
+    liveRejoinedSent: 'החיבור חודש – השינויים שלכם צורפו לתרשים.',
     liveNoMode: 'מעבר בין טקסט פשוט ל-Mermaid אינו זמין בזמן עריכה משותפת.',
     liveViewLink: 'קישור לסקירה (צפייה בלבד)',
     liveEditLink: 'קישור לעריכה משותפת (כולם יכולים להקליד)',
@@ -943,7 +956,7 @@ const I18N = {
     ownLoadFail: 'לא ניתן לקרוא את התרשימים מהשרת ({e}). מנסה שוב…',
     ownSaving: 'שומר…',
     ownOffline: 'השרת לא מגיב',
-    ownOfflineKept: 'השינויים נשמרים כאן – ממתין לשרת',
+    ownOfflineKept: 'השינויים נשמרים כאן',
     ownOfflineHint:
       'השרת לא מגיב. אפשר להמשיך לעבוד: השינויים נשמרים בדפדפן הזה וייכתבו לקבצים כשהשרת יחזור. אם סגרתם אותו, הפעילו שוב את FlowChartCreation.',
     ownOfflineAct: 'השרת לא מגיב, ולכן אי אפשר לבצע זאת כרגע.',
@@ -1036,6 +1049,65 @@ const I18N = {
     histWindow: 'נשמר בחלון הזה',
     subLinkShare: 'התרשים הזה משותף, ולכן גם תת-התהליך „{x}” חייב להיות משותף. עמיתים יוכלו לראות אותו.',
     subLinkShareOk: 'לשתף ולקשר',
+    liveNotSaved: 'לא נשמר: {e} השאירו את החלון פתוח – השמירה מנסה שוב.',
+    liveWaiting: 'השינויים האחרונים שלכם מהעריכה המשותפת עוד לא בקובץ. הם שמורים ויתווספו אליו. {e}',
+    notSaved: 'לא נשמר',
+    liveBroughtIn: 'השינויים האחרונים שלכם מהעריכה המשותפת של „{n}” נוספו אליו.',
+    liveKeptCopy: 'השינויים האחרונים שלכם ב„{n}” נשמרו כתרשים נפרד: „{c}”.',
+    liveTooLongFile: 'הטקסט ארוך מדי לתרשים. הוא ירד כקובץ בשם „{n}”.',
+    ownOrphan: 'הקובץ של „{n}” נמחק, הועבר או נפגם מחוץ לחלון הזה. הטקסט עדיין כאן.',
+    ownOrphanSave: 'לשמור אותו שוב כקובץ חדש',
+    subIsLocal: 'עמיתים לא רואים את תת-התהליך {x}: הוא מקומי.',
+    subShareToo: 'לשתף גם אותו',
+    err_bad_request: 'הבקשה לשרת לא תקינה. רעננו את הדף ונסו שוב.',
+    err_bad_value: 'אחד הערכים של התרשים לא תקין.',
+    err_bad_id: 'מזהה התרשים לא תקין.',
+    err_bad_host: 'הכתובת שבה נפתחה האפליקציה לא מוכרת לשרת.',
+    err_bad_origin: 'השרת מקבל שינויים רק מהאפליקציה עצמה.',
+    err_not_found: 'לא נמצא.',
+    err_owner_only: 'אפשרי רק במחשב שמפעיל את השרת.',
+    err_read_only: 'השרת במצב קריאה בלבד.',
+    err_app_missing: 'קובץ האפליקציה חסר ליד השרת.',
+    err_busy: 'השרת עסוק. נסו שוב בעוד רגע.',
+    err_chart_not_found: 'התרשים לא נמצא.',
+    err_version_not_found: 'הגרסה הזו לא נשמרה.',
+    err_conflict: 'התרשים שונה במקום אחר.',
+    err_live_editing: 'אחרים עורכים את התרשים הזה עכשיו.',
+    err_too_long: 'הטקסט ארוך מדי.',
+    err_in_use: 'התרשים הוא תת-תהליך של תרשים אחר.',
+    err_in_use_shared: 'התרשים הוא תת-תהליך של תרשים משותף.',
+    err_folder_in_use: 'תרשים בתיקייה הוא תת-תהליך של תרשים מחוץ לה.',
+    err_shared_limit: 'יש כבר יותר מדי תרשימים משותפים.',
+    err_subflow_errors: 'יש בעיה בתתי-התהליכים של התרשים.',
+    err_local_chart: 'התרשים מקומי. שנו אותו בספרייה, או שתפו אותו שם.',
+    err_id_used: 'המזהה הזה כבר בשימוש.',
+    err_no_text: 'אין בו טקסט של תרשים.',
+    err_folder_bad: 'שם התיקייה לא תקין.',
+    err_folder_deep: 'יותר מדי תיקיות זו בתוך זו.',
+    err_folder_not_found: 'התיקייה לא נמצאה.',
+    err_folder_name: 'תנו שם לתיקייה.',
+    err_folder_exists: 'כבר יש תיקייה בשם הזה.',
+    err_folder_into_itself: 'אי אפשר להעביר תיקייה אל תוך עצמה.',
+    err_disk_full: 'הדיסק מלא.',
+    err_file_locked: 'הקובץ נעול על ידי תוכנה אחרת, או שאין הרשאה לכתוב אותו.',
+    err_changed_on_disk: 'תוכנה אחרת שינתה את הקובץ באותו רגע. נסו שוב.',
+    err_disk_error: 'הדיסק דיווח על שגיאה.',
+    err_live_ended: 'העריכה המשותפת הסתיימה.',
+    err_live_rejoin: 'צריך להצטרף שוב לעריכה המשותפת.',
+    err_live_full: 'יותר מדי אנשים עורכים את התרשים הזה.',
+    err_live_limit: 'יש יותר מדי עריכות משותפות במקביל.',
+    err_text_errors: 'יש בעיות בטקסט התהליך.',
+    err_port_busy: 'הכתובת ברשת תפוסה על ידי תוכנה אחרת.',
+    err_network_failed: 'לא ניתן היה לפתוח את הרשת.',
+    prob_empty: 'הקובץ ריק (0 KB) – לא נשמר בו דבר.',
+    prob_encoding: 'הטקסט לא שמור בקידוד UTF-8. פתחו אותו בפנקס הרשימות ובחרו „שמירה בשם” ← קידוד: UTF-8.',
+    prob_format: 'זה לא קובץ של תרשים, או שהקובץ פגום.',
+    prob_backup: 'זה גיבוי של תרשימים רבים – הביאו אותו דרך „ייבוא” באפליקציה.',
+    prob_big: 'הקובץ גדול מדי לתרשים.',
+    prob_unreadable: 'לא ניתן לקרוא את הקובץ.',
+    prob_link: 'זה קישור ולא קובץ רגיל, ולכן הוא לא נקרא.',
+    prob_old_damaged: 'תרשים מהגרסה הקודמת פגום ולא הובא.',
+    prob_old_damaged_restored: 'תרשים מהגרסה הקודמת היה פגום; הובאה הגרסה התקינה האחרונה שלו.',
     unsavedLeave: 'לא ניתן היה לשמור את השינויים באחסון הדפדפן. לצאת בכל זאת?'
   }
 };
@@ -1044,4 +1116,16 @@ function t(key, vars) {
   // Wrap inserted values in Unicode isolates (FSI…PDI) so Hebrew names inside English text (and vice versa) never reorder punctuation
   if (vars) for (const k in vars) s = s.split('{' + k + '}').join('⁨' + String(vars[k]) + '⁩');
   return s;
+}
+/** A server message by its code: in Hebrew from our texts; in English (and for a code we do not know) the server's own words. */
+function codeText(code, text, pre = 'err_') {
+  const own = code && I18N[S.lang][pre + code];
+  if (S.lang === 'en' && text) return text;
+  return own || text || (code && I18N.en[pre + code]) || String(code || '');
+}
+function serverText(j, status) {
+  if (!j || !j.error) return 'HTTP ' + status;
+  const u = Array.isArray(j.used_by) ? j.used_by.map(x => (x && x.name) || '').filter(Boolean) : [];
+  const s = codeText(j.code, j.error);
+  return s !== j.error && u.length ? s + ' (' + u.join(', ') + ')' : s;
 }
