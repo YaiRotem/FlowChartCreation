@@ -16,6 +16,7 @@
      ...                           "..." / "... 2"     = leave one (or N) level(s) empty here
      section: Ethernet from here   "section:"          = comment band over the levels below (קטע:), "section: end" closes it
      // note                       "//"                = comment
+     sub: First check = Check stock                    = a sub-flow block with its own name (the go-to uses that name)
    Branches re-join at the next line with smaller indentation.
    ===================================================================== */
 const Simple = (() => {
@@ -93,6 +94,17 @@ const Simple = (() => {
   const SECTION_RE = /^==\s*(.+?)\s*==$/;
   const NOTE_RE = /^(?:note|notes|הערה|הערות)\s*:\s*(.*)$/i; // "note: …" under a block = a description line inside it
   const ENTRY_RE = /^(?:in|entry|כניסה)\s*:\s*(.+)$/i; // "in: Name" before a step = a named way into this (sub-)flow
+  // "sub: First check = Check stock": this use of the sub-flow has its own name. "=" as part of >=, <=, ==, => is ordinary
+  // text, and a text that starts with @ is always the name of a shared chart.
+  const OWN_RE = /^([^@=][^=]*?)\s*=\s*([^=>\s].*)$/;
+  /** The text after "sub:" → { name, shared, own, raw }; own = this block's own name ('' = it is called like its sub-flow). */
+  function subRef(raw, secKeys) {
+    const at = s => ({ name: s.replace(/^@\s*/, '').trim(), shared: /^@/.test(s) });
+    const m = !secKeys.has(norm(raw)) && raw.match(OWN_RE);
+    if (!m || /[<>!:]$/.test(m[1]) || !norm(m[1]) || !norm(m[2].replace(/^@\s*/, '')))
+      return { ...at(raw), own: '', raw };
+    return { ...at(m[2].trim()), own: m[1].trim(), raw };
+  }
   const NOTE_MARK = '\u2063'; // invisible mark at the start of each note row (the app styles those rows)
   function bestName(x, names) {
     let best = '',
@@ -368,6 +380,7 @@ const Simple = (() => {
     // ---- 3. build graph ----
     let nid = 0;
     const entryList = [];
+    const secKeys = new Set((opts.sectionNames || sectionsOf(src).list.map(x => x.name)).map(norm));
     const addNode = (it, shape) => {
       const n = {
         id: prefix + 'n' + ++nid,
@@ -391,9 +404,10 @@ const Simple = (() => {
         }
       }
       if (shape === 'sub') {
-        const shared = /^@/.test(it.text);
-        n.sub = { name: shared ? it.text.replace(/^@\s*/, '').trim() : it.text.trim(), shared };
-        n.text = n.sub.name;
+        n.sub = subRef(it.text.trim(), secKeys);
+        // a name for a sub-flow that does not exist (yet): show the line as written
+        n.sub.drawOwn = !!n.sub.own && (n.sub.shared || secKeys.has(norm(n.sub.name)));
+        n.text = n.sub.drawOwn ? n.sub.own : n.sub.own ? n.sub.raw : n.sub.name;
       }
       nodes.push(n);
       return n;
@@ -485,15 +499,34 @@ const Simple = (() => {
       }
 
     // ---- 4. resolve jumps ----
-    const entryUses = [];
+    const entryUses = [],
+      gotos = []; // which block every go-to line reached (renaming a block updates these lines)
+    const keyOf = s => norm(s).replace(/[?.!]$/, '');
+    /** Sub-flow blocks a go-to can mean by name: the block's own name first, then the name of its sub-flow. */
+    const subHits = k => {
+      const own = nodes.filter(n => n.sub && keyOf(n.sub.own || n.sub.name) === k);
+      return own.length ? own : nodes.filter(n => n.sub && keyOf(n.sub.name) === k);
+    };
+    const ambiguous = (hits, line) => {
+      if (hits.length > 1)
+        issues.push({
+          level: 'warn',
+          code: 'jumpAmbiguous',
+          line,
+          x: hits[0].sub.own || hits[0].sub.name,
+          s: String(hits[0].line)
+        });
+    };
     for (const jmp of jumps) {
       const ej = !jmp.bidi && jmp.target.match(/^(.+?)\s*:\s*(.+)$/);
       if (ej) {
-        const bn = norm(ej[1].replace(/^@\s*/, '')),
-          blk = nodes.find(n => n.sub && norm(n.sub.name) === bn);
+        const hits = subHits(keyOf(ej[1].replace(/^@\s*/, ''))),
+          blk = hits[0];
         if (blk) {
           const en = ej[2].trim();
           if (!jmp.entries.length) issues.push({ level: 'warn', code: 'jumpNoSource', line: jmp.line, x: jmp.target });
+          ambiguous(hits, jmp.line);
+          gotos.push({ id: blk.id, line: jmp.line, target: jmp.target, entry: en });
           entryUses.push({ id: blk.id, entry: en, line: jmp.line });
           jmp.entries.forEach(e =>
             edges.push({
@@ -508,10 +541,12 @@ const Simple = (() => {
           continue;
         }
       }
-      const t = norm(jmp.target).replace(/[?.!]$/, '');
-      const cands = nodes.map(n => ({ n, k: norm(n.text).replace(/[?.!]$/, '') }));
+      const t = keyOf(jmp.target);
+      const cands = nodes.map(n => ({ n, k: keyOf(n.text) }));
+      const subs = subHits(keyOf(jmp.target.replace(/^@\s*/, '')));
       let hit =
         cands.find(c => c.k === t) ||
+        cands.find(c => c.n === subs[0]) ||
         cands.find(c => c.k.startsWith(t) && t.length >= 3) ||
         cands.find(c => c.k.includes(t) && t.length >= 4);
       if (!hit) {
@@ -525,6 +560,8 @@ const Simple = (() => {
         });
         continue;
       }
+      if (hit.n === subs[0]) ambiguous(subs, jmp.line);
+      gotos.push({ id: hit.n.id, line: jmp.line, target: jmp.target });
       if (!jmp.entries.length)
         issues.push({ level: 'warn', code: jmp.bidi ? 'bidiNoSource' : 'jumpNoSource', line: jmp.line, x: jmp.target });
       if (jmp.bidi)
@@ -572,7 +609,24 @@ const Simple = (() => {
     // ---- 5b. sub-flow blocks: exits must match the sub-flow's ends ----
     const blocks = nodes
       .filter(n => n.sub)
-      .map(n => ({ id: n.id, name: n.sub.name, shared: n.sub.shared, line: n.line, answers: n.sub.answers || [] }));
+      .map(n => ({
+        id: n.id,
+        name: n.sub.name,
+        shared: n.sub.shared,
+        own: n.sub.own,
+        raw: n.sub.raw,
+        line: n.line,
+        answers: n.sub.answers || []
+      }));
+    // a block's own name must be the only one in this flow (reported at the later of two named blocks)
+    nodes.forEach((n, i) => {
+      if (!n.sub || !n.sub.own) return;
+      const k = keyOf(n.sub.own);
+      const other = nodes.find(
+        (m, j) => m !== n && keyOf((m.sub && m.sub.own) || m.text) === k && (j < i || !(m.sub && m.sub.own))
+      );
+      if (other) issues.push({ level: 'warn', code: 'subOwnTaken', line: n.line, x: n.sub.own, s: String(other.line) });
+    });
     const info = opts.subInfo || {};
     for (const b of blocks) {
       const key = (b.shared ? '@' : '') + norm(b.name),
@@ -676,14 +730,20 @@ const Simple = (() => {
       }
       const steps = b && b.target ? b.target.steps : null;
       const txt = (b && b.target ? '⊕ ' : '') + n.text;
+      // a block with its own name: the name of its sub-flow in small text below
+      const of = n.sub.drawOwn
+        ? wrap(n.sub.name, wrapAt + 6)
+            .map(x => '<br/>' + NOTE_MARK + esc(x))
+            .join('')
+        : '';
       return [
-        `${ind}${n.id}[["${label(txt, wrapAt)}${steps != null ? '<br/>' + esc(String(steps) + ' ' + (opts.stepsWord || 'steps')) : ''}${noteRows(n)}"]]`
+        `${ind}${n.id}[["${label(txt, wrapAt)}${of}${steps != null ? '<br/>' + esc(String(steps) + ' ' + (opts.stepsWord || 'steps')) : ''}${noteRows(n)}"]]`
       ];
     };
     const out = [`flowchart ${dir}`],
       lay = [`flowchart ${dir}`];
     const comment = n => [
-      ...(n.sub ? [`    %% sub-flow: ${n.sub.shared ? '@' : ''}${n.sub.name}`] : []),
+      ...(n.sub ? [`    %% sub-flow: ${n.sub.own ? n.sub.raw : (n.sub.shared ? '@' : '') + n.sub.name}`] : []),
       ...n.notes.map(t => `    %% note: ${t.replace(/[\r\n]+/g, ' ')}`)
     ];
     nodes
@@ -849,6 +909,7 @@ const Simple = (() => {
       blocks,
       ends,
       entries: entryList,
+      gotos,
       linked,
       lineOf,
       notesOf,
@@ -1054,6 +1115,11 @@ const Simple = (() => {
         blockMap[b.id] = {
           name: b.target ? b.target.name : b.name,
           shared: b.shared,
+          own: b.own,
+          raw: b.raw,
+          // for "Rename this block": the go-to lines that lead here, and the other names in the same flow
+          gotos: first.gotos.filter(g => g.id === b.id),
+          others: first.nodes.filter(n => n.id !== b.id).map(n => (n.sub && n.sub.own) || n.text),
           linked: !!b.target,
           expanded: open,
           line: b.line,

@@ -1,6 +1,6 @@
 """Run every test with one command, on any machine:   python tests/run_all.py [--no-build] [--compare OLD.html]
 
- 1. build (stops if the browser and Python twins disagree: 5106 checker cases, 4000 live-editing cases) and package
+ 1. build (stops if the browser and Python twins disagree: 7006 checker cases, 4000 live-editing cases) and package
  2. file check: every packaged file against CHECKSUMS.sha256
  3. in-app self-tests, app language English and Hebrew, served by server.py and opened as a file
  4. bilingual layout test: every layout feature in English and Hebrew, 4 directions, both app languages
@@ -65,6 +65,7 @@ def main():
         step(f'self-tests, app in {"English" if lang == "en" else "Hebrew"}, opened as a file', [PY, os.path.join(HERE, 'st.py'), 'file', lang])
     step('bilingual layout (EN/HE, 4 directions, both app languages)', [PY, os.path.join(HERE, 'bilingual.py'), B + '/'])
     srv.terminate()
+    step('names for sub-flow blocks (clicked in the app, EN/HE)', [PY, os.path.join(HERE, 'names_ui.py')])
     step('server, agent API and sub-flows in English and Hebrew', [PY, os.path.join(HERE, 'api_bilingual.py')])
     step('sub-flow rules on the server', [PY, os.path.join(HERE, 'sub_api.py')])
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])

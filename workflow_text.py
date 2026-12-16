@@ -13,6 +13,7 @@ diagram. It must give exactly the same result as the browser; tests run both on 
     data: SQL Server              shape words         = data / input / sub / start / end
     # Warehouse                   "#"                 = group (swim lane) until next "#"
     // note                       "//"                = comment
+    sub: First check = Check stock                    = a sub-flow block with its own name (a go-to uses that name)
 """
 from __future__ import annotations
 
@@ -57,6 +58,8 @@ PAR_RE = re.compile(r"^(?:parallel|במקביל)" + S + r"*:" + S + r"*$", re.I)
 BAND_RE = re.compile(r"^(?:section|קטע)" + S + r"*:" + S + r"*(.*)$", re.I)                  # "section: text" = comment over the levels below
 BAND_END = ["", "end", "סוף", "סיום"]
 NOTE_MARK = "\u2063"
+# "sub: First check = Check stock": this use of the sub-flow has its own name (see subRef() in simple.js – same rules)
+OWN_RE = re.compile(r"^([^@=][^=]*?)" + S + r"*=" + S + r"*((?![=>]|" + S + r").*)$")
 DEPTH_DEFAULT, DEPTH_CEILING = 5, 20
 
 MESSAGES = {
@@ -84,12 +87,14 @@ MESSAGES = {
     "bidiNotAllowed": "Line {n}: a two-way arrow can't connect to “{x}” – questions and ends don't exchange with other blocks. Connect it to a step.",
     "subEntryUnknown": "Line {n}: the sub-flow has no entry called “{x}” (add “in: {x}” before the step where it should start).",
     "parallelEmpty": "Line {n}: “parallel:” needs the paths that run side by side indented under it.",
+    "subOwnTaken": "Line {n}: “{x}” is also the name of the block on line {s}, so a “go to” can't tell them apart. Give this block another name.",
+    "jumpAmbiguous": "Line {n}: more than one block is called “{x}” – this goes to the first one (line {s}). Give each its own name, for example “sub: New name = {x}”.",
     "sectionEmpty": "Line {n}: the comment “{x}” covers no blocks (put it before the first block it describes).",
     "sectionNoStart": "Line {n}: “section: end” closes nothing – there is no open comment above it.",
     "sectionEndNotFound": "Line {n}: there is no open comment called “{x}” to end here.",
     "sectionOverlap": "Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.",
 }
-NO_SUGGEST = {"sectionOverlap", "subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
+NO_SUGGEST = {"sectionOverlap", "subOwnTaken", "jumpAmbiguous", "subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
 
 
 def norm(s: str) -> str:
@@ -198,6 +203,16 @@ def hebrew_ratio(text: str) -> float:
     he = len(re.findall("[֐-׿]", str(text)))
     lat = len(re.findall("[A-Za-z]", str(text)))
     return he / (he + lat) if he + lat else 0.0
+
+
+def sub_ref(raw: str, sec_keys: set) -> dict:
+    """The text after "sub:" -> name, shared, own ('' = the block is called like its sub-flow), raw."""
+    def at(s: str) -> dict:
+        return {"name": jtrim(re.sub(r"^@" + S + "*", "", s, count=1)), "shared": s.startswith("@")}
+    m = None if norm(raw) in sec_keys else OWN_RE.match(raw)
+    if not m or re.search(r"[<>!:]$", m.group(1)) or not norm(m.group(1)) or not norm(re.sub(r"^@" + S + "*", "", m.group(2), count=1)):
+        return {**at(raw), "own": "", "raw": raw}
+    return {**at(jtrim(m.group(2))), "own": jtrim(m.group(1)), "raw": raw}
 
 
 def best_name(x: str, names: list) -> str:
@@ -378,6 +393,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     # ---- 3. build graph ----
     counter = [0]
     entry_list: list[dict] = []
+    sec_keys = {norm(x) for x in (section_names if section_names is not None else [s["name"] for s in sections_of(src)[0]])}
 
     def add_node(it: dict, shape: str) -> dict:
         counter[0] += 1
@@ -394,9 +410,11 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 else:
                     entry_list.append({"name": pe["name"], "id": n["id"], "line": pe["line"]})
         if shape == "sub":
-            shared = it["text"].startswith("@")
-            nm = jtrim(re.sub(r"^@" + S + "*", "", it["text"], count=1)) if shared else jtrim(it["text"])
-            n["sub"] = {"name": nm, "shared": shared}; n["text"] = nm
+            sb = sub_ref(jtrim(it["text"]), sec_keys)
+            # a name for a sub-flow that does not exist (yet): show the line as written
+            sb["drawOwn"] = bool(sb["own"]) and (sb["shared"] or norm(sb["name"]) in sec_keys)
+            n["sub"] = sb
+            n["text"] = sb["own"] if sb["drawOwn"] else sb["raw"] if sb["own"] else sb["name"]
         nodes.append(n)
         return n
 
@@ -467,16 +485,25 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     def k_of(s: str) -> str:
         return re.sub(r"[?.!]$", "", norm(s), count=1)
 
+    def sub_hits(k: str) -> list[dict]:   # blocks a go-to can mean by name: the block's own name first, then its sub-flow's name
+        own = [n for n in nodes if n.get("sub") and k_of(n["sub"]["own"] or n["sub"]["name"]) == k]
+        return own or [n for n in nodes if n.get("sub") and k_of(n["sub"]["name"]) == k]
+
+    def ambiguous(hits: list[dict], line: int) -> None:
+        if len(hits) > 1:
+            issues.append({"level": "warn", "code": "jumpAmbiguous", "line": line, "x": hits[0]["sub"]["own"] or hits[0]["sub"]["name"], "s": str(hits[0]["line"])})
+
     entry_uses: list[dict] = []
     for jmp in jumps:
         ej = None if jmp.get("bidi") else ENTRY_JUMP_RE.match(jmp["target"])
         if ej:
-            bn = norm(re.sub(r"^@" + S + "*", "", ej.group(1), count=1))
-            blk = next((n for n in nodes if n.get("sub") and norm(n["sub"]["name"]) == bn), None)
+            hits = sub_hits(k_of(re.sub(r"^@" + S + "*", "", ej.group(1), count=1)))
+            blk = hits[0] if hits else None
             if blk:
                 en = jtrim(ej.group(2))
                 if not jmp["entries"]:
                     issues.append({"level": "warn", "code": "jumpNoSource", "line": jmp["line"], "x": jmp["target"]})
+                ambiguous(hits, jmp["line"])
                 entry_uses.append({"id": blk["id"], "entry": en, "line": jmp["line"]})
                 for e in jmp["entries"]:
                     lab0 = e.get("label") or ""
@@ -484,7 +511,9 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 continue
         t = k_of(jmp["target"])
         cands = [{"n": n, "k": k_of(n["text"])} for n in nodes]
+        subs = sub_hits(k_of(re.sub(r"^@" + S + "*", "", jmp["target"], count=1)))
         hit = next((c for c in cands if c["k"] == t), None) \
+            or next((c for c in cands if subs and c["n"] is subs[0]), None) \
             or next((c for c in cands if c["k"].startswith(t) and _u16len(t) >= 3), None) \
             or next((c for c in cands if t in c["k"] and _u16len(t) >= 4), None)
         if not hit:
@@ -493,6 +522,8 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             issues.append({"level": "error", "code": "bidiNotFound" if jmp.get("bidi") else "jumpNotFound", "line": jmp["line"], "x": jmp["target"],
                            "s": best["c"]["n"]["text"] if best and best["s"] > 0.35 else ""})
             continue
+        if subs and hit["n"] is subs[0]:
+            ambiguous(subs, jmp["line"])
         if not jmp["entries"]:
             issues.append({"level": "warn", "code": "bidiNoSource" if jmp.get("bidi") else "jumpNoSource", "line": jmp["line"], "x": jmp["target"]})
         for e in jmp["entries"]:
@@ -528,6 +559,16 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
 
     # ---- 5b. sub-flow blocks: exits must match the sub-flow's ends ----
     blocks = [{"id": n["id"], "name": n["sub"]["name"], "shared": n["sub"]["shared"], "line": n["line"], "answers": n["sub"].get("answers") or []} for n in nodes if n.get("sub")]
+    # a block's own name must be the only one in this flow (reported at the later of two named blocks)
+    for i, n in enumerate(nodes):
+        if not (n.get("sub") and n["sub"]["own"]):
+            continue
+        k = k_of(n["sub"]["own"])
+        for j, m in enumerate(nodes):
+            m_own = m["sub"]["own"] if m.get("sub") else ""
+            if m is not n and k_of(m_own or m["text"]) == k and (j < i or not m_own):
+                issues.append({"level": "warn", "code": "subOwnTaken", "line": n["line"], "x": n["sub"]["own"], "s": str(m["line"])})
+                break
     info = sub_info or {}
     for b in blocks:
         si = info.get(("@" if b["shared"] else "") + norm(b["name"]))
@@ -581,11 +622,13 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         tgt = b.get("target") if b else None
         steps = tgt.get("steps") if tgt else None
         txt = ("⊕ " if tgt else "") + n["text"]
-        extra = ("<br/>" + esc(str(steps) + " " + (steps_word or "steps"))) if steps is not None else ""
+        # a block with its own name: the name of its sub-flow in small text below
+        of = "".join("<br/>" + NOTE_MARK + esc(x) for x in wrap(n["sub"]["name"], wrap_at + 6)) if n["sub"]["drawOwn"] else ""
+        extra = of + ("<br/>" + esc(str(steps) + " " + (steps_word or "steps"))) if steps is not None else of
         return [f'{ind}{n["id"]}[["{label(txt, wrap_at)}{extra}{note_rows(n)}"]]']
 
     def comment(n: dict) -> list[str]:
-        c = [f'    %% sub-flow: {"@" if n["sub"]["shared"] else ""}{n["sub"]["name"]}'] if n.get("sub") else []
+        c = ["    %% sub-flow: " + (n["sub"]["raw"] if n["sub"]["own"] else ("@" if n["sub"]["shared"] else "") + n["sub"]["name"])] if n.get("sub") else []
         return c + ["    %% note: " + re.sub(r"[\r\n]+", " ", t) for t in n["notes"]]
 
     out, lay = [f"flowchart {d}"], [f"flowchart {d}"]
@@ -654,7 +697,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     levels = {"nodes": [[n["id"], (id_prefix + n["group"]["id"]) if n["group"] else "", n.get("minLevel") or 0] for n in nodes], "edges": lv_edges,
               "groups": [[id_prefix + g["id"], g["name"]] for g in groups if any(n["group"] is g for n in nodes)], "bands": [], "frames": {}}
     for b in bands:
-        # started while an earlier comment that is never closed is still open: they overlap (charts written before 2.9.8
+        # started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
         # ended a comment with the next "section:" - point that out)
         outer = next((o for o in b["inside"] if o["end"] is None), None)
         if outer:
@@ -687,7 +730,7 @@ def summary(result: dict) -> dict:
     """What the checker understood – for agents to confirm the structure before saving."""
     names = {n["id"]: n["text"] for n in result.get("nodes", [])}
     return {
-        "steps": [{"id": n["id"], "text": n["text"], "shape": n["shape"], "line": n["line"], **({"notes": n["notes"]} if n.get("notes") else {}), **({"entries": n["entries"]} if n.get("entries") else {})} for n in result.get("nodes", [])],
+        "steps": [{"id": n["id"], "text": n["text"], "shape": n["shape"], "line": n["line"], **({"sub_flow": ("@" if n["sub"]["shared"] else "") + n["sub"]["name"]} if n.get("sub") and n["sub"]["own"] else {}), **({"notes": n["notes"]} if n.get("notes") else {}), **({"entries": n["entries"]} if n.get("entries") else {})} for n in result.get("nodes", [])],
         "arrows": [{"from": names.get(e["from"]), "to": names.get(e["to"]), "label": e["label"], "loop": bool(e.get("jump")), "both_ways": bool(e.get("bidi"))} for e in result.get("edges", [])],
         "counts": {"steps": len(result.get("nodes", [])), "arrows": len(result.get("edges", [])), "loops": len(result.get("loops", []))},
     }

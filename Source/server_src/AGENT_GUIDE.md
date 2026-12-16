@@ -89,6 +89,8 @@ Available?
   Yes: end: Yes
   No: end: No
 sub: @Approval                  ← shared sub-flow: another diagram named "Approval"
+sub: Second check = Check stock ← the same sub-flow used again: "own name = sub-flow" names this block
+→ Second check                  ← ... so a go-to reaches exactly that block
 Check stock
   note: Use the ERP figure      ← a note: a description line inside the block
 in: Urgent                      ← (inside a sub-flow) a named entry before a step
