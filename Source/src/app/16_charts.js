@@ -64,13 +64,14 @@ const ChartFile = {
     const all = [d, ...subs];
     if (!all.some(x => this.subRe.test(this.text(x)))) {
       const text = all.map(x => this.one(x)).join(this.SUB + '\n');
-      const r = Valid.projectText(text, 'x');
+      const r = this.parse(text, 'x'),
+        back = r ? [r.doc, ...r.subflows] : [];
       const same = (a, b) =>
         a.name === b.name &&
         a.mode === (b.mode === 'simple' ? 'simple' : 'mermaid') &&
         Model.editorText(a) === this.text(b) &&
         a.dir === (b.dir || 'TD');
-      if (r.ok && r.docs.length === all.length && r.docs.every((x, i) => same(x, all[i]))) return text;
+      if (back.length === all.length && back.every((x, i) => same(x, all[i]))) return text;
     }
     // a text that contains the separator line itself: the older JSON format holds anything
     const json = JSON.stringify(
