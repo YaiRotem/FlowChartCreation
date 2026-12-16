@@ -1,11 +1,12 @@
 #!/usr/bin/env sh
-# FlowChartCreation - share diagrams on the local network (macOS / Linux)
+# FlowChartCreation - start the app (macOS / Linux). The terminal stays open while it runs; close it or press Ctrl+C to stop.
 cd "$(dirname "$0")" || exit 1
-if command -v python3 >/dev/null 2>&1; then
-  exec python3 server.py --open "$@"
-elif command -v python >/dev/null 2>&1; then
-  exec python server.py --open "$@"
-else
-  echo "Python 3 was not found. Install it from https://www.python.org/downloads/"
-  exit 1
-fi
+for py in python3 python; do
+  if command -v "$py" >/dev/null 2>&1 && "$py" -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 8) else 1)' >/dev/null 2>&1; then
+    exec "$py" server.py --open "$@"
+  fi
+done
+echo "Python 3.8 or newer was not found."
+echo "Install it from https://www.python.org/downloads/ (macOS: or 'brew install python3'; Linux: your package manager),"
+echo "then start this file again."
+exit 1
