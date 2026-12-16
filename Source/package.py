@@ -5,7 +5,7 @@ root = pathlib.Path(__file__).parent; src = root / "server_src"; dist = root / "
 html = (dist / "FlowChartCreation.html").read_bytes()
 shutil.rmtree(dist); dist.mkdir(parents=True)
 (dist / "FlowChartCreation.html").write_bytes(html)
-files = ["server.py", "workflow_text.py", "fcc_mcp.py", "agents.bat", "agents.sh", "mcp_config_example.json", "AGENT_GUIDE.md", "AGENT_GUIDE_HE.md", "start_server.bat", "start_server.sh", "verify_files.bat", "verify_files.sh", "update_checksums.bat", "update_checksums.sh",
+files = ["server.py", "chart_store.py", "workflow_text.py", "fcc_mcp.py", "agents.bat", "agents.sh", "mcp_config_example.json", "AGENT_GUIDE.md", "AGENT_GUIDE_HE.md", "start_server.bat", "start_server.sh", "verify_files.bat", "verify_files.sh", "update_checksums.bat", "update_checksums.sh",
          "README.md", "README_HE.md", "LICENSE", "THIRD_PARTY_LICENSES.txt"]
 for f in files: shutil.copy2(src / f, dist / f)
 (dist / "docs").mkdir()
