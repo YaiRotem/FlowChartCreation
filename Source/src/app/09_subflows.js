@@ -7,6 +7,10 @@ const Subs = {
   stepsWord() {
     return t('subSteps');
   },
+  /** The id the server knows this chart by (null = it does not). */
+  selfId(d) {
+    return d.sharedId || (S.owner && !S.review ? d.id : null);
+  },
   key(name) {
     return String(name || '')
       .toLowerCase()
@@ -22,8 +26,9 @@ const Subs = {
    */
   sharedFor(d) {
     const local = this.localShared(d, new Set([d.id]));
-    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === (d.sharedId || null)) {
+    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === this.selfId(d)) {
       const server = S.subCheck.shared || {};
+      if (S.owner && !S.review) return { ...server, ...local }; // the library in memory is the server's own
       return d.sharedId || S.review ? { ...local, ...server } : { ...server, ...local };
     }
     return local;
@@ -133,7 +138,7 @@ const Subs = {
       const src = d.src || '',
         links = {};
       for (const [k, v] of Object.entries(d.subLinks || {}))
-        if (v && v.sid) links[k] = { id: v.sid, rev: v.srev != null ? v.srev : null };
+        if (v && (v.sid || (S.owner && v.id))) links[k] = { id: v.sid || v.id, rev: v.srev != null ? v.srev : null };
       try {
         const r = await Net.api('POST', 'check', {
           src,
@@ -142,11 +147,11 @@ const Subs = {
           name: d.name,
           subLinks: links,
           depthLimit: d.depthLimit,
-          selfId: d.sharedId || null
+          selfId: this.selfId(d)
         });
         if (S.doc !== d || (d.src || '') !== src) return;
         const before = JSON.stringify(S.subCheck && S.subCheck.src === src ? S.subCheck.shared : null);
-        S.subCheck = { ...r, src, selfId: d.sharedId || null };
+        S.subCheck = { ...r, src, selfId: this.selfId(d) };
         for (const [k, v] of Object.entries(r.subLinks || {})) {
           const cur = (d.subLinks || {})[k] || {};
           d.subLinks = { ...(d.subLinks || {}), [k]: { ...cur, sid: v.id, srev: cur.srev != null ? cur.srev : v.rev } };
@@ -234,7 +239,7 @@ const Subs = {
       const sid = S.subCheck.shared[name].id;
       for (const id of this.libDocs()) {
         const x = Docs.load(id);
-        if (x && x.sharedId === sid) {
+        if (x && (x.sharedId === sid || (S.owner && id === sid))) {
           localId = id;
           break;
         }
@@ -421,6 +426,7 @@ const Subs = {
       name,
       mode: 'simple',
       src: body,
+      folder: S.doc.folder,
       dir: S.doc.dir,
       textDir: S.doc.textDir,
       theme: S.doc.theme,
@@ -428,7 +434,10 @@ const Subs = {
     });
     Docs.save(nd);
     const link = { id: nd.id };
-    if (S.server && !S.server.read_only) {
+    if (S.owner) {
+      link.sid = nd.id;
+      if (S.doc.sharedId) Owner.setShared(nd.id, true); // colleagues see this chart, so they need its sub-flow
+    } else if (S.server && !S.server.read_only) {
       try {
         const sid = nd.id;
         const r = await Net.put(sid, {
@@ -516,7 +525,7 @@ const Subs = {
   async link() {
     if (S.review || !Model.isSimple(S.doc)) return;
     let items = [];
-    if (S.server) {
+    if (S.server && !S.owner) {
       try {
         items = ((await Net.list()).items || [])
           .filter(x => x.mode === 'simple' && x.id !== S.doc.sharedId && ID_RE.test(x.id))
@@ -564,6 +573,10 @@ const Subs = {
         6000
       );
       return;
+    }
+    if (S.owner && S.doc.sharedId && !(Owner.list.get(it.id) || {}).shared) {
+      if (!(await UI.confirm(t('subLinkTitle'), t('subLinkShare', { x: it.name }), t('subLinkShareOk')))) return;
+      if (!(await Owner.setShared(it.id, true))) return;
     }
     S.doc.subLinks = test.subLinks;
     const { v, a, text } = this.lineInfo(),
@@ -650,7 +663,11 @@ const Updates = {
     el.querySelector('[data-u=ok]').onclick = () => this.accept(u);
     el.querySelector('[data-u=keep]').onclick = () => this.keep(u);
     el.querySelector('[data-u=why]').onclick = () =>
-      S.server ? Audit.open(u.info.id, u.name) : UI.toast(t('subHistLocal'), 'warn');
+      S.owner
+        ? Owner.history(u.info.id)
+        : S.server
+          ? Audit.open(u.info.id, u.name)
+          : UI.toast(t('subHistLocal'), 'warn');
   },
   record(action, u, extra) {
     S.doc.subLog = [
@@ -682,7 +699,11 @@ const Updates = {
   async keep(u) {
     let old = null;
     try {
-      if (S.server) old = await Net.api('GET', `diagrams/${encodeURIComponent(u.info.id)}/versions/${u.seen}`);
+      if (S.owner) {
+        const p = Owner.path(u.info.id) + '/versions',
+          v = ((await Net.api('GET', p)).items || []).filter(x => x.rev <= u.seen).sort((a, b) => b.rev - a.rev)[0];
+        if (v) old = await Net.api('GET', p + '/' + v.rev);
+      } else if (S.server) old = await Net.api('GET', `diagrams/${encodeURIComponent(u.info.id)}/versions/${u.seen}`);
       else {
         const h = Store.get('hist.' + u.info.id, []) || [];
         old =

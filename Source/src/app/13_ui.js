@@ -157,6 +157,7 @@ const UI = {
   /* library */
   openLibrary() {
     App.saveNow();
+    if (S.owner) return OwnerLib.open();
     this.libOpen = true;
     const p = this.dialog({
       title: t('libTitle'),
@@ -169,6 +170,7 @@ const UI = {
     });
   },
   async renderLibrary() {
+    if (S.owner) return OwnerLib.draw();
     const body = $('libBody');
     if (!body) return;
     const tabs = `<div class="tabs" style="margin:-16px -16px 14px"><button class="tab ${this.libTab === 'device' ? 'on' : ''}" onclick="UI.libTab='device';UI.renderLibrary()">${t('libDevice')}</button>
@@ -244,6 +246,7 @@ const UI = {
     }
   },
   async openHistory(id) {
+    if (S.owner) return Owner.history(id);
     const doc = id === S.doc.id ? S.doc : Docs.load(id);
     if (!doc) return;
     const h = Docs.history(id);

@@ -64,6 +64,8 @@ window.FCC_ABOUT = {
  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 16h5"/></symbol>
 <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h7M12 10l3 3-3 3"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </svg>
 
@@ -72,12 +74,15 @@ window.FCC_ABOUT = {
   <div class="brand"><b>FlowChartCreation</b><span data-i18n="appSub"></span></div>
   <input id="docName" class="inp edit-only" maxlength="80" spellcheck="false" data-i18n-title="renameHint">
   <span id="saveStatus" class="pill edit-only"><span class="dot"></span><span class="lbl"></span></span>
+  <span id="shareFlag" class="owner-only edit-only" onclick="Owner.segClick(event)"></span>
   <span id="netStatus" class="pill net hidden"><span class="dot"></span><span class="lbl"></span></span>
   <div class="spacer"></div>
   <div class="hdr-actions">
     <button class="btn edit-only" onclick="UI.openLibrary()" data-i18n-title="libraryHint"><svg class="i"><use href="#i-lib"/></svg><span data-i18n="library" class="hide-sm"></span></button>
     <button class="btn edit-only" onclick="App.newDoc()" data-i18n-title="newHint"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="newDoc" class="hide-sm"></span></button>
     <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
+    <button class="btn owner-only net-own" id="netBtn" data-menu="netMenu" onclick="Owner.menu(event)"><span class="dot"></span><span class="lbl"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+    <div class="menu hidden" id="netMenu" onclick="event.stopPropagation()"></div>
     <span class="sep"></span>
     <button class="btn" onclick="App.toggleLang()" id="langBtn"><svg class="i"><use href="#i-lang"/></svg><span data-i18n="langBtn"></span></button>
     <button class="btn" onclick="Tests.open()"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
@@ -209,7 +214,7 @@ window.__fccErrors = [];
 window.addEventListener('error', function (e) { window.__fccErrors.push((e && e.message) || 'script error'); }, true);
 window.addEventListener('load', function () {
   setTimeout(function () {
-    if (window.__fccAppReady) return;
+    if (window.__fccAppReady || window.__fccStarting) return;
     var missing = [];
     if (typeof window.mermaid === 'undefined') missing.push('Mermaid engine');
     if (typeof Simple === 'undefined') missing.push('workflow-text converter');

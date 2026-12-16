@@ -1569,7 +1569,7 @@ const Tests = {
       if (!a.ok) throw new Error('a file busy for a moment should still be written');
       const b = await Files.writeHandle(mk(99), blob);
       if (b.ok) throw new Error('a folder that always refuses must be reported');
-      const keep = { pick: window.showSaveFilePicker, np: Files.noPicker, dl: Files.download };
+      const keep = { pick: window.showSaveFilePicker, np: Files.noPicker, dl: Files.download, dlg: UI.dialog };
       let picked = 0,
         downloaded = 0;
       try {
@@ -1597,6 +1597,7 @@ const Tests = {
           threw = true;
         }
         if (!threw || picked) throw new Error('a failed build must stop before any file is created');
+        UI.dialog = async () => true; // "Download instead"
         const r = await Files.saveAs({
           title: 'x',
           suggested: 'x',
@@ -1605,12 +1606,13 @@ const Tests = {
           desc: 'x',
           build: async () => blob
         });
-        if (!r || !r.fallback || downloaded !== 1)
-          throw new Error('a refused folder must fall back to a normal download');
+        if (!r || !r.fallback || r.verified || downloaded !== 1)
+          throw new Error('a refused folder must offer a normal download, never "saved and verified"');
       } finally {
         window.showSaveFilePicker = keep.pick;
         Files.noPicker = keep.np;
         Files.download = keep.dl;
+        UI.dialog = keep.dlg;
       }
       return 'busy file retried, failed build creates nothing, refused folder → download';
     });
@@ -1688,7 +1690,10 @@ const Tests = {
     });
     return T;
   },
-  async run() {
+  run() {
+    return Owner.pauseFor(() => this.runAll());
+  },
+  async runAll() {
     const defs = this.defs();
     this.results = defs.map(d => ({ name: d.name, st: 'run', detail: '', ms: null }));
     this.draw();

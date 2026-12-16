@@ -2,6 +2,7 @@
 const Net = {
   async detect() {
     if (!/^https?:$/.test(location.protocol)) return null;
+    this.noAnswer = false;
     try {
       const r = await Util.fetchT('/api/health', {}, 2000);
       if (!r.ok) return null;
@@ -11,12 +12,15 @@ const Net = {
         this.showStatus();
         return j;
       }
-    } catch {}
+    } catch (e) {
+      this.noAnswer = !(e instanceof SyntaxError);
+    }
     return null;
   },
   showStatus() {
     const el = $('netStatus');
-    if (!S.server) {
+    if (S.owner) Owner.showNet();
+    if (!S.server || S.owner) {
       el.classList.add('hidden');
       return;
     }
@@ -62,10 +66,12 @@ const Net = {
     return this.api('DELETE', 'diagrams/' + encodeURIComponent(id));
   },
   reviewLinks(id) {
+    if (S.owner && Owner.bases().length) return Owner.bases().map(b => b + '/?view=' + encodeURIComponent(id));
     const bases = S.server && S.server.lan_urls && S.server.lan_urls.length ? S.server.lan_urls : [location.origin];
     return bases.map(b => b.replace(/\/$/, '') + '/?view=' + encodeURIComponent(id));
   },
   async shareCurrent() {
+    if (S.owner) return Owner.share();
     if (!S.server) {
       await Net.detect();
     }
@@ -260,7 +266,8 @@ const Live = {
   codeTimer: null,
   failCount: 0,
   linkFor(id) {
-    const b = (S.server && S.server.lan_urls && S.server.lan_urls[0]) || location.origin;
+    const b =
+      (S.owner && Owner.bases()[0]) || (S.server && S.server.lan_urls && S.server.lan_urls[0]) || location.origin;
     return b.replace(/\/$/, '') + '/?live=' + encodeURIComponent(id);
   },
   /** Join (or start) a live session. init = {text, meta, code} when the starter's copy should seed a brand-new session. */
@@ -662,6 +669,7 @@ const Live = {
     if (!silent) {
       App.saveNow(true);
       this.stop();
+      if (S.owner) sessionStorage.setItem('fcc.leftLive', this.id); // others may go on: do not join again by itself
       location.href = location.pathname;
     }
   },

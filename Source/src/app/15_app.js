@@ -14,7 +14,15 @@ const App = {
   updateSaveStatus() {
     const el = $('saveStatus');
     if (!el || !S.doc) return;
-    const st = S.saveState;
+    const st = S.saveState,
+      own = S.owner && st !== 'error' && Owner.state();
+    if (S.owner) Owner.drawFlag();
+    if (own) {
+      el.className = 'pill edit-only ' + own.cls;
+      el.querySelector('.lbl').textContent = own.text;
+      el.title = own.title;
+      return;
+    }
     el.className = 'pill edit-only ' + ({ saved: 'ok', dirty: 'warn', error: 'err' }[st] || '');
     el.querySelector('.lbl').textContent =
       st === 'saved'
@@ -152,7 +160,7 @@ const App = {
       UI.libOpen = false;
     }
   },
-  newDoc() {
+  newDoc(folder) {
     this.saveNow();
     const n = Docs.index().length + 1;
     const d = Model.normalize({
@@ -162,7 +170,8 @@ const App = {
       src: t('newStarterSimple'),
       dir: 'TD',
       theme: 'dark',
-      bg: 'dark'
+      bg: 'dark',
+      folder: typeof folder === 'string' ? folder : undefined
     });
     try {
       Docs.save(d);
@@ -210,7 +219,18 @@ const App = {
       mode: d.mode,
       dir: d.dir,
       theme: d.theme,
-      bg: d.bg
+      bg: d.bg,
+      ...(S.owner
+        ? {
+            textDir: d.textDir,
+            colors: d.colors,
+            showNotes: d.showNotes,
+            sectionText: d.sectionText,
+            depthLimit: d.depthLimit,
+            subLinks: d.subLinks,
+            folder: d.folder
+          }
+        : {})
     };
     try {
       Docs.save(nd);
@@ -221,6 +241,7 @@ const App = {
     UI.renderLibrary();
   },
   async deleteDoc(id) {
+    if (S.owner) return Owner.del(id);
     const d = Docs.load(id) || (S.doc.id === id ? S.doc : null);
     if (!d) return;
     if (!(await UI.confirm(t('del'), t('confirmDelete', { n: d.name }), t('del'), true))) return;
@@ -601,7 +622,7 @@ const App = {
     addEventListener('beforeunload', e => {
       if (S.review) return;
       const ok = this.saveNow(true);
-      if (!ok || !S.storageOk) {
+      if (S.owner ? !ok || Owner.unsafe : !ok || !S.storageOk) {
         e.preventDefault();
         e.returnValue = t('unsavedLeave');
       }
@@ -618,7 +639,8 @@ const App = {
     }
     if (!window.jspdf) this.fatal(t('fatalLib', { l: 'jsPDF' }));
     S.storageOk = Store.available();
-    if (!S.storageOk) $('bannerStorage').classList.remove('hidden');
+    await Owner.init(); // the computer that runs the server: the charts are files there
+    if (!S.storageOk && !S.owner) $('bannerStorage').classList.remove('hidden');
     SaveDir.load(); // safety check for the remembered save folders
     // 2) settings
     const st = Store.get('settings', {});
@@ -657,6 +679,13 @@ const App = {
     if (!doc) {
       const first = Docs.index()[0];
       doc = first && Docs.load(first.id);
+    }
+    if (!doc && S.owner) {
+      Owner.openDraft();
+      window.__fccAppReady = true;
+      if (params.get('selftest') === '1') window.__selftest = await Tests.run();
+      else Owner.importDialog(true);
+      return;
     }
     if (!doc) {
       // migrate legacy v1 autosave if present, else start with a template
