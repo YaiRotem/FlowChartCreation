@@ -227,6 +227,8 @@ const Render = {
   friendly(list) {
     const NO_SUGGEST = new Set([
       'sectionOverlap',
+      'subOwnTaken',
+      'jumpAmbiguous',
       'subNeedsAnswers',
       'subExitMissing',
       'subSingleExit',

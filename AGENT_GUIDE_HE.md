@@ -89,6 +89,8 @@ Available?
   Yes: end: Yes
   No: end: No
 sub: @Approval                  ← תת-תהליך משותף: תרשים אחר בשם "Approval"
+sub: Second check = Check stock ← אותו תת-תהליך שוב: "שם הבלוק = תת-תהליך" נותן לבלוק הזה שם משלו
+→ Second check                  ← ... וכך "חזור ל…" מגיע בדיוק לבלוק הזה
 Check stock
   note: Use the ERP figure      ← הערה: שורת תיאור בתוך הבלוק
 in: Urgent                      ← (בתוך תת-תהליך) כניסה בשם לפני שלב

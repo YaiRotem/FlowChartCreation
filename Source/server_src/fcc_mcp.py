@@ -89,6 +89,8 @@ Sub-flows (a block with its own inner flow):
     Yes: end: Yes
     No: end: No
   sub: @Approval                  ← a SHARED sub-flow: another diagram called "Approval" (see list_workflows)
+  sub: Second check = Check stock ← the same sub-flow used more than once: "own name = sub-flow" (also "= @Approval").
+  → Second check                  ← Always name the blocks when a sub-flow appears twice, so a go-to reaches the right one.
   Rules: a sub-flow may not use itself (directly or through others); up to 20 levels deep.
   Changing a shared sub-flow changes it for every diagram that uses it – it needs permission on that diagram.
 

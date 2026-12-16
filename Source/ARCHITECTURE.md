@@ -79,7 +79,7 @@ the authority):
 
 | Twin | Guard | Runs |
 |---|---|---|
-| workflow checker | `parity/cases.json`: 5106 cases compared field by field, layout data included | every build |
+| workflow checker | `parity/cases.json`: 6606 cases compared field by field, layout data included | every build |
 | live-editing operations | `parity/ot_parity.py`: 4000 random concurrent edits, same operations and same text | every build |
 
 A build stops when either guard fails, so the two sides cannot drift apart unnoticed.
