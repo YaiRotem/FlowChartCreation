@@ -1,4 +1,4 @@
-# FlowChartCreation 3.2.0 – user guide
+# FlowChartCreation 3.2.1 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file** and works without internet. A small local server (Python, see below) keeps your charts as files.
 
@@ -29,7 +29,7 @@ Every change is **saved automatically** as a readable `.flowchart` file in the `
 | **Above the text** | **Step**, **Question**, **Go back to…**, **End**, **More blocks** (note, branches, data, group, sub-flows) · **Help (?)** |
 | **Above the chart** | zoom · **Appearance** · **Export**. *Needs attention* appears here only when something has to be fixed |
 
-- **New:** a blank chart, a chart from a template, or a file. A template always opens as a new chart.
+- **New:** a blank chart, a chart from a template, or a file. A template always opens as a new chart. For a new chart you choose its name and folder; the folder of the open chart is already selected, and **New folder…** makes another.
 - **Save as…** saves a separate copy (`.flowchart`) to keep or send. The chart in your library stays as it is.
 - **Library:** find a chart by folder or by searching names and text, choose **Local** or **Shared**, and **Open** it. Dragging a chart onto a folder moves it.
 - **⋯:** history, move to a folder (and create folders), duplicate, copy the text or delete **the open chart**; import charts and back up all charts; *Update automatically*; About. Under **Advanced**: Mermaid code and templates, the agents guide, and the self-test.
@@ -390,7 +390,7 @@ Count
 - **A simpler screen:** 20 buttons and fields instead of 40. Everyday actions stay visible; the rest is in the menus **New**, **Share**, **Server on**, **More blocks**, **Appearance**, **Export** and **⋯**.
 - **One Share menu** for Local / Shared, links and editing together. Opening it no longer shares the chart.
 - **Library:** each chart offers Local / Shared and Open. Move, duplicate, history and delete are in **⋯** for the open chart.
-- **Templates open as a new chart** instead of replacing the open one. **Save as…** saves a copy and never renames your chart.
+- **Templates open as a new chart** instead of replacing the open one. For every new chart you choose the name and the folder. **Save as…** saves a copy and never renames your chart.
 - **Tablets:** larger buttons and a layout for portrait and landscape.
 - **Fixed:** line numbers drifted away from their lines; buttons were cut off in windows narrower than about 1400 pixels; menus and windows now work fully with the keyboard.
 

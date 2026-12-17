@@ -91,7 +91,7 @@ window.FCC_ABOUT = {
 
 <!-- Menus (one place; UI.toggleMenu puts each one under its button) -->
 <div class="menu hidden" id="newMenu" onclick="event.stopPropagation()">
-  <button class="mi" onclick="App.newDoc()"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="blankChart"></span></button>
+  <button class="mi" onclick="App.create()"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="blankChart"></span></button>
   <button class="mi" onclick="App.pickTemplate('simple')"><svg class="i"><use href="#i-note"/></svg><span data-i18n="fromTemplate"></span></button>
   <button class="mi" onclick="if (Files.openClick(event)) $('fileInput').click()"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="openFileDots"></span></button>
   <input type="file" id="fileInput" class="hidden" accept=".flowchart,.json,.mmd,.txt,.mermaid" onchange="Files.openFromInput(this)">

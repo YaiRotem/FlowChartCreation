@@ -1156,7 +1156,7 @@ const Owner = {
           b =>
             (b.onclick = () => {
               w.querySelector('[data-x]').click();
-              if (b.dataset.w === 'new') App.newDoc();
+              if (b.dataset.w === 'new') App.create();
               if (b.dataset.w === 'old') this.importDialog(false);
             })
         )
@@ -1673,20 +1673,42 @@ const OwnerLib = {
       body.querySelectorAll('.olf.drop').forEach(x => x.classList.remove('drop'));
     });
   },
+  folderOptions(sel) {
+    return ['', ...[...Owner.folders].sort()]
+      .map(f => `<option value="${Util.esc(f)}" ${f === sel ? 'selected' : ''}>${Util.esc(this.label(f))}</option>`)
+      .join('');
+  },
+  /** Name and folder of a new chart → {name, folder}, or null when cancelled. */
+  async askNew(name, folder) {
+    for (;;) {
+      const read = w => ({ name: w.querySelector('#dlgInput').value, folder: w.querySelector('#newIn').value });
+      const r = await UI.dialog({
+        title: t('newHint'),
+        html: `<div class="field"><label for="dlgInput">${Util.esc(t('newName'))}</label><input class="inp" id="dlgInput" maxlength="${LIMITS.nameChars}" value="${Util.esc(name)}" style="unicode-bidi:plaintext"></div>
+          <div class="field"><label for="newIn">${Util.esc(t('newIn'))}</label><select id="newIn" style="width:100%">${this.folderOptions(folder)}</select></div>`,
+        buttons: [
+          { label: t('folderNew') + '…', value: w => ({ ...read(w), mk: true }) },
+          { label: t('cancel'), value: null },
+          { label: t('create'), primary: true, value: read }
+        ]
+      });
+      if (!r) return null;
+      ({ name, folder } = r);
+      if (r.mk) {
+        folder = (await this.mkdir(folder)) ?? folder;
+        continue;
+      }
+      const nv = Valid.name(name);
+      if (nv.ok) return { name: nv.value, folder };
+      UI.toast(nv.msg, 'err', 5000);
+    }
+  },
   async move(id, pre) {
     const c = Owner.list.get(id);
     if (!c) return;
     const to = await UI.dialog({
       title: t('moveTitle', { n: c.name }),
-      html: `<div class="field"><label>${Util.esc(t('moveTo'))}</label><select id="mvTo" style="width:100%">${[
-        '',
-        ...[...Owner.folders].sort()
-      ]
-        .map(
-          f =>
-            `<option value="${Util.esc(f)}" ${f === (pre ?? (c.folder || '')) ? 'selected' : ''}>${Util.esc(this.label(f))}</option>`
-        )
-        .join('')}</select></div><p class="note" style="margin-bottom:0">${Util.esc(t('moveHint'))}</p>`,
+      html: `<div class="field"><label>${Util.esc(t('moveTo'))}</label><select id="mvTo" style="width:100%">${this.folderOptions(pre ?? (c.folder || ''))}</select></div><p class="note" style="margin-bottom:0">${Util.esc(t('moveHint'))}</p>`,
       buttons: [
         { label: t('folderNew') + '…', value: w => ({ under: w.querySelector('#mvTo').value }) },
         { label: t('cancel'), value: null },

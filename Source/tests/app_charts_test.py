@@ -185,7 +185,7 @@ def offline(s, g):
 
 
 def folders(b, s, g):
-    toasts(g); close(g); g.locator('#newBtn').click(); g.locator('#newMenu .mi').first.click(); g.wait_for_timeout(250); nm = g.evaluate('()=>S.doc.name'); settle(g)
+    toasts(g); close(g); g.locator('#newBtn').click(); g.locator('#newMenu .mi').first.click(); g.wait_for_selector('#newIn'); K.ok(g.input_value('#newIn') == '', 'a new chart: the folder of the open chart is suggested (top folder)'); g.keyboard.press('Enter'); g.wait_for_timeout(300); nm = g.evaluate('()=>S.doc.name'); settle(g)
     def new_folder(name):
         g.locator('.overlay .mf .btn', has_text='New folder').click(); g.wait_for_selector('#dlgInput'); g.fill('#dlgInput', name); g.keyboard.press('Enter'); g.wait_for_selector('#mvTo')
     def move_now(): g.locator('.overlay').last.locator('.mf .primary').click()
@@ -197,7 +197,17 @@ def folders(b, s, g):
     open_row(g, 'Order handling'); more(g, 'OwnerLib.move'); g.select_option('#mvTo', 'Sales'); move_now()
     K.ok(until(lambda: 'Sales/Order handling.flowchart' in s.files()), 'move a chart')
     more(g, 'OwnerLib.move'); new_folder('2026'); K.ok(until(lambda: 'Sales/2026' in s.lib()['folders']), 'a folder in a folder'); library(g)
-    g.locator('[data-view="f:Sales"]').click(); row(g, 'Order handling').drag_to(g.locator('[data-view="f:Sales/2026"]'))
+    close(g); n = len(s.files())
+    def new_chart(pick='[onclick*="App.create"]'): close(g); g.locator('#newBtn').click(); g.locator('#newMenu ' + pick).click()
+    new_chart(); K.ok(g.input_value('#newIn') == 'Sales', 'a new chart: the folder of the open chart is suggested'); g.keyboard.press('Escape'); g.wait_for_timeout(300); K.ok(len(s.files()) == n, 'Cancel creates nothing')
+    new_chart(); g.fill('#dlgInput', 'a/b'); g.keyboard.press('Enter'); g.wait_for_timeout(200); K.ok(g.input_value('#dlgInput') == 'a/b' and len(s.files()) == n, 'a name that cannot be used is asked for again')
+    g.fill('#dlgInput', 'Offer'); g.select_option('#newIn', 'Sales/2026'); g.locator('.overlay .mf .btn', has_text='New folder').click(); g.wait_for_function("()=>!document.querySelector('#newIn')"); g.fill('#dlgInput', 'Q1'); g.keyboard.press('Enter'); g.wait_for_selector('#newIn')
+    K.ok(g.input_value('#newIn') == 'Sales/2026/Q1' and g.input_value('#dlgInput') == 'Offer', 'a new folder on the way: selected, and the name is kept'); g.locator('.overlay .mf .primary').click()
+    K.ok(until(lambda: 'Sales/2026/Q1/Offer.flowchart' in s.files()) and g.evaluate("()=>S.doc.name==='Offer'") and until(lambda: g.evaluate('()=>document.activeElement===ed()')), 'the chart is saved in the chosen folder, ready for typing')
+    new_chart('[onclick*="simple"]'); g.locator('[data-tpl=wf_order_en]').click(); g.wait_for_selector('#newIn'); K.ok(g.input_value('#newIn') == 'Sales/2026/Q1', 'a template asks for the folder too'); g.select_option('#newIn', 'Sales'); g.fill('#dlgInput', 'Tpl'); g.keyboard.press('Enter'); K.ok(until(lambda: 'Sales/Tpl.flowchart' in s.files()), 'and is saved there')
+    for x in ('Tpl', 'Offer'): s.api('DELETE', 'library/charts/' + s.chart(x)['id'])
+    s.api('POST', 'library/folders/delete', {'path': 'Sales/2026/Q1'}); until(lambda: g.evaluate("()=>!Owner.folders.includes('Sales/2026/Q1')&&Docs.index().every(d=>!['Tpl','Offer'].includes(d.name))"))
+    library(g); g.locator('[data-view="f:Sales"]').click(); row(g, 'Order handling').drag_to(g.locator('[data-view="f:Sales/2026"]'))
     K.ok(until(lambda: 'Sales/2026/Order handling.flowchart' in s.files()), f'drag a chart onto a folder {s.files()}')
     g.locator('[data-view="f:Sales"]').click(); g.locator('[data-act=rndir]').click(); g.fill('#dlgInput', 'מכירות'); g.keyboard.press('Enter')
     K.ok(until(lambda: 'מכירות/2026/Order handling.flowchart' in s.files()), 'rename a folder (to a Hebrew name)')

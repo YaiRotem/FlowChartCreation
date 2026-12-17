@@ -188,13 +188,23 @@ const App = {
       UI.libOpen = false;
     }
   },
-  newDoc(folder, from) {
+  /** New chart, asked for by the person: its name and the folder it is saved in. The folder of the open chart is the suggestion. */
+  async create(from = {}) {
+    if (S.review) return;
+    if (!S.owner) return this.newDoc(null, from); // without the server there are no folders
+    const open = S.doc && Owner.draft !== S.doc.id && Owner.list.get(S.doc.id);
+    const r = await OwnerLib.askNew(from.name || this.nextName(), (open && open.folder) || '');
+    if (r) this.newDoc(r.folder, { ...from, name: r.name }, true);
+  },
+  nextName() {
+    return (S.lang === 'he' ? 'תרשים ' : 'Chart ') + (Docs.index().length + 1);
+  },
+  newDoc(folder, from, named) {
     if (S.review) return; // a reviewer looks at one chart
     this.saveNow();
-    const n = Docs.index().length + 1;
     const d = Model.normalize({
       id: Util.newId(),
-      name: (S.lang === 'he' ? 'תרשים ' : 'Chart ') + n,
+      name: this.nextName(),
       mode: 'simple',
       src: t('newStarterSimple'),
       dir: 'TD',
@@ -211,6 +221,7 @@ const App = {
     this.openDoc(d);
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     UI.libOpen = false;
+    if (named) return setTimeout(() => ed().focus(), 50); // it has its name: go on with the text
     setTimeout(() => {
       $('docName').focus();
       $('docName').select();
@@ -218,7 +229,7 @@ const App = {
   },
   /** A new chart that starts from a template or a help example; the open chart stays as it is. */
   newFrom({ mode, src, code, dir, name }) {
-    this.newDoc(null, {
+    return this.create({
       ...(mode === 'simple' ? { mode, src, dir: dir || 'TD' } : { mode: 'mermaid', src: undefined, code }),
       ...(name ? { name } : {})
     });

@@ -1,4 +1,4 @@
-# FlowChartCreation – source and build (v3.2.0)
+# FlowChartCreation – source and build (v3.2.1)
 
 Everything needed to change, rebuild and test FlowChartCreation. The user package (`FlowChartCreation_vX.zip`) is built from it.
 How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).

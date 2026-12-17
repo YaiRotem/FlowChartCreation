@@ -45,9 +45,9 @@ def screen(g, lang):
 
 def work(g):
     g.evaluate("()=>{if(S.lang!=='en')App.toggleLang()}"); typ(g, TEXT); one = g.evaluate('()=>[S.doc.id,S.doc.src]')
-    g.locator('#newBtn').click(); g.locator('[onclick*="simple"]').click(); g.locator('[data-tpl=wf_order_en]').click(); g.wait_for_timeout(700)
+    g.locator('#newBtn').click(); g.locator('[onclick*="simple"]').click(); g.locator('[data-tpl=wf_order_en]').click(); g.wait_for_selector('#newIn'); g.keyboard.press('Enter'); g.wait_for_timeout(700)
     K.ok(g.evaluate('()=>S.doc.id') != one[0] and g.evaluate('i=>Docs.load(i).src', one[0]) == one[1], 'a template opens as a new chart; the open chart is not touched')
-    g.locator('#moreBtn').click(); g.locator('[data-fold=moreAdv]').click(); g.locator('[onclick*="mermaid"]').click(); g.locator('[data-tpl=state_en]').click(); g.wait_for_timeout(900)
+    g.locator('#moreBtn').click(); g.locator('[data-fold=moreAdv]').click(); g.locator('[onclick*="mermaid"]').click(); g.locator('[data-tpl=state_en]').click(); g.wait_for_selector('#newIn'); g.keyboard.press('Enter'); g.wait_for_timeout(900)
     K.ok(g.evaluate("()=>S.doc.mode==='mermaid'&&S.lastRenderOk") and g.locator('#toolRow').is_hidden(), 'a Mermaid template as well'); g.locator('#guideToggle').click(); K.ok(g.locator('.overlay').count() == 1, 'Help works in Mermaid mode too'); g.keyboard.press('Escape')
     g.evaluate('i=>App.openById(i)', one[0]); g.wait_for_timeout(900)
     g.locator('#lookBtn').click(); g.locator('[data-look=light]').click(); K.ok(g.evaluate("()=>S.doc.bg==='light'&&S.doc.theme==='default'&&document.querySelector('[data-look=light]').classList.contains('on')") and g.locator('#lookMenu').is_visible(), 'White look: background and theme together, the menu stays open'); g.locator('[data-look=dark]').click()
@@ -82,7 +82,7 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(); g = b.new_page(viewport={'width': 1440, 'height': 860}); errs = []; g.on('pageerror', lambda e: errs.append(str(e)))
         g.goto(base + '/'); g.wait_for_function(READY); g.keyboard.press('Escape'); g.wait_for_timeout(200); g.locator('#moreBtn').click(); g.locator('[onclick*=deleteOpen]').click(); K.ok(g.evaluate('()=>!!Owner.draft') and g.locator('.overlay').count() == 0, 'the example is not a file: nothing to delete')
-        g.locator('#newBtn').click(); g.locator('#newMenu .mi').first.click(); g.wait_for_timeout(500); K.ok(g.evaluate('()=>S.doc.id!==Owner.draft&&Docs.index().length===1'), 'first start: a blank chart')
+        g.locator('#newBtn').click(); g.locator('#newMenu .mi').first.click(); g.wait_for_selector('#newIn'); g.keyboard.press('Enter'); g.wait_for_timeout(500); K.ok(g.evaluate('()=>S.doc.id!==Owner.draft&&Docs.index().length===1'), 'first start: a blank chart')
         g.evaluate("()=>{if(S.settings.showGuide)App.togglePanel('guide')}")
         for lang in ('en', 'he'): screen(g, lang)
         work(g); g.wait_for_timeout(900); odd(b, base, d, g)
