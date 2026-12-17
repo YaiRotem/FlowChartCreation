@@ -696,6 +696,7 @@ const App = {
       doc = first && Docs.load(first.id);
     }
     if (!doc && S.owner) {
+      if (S.settings.showGuide == null) this.setSetting('showGuide', true); // first start: the short guide is open
       Owner.openDraft();
       window.__fccAppReady = true;
       if (params.get('selftest') === '1') window.__selftest = await Tests.run();

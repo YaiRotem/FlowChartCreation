@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
 <title>FlowChartCreation</title>
-<!-- FlowChartCreation v3.0.0 — single-file, fully offline build.
+<!-- FlowChartCreation v3.1.0 — single-file, fully offline build.
      Bundled: Mermaid 10.9.3 (MIT), jsPDF 2.5.2 (MIT). No network access needed. -->
 <script>
 /* ========================== ABOUT – EDIT HERE ==========================
@@ -1466,6 +1466,222 @@ body.review .edit-only {
     background: #fff !important;
   }
 }
+
+/* owner mode: local / shared switch, network button, library window */
+body:not(.owner) .owner-only {
+  display: none !important;
+}
+body.review #netBtn {
+  display: none;
+}
+.seg {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--panel2);
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 600;
+  height: 24px;
+  padding: 0 9px;
+}
+.seg button:hover {
+  color: var(--text);
+}
+.seg button.on {
+  background: var(--panel3);
+  color: var(--text);
+}
+.seg button.on.net {
+  background: #0c4a6e;
+  color: #bae6fd;
+}
+#netBtn .dot,
+.netst .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dim);
+  flex: none;
+}
+.net-own .dot {
+  background: var(--ok) !important;
+}
+.net-open .dot {
+  background: var(--warn) !important;
+}
+.net-off .dot {
+  background: var(--err) !important;
+}
+#netMenu {
+  width: 360px;
+}
+.netst {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+}
+.netst .dot {
+  margin-top: 5px;
+}
+.netst p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.netlinks {
+  padding: 0 10px 6px;
+}
+.lnl {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.lnl + .linkrow {
+  margin-top: 3px;
+}
+.olib {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / 220px minmax(0, 1fr);
+  gap: 12px;
+  height: min(62vh, 640px);
+}
+.olbar,
+.olfoot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.olbar .inp {
+  flex: 1;
+}
+.oltree {
+  overflow: auto;
+  border-inline-end: 1px solid var(--line);
+  padding-inline-end: 8px;
+}
+.olmain {
+  overflow: auto;
+}
+.olf {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  text-align: start;
+}
+.olf svg.i {
+  color: var(--muted);
+}
+.olf span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+.olf small {
+  color: var(--dim);
+}
+.olf:hover {
+  background: var(--panel3);
+}
+.olf.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.olf.drop {
+  border-color: var(--ok);
+}
+.olh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 10px 8px 2px;
+}
+.olhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+.olhead b {
+  margin-inline-end: 6px;
+}
+.olwarn {
+  margin: 0 0 10px;
+  color: #fde68a;
+}
+.olroot {
+  font: 11px var(--mono);
+  color: var(--dim);
+  direction: ltr;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+svg.i.olmini {
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+  margin-inline-end: 3px;
+}
+
+.olmain .row .nm b {
+  unicode-bidi: normal;
+}
+#saveStatus {
+  flex: none;
+}
+.owner #docName {
+  flex: 0 1 280px;
+  min-width: 90px;
+}
+#saveStatus .dot {
+  flex: none;
+}
+.owner .brand {
+  flex: none;
+}
+.owner .hdr-actions {
+  flex: none;
+}
+.ownwarn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+}
+@media (max-width: 1480px) {
+  .owner .brand span {
+    display: none;
+  }
+}
+@media (max-width: 1340px) {
+  .owner .hdr-actions .hide-sm {
+    display: none;
+  }
+}
+@media (max-width: 1180px) {
+  .owner .brand {
+    display: none;
+  }
+}
 </style>
 </head>
 <body>
@@ -1510,6 +1726,8 @@ body.review .edit-only {
  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8 12h8M8 16h5"/></symbol>
 <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></symbol>
+<symbol id="i-move" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h7M12 10l3 3-3 3"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
 </svg>
 
@@ -1518,15 +1736,18 @@ body.review .edit-only {
   <div class="brand"><b>FlowChartCreation</b><span data-i18n="appSub"></span></div>
   <input id="docName" class="inp edit-only" maxlength="80" spellcheck="false" data-i18n-title="renameHint">
   <span id="saveStatus" class="pill edit-only"><span class="dot"></span><span class="lbl"></span></span>
+  <span id="shareFlag" class="owner-only edit-only" onclick="Owner.segClick(event)"></span>
   <span id="netStatus" class="pill net hidden"><span class="dot"></span><span class="lbl"></span></span>
   <div class="spacer"></div>
   <div class="hdr-actions">
     <button class="btn edit-only" onclick="UI.openLibrary()" data-i18n-title="libraryHint"><svg class="i"><use href="#i-lib"/></svg><span data-i18n="library" class="hide-sm"></span></button>
     <button class="btn edit-only" onclick="App.newDoc()" data-i18n-title="newHint"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="newDoc" class="hide-sm"></span></button>
-    <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
+    <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()" data-i18n-title="share"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
+    <button class="btn owner-only net-own" id="netBtn" data-menu="netMenu" onclick="Owner.menu(event)"><span class="dot"></span><span class="lbl"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+    <div class="menu hidden" id="netMenu" onclick="event.stopPropagation()"></div>
     <span class="sep"></span>
     <button class="btn" onclick="App.toggleLang()" id="langBtn"><svg class="i"><use href="#i-lang"/></svg><span data-i18n="langBtn"></span></button>
-    <button class="btn" onclick="Tests.open()"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
+    <button class="btn" onclick="Tests.open()" data-i18n-title="tests"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
     <button class="btn icon" onclick="UI.openHelp()" data-i18n-title="help"><svg class="i"><use href="#i-help"/></svg></button>
     <button class="btn icon" onclick="Guides.open('readme')" data-i18n-title="guidesTitle" id="guidesBtn"><svg class="i"><use href="#i-book"/></svg></button>
     <button class="btn icon" onclick="UI.openAbout()" data-i18n-title="about" id="aboutBtn"><svg class="i"><use href="#i-info"/></svg></button>
@@ -1637,6 +1858,7 @@ body.review .edit-only {
         </div>
       </div>
     </div>
+    <div id="ownWarn" class="subupd ownwarn hidden"></div>
     <div id="subUpdate" class="subupd hidden"></div>
     <div id="subBar" class="subbar hidden"></div>
     <div id="canvasViewport" class="bg-dark" tabindex="0"><div id="diagramOutput"></div><div class="viewhint" id="viewHint" data-i18n="viewHint"></div><div id="subPop" class="subpop hidden"></div></div>
@@ -1655,7 +1877,7 @@ window.__fccErrors = [];
 window.addEventListener('error', function (e) { window.__fccErrors.push((e && e.message) || 'script error'); }, true);
 window.addEventListener('load', function () {
   setTimeout(function () {
-    if (window.__fccAppReady) return;
+    if (window.__fccAppReady || window.__fccStarting) return;
     var missing = [];
     if (typeof window.mermaid === 'undefined') missing.push('Mermaid engine');
     if (typeof Simple === 'undefined') missing.push('workflow-text converter');
@@ -8233,15 +8455,15 @@ window.__fccAppScript = true;
    Sections: config · i18n · utils · storage · validation · editor ·
              render · view · export · files · network · review · UI · tests · app
    ===================================================================== */
-const APP_VERSION = '3.0.0',
-  BUILD_DATE = '2026-12-16',
+const APP_VERSION = '3.1.0',
+  BUILD_DATE = '2026-12-17',
   MERMAID_VERSION = '10.9.3',
   JSPDF_VERSION = '2.5.2';
 const LS_PREFIX = 'fcc.v2.';
 const LIMITS = {
   codeChars: 200000,
   nameChars: 80,
-  projectBytes: 5e6,
+  projectBytes: 50e6, // a backup of a whole library can be large
   maxDim: 16000,
   maxArea: 120e6,
   history: 20,
@@ -8419,9 +8641,7 @@ const I18N = {
     liveJoined: 'You are editing together. Changes are saved on the server automatically.',
     liveNeedServer: 'Open the link that start_server shows (http://…), not the file.',
     liveRejoined: 'Reconnected.',
-    liveRejoinedSent: 'Reconnected – your changes made while offline were sent.',
-    liveRejoinedLost:
-      'Reconnected. The server copy was loaded; your last unsent change is in History (Library → History).',
+    liveRejoinedSent: 'Reconnected – your changes were joined with the chart.',
     liveNoMode: 'Switching between simple text and Mermaid is not available while editing together.',
     liveViewLink: 'Review link (view only)',
     liveEditLink: 'Edit-together link (everyone can type)',
@@ -8683,6 +8903,131 @@ const I18N = {
     fatalLib: 'A bundled library failed to load ({l}). The file may be corrupted – re-download it.',
     newStarter:
       'flowchart TD\n    A([Start]) --> B[Step]\n    B --> C{Decision?}\n    C -- Yes --> D[Done]\n    C -- No --> B',
+    errEmptyFile: 'This file is empty (0 KB) – nothing was saved in it',
+    savingFile: 'Saving the file…',
+    fileDownloaded: 'Downloaded as {f} – look in the Downloads folder of the browser',
+    saveFail: 'The file was not saved: {e}',
+    saveFailTitle: 'The file was not saved',
+    saveFailBody: '“{f}” could not be written to the place you chose. Your chart is safe in the app.',
+    saveFailEmpty: 'An empty file named “{f}” may have stayed there; you can delete it.',
+    saveFailDownload: 'Download it instead',
+    saveTimeout: 'The disk or folder did not answer within {n} seconds.',
+    saveTooLong:
+      'This chart is too long to save: {k} characters, and the limit is {n}. Move parts of it into separate charts (sub-flows).',
+    ownLoadFail: 'The charts cannot be read from the server ({e}). Trying again…',
+    ownSaving: 'Saving…',
+    ownOffline: 'Server not answering',
+    ownOfflineKept: 'Changes kept here',
+    ownOfflineHint:
+      'The server is not answering. You can go on working: your changes are kept in this browser and saved to the files when it is back. If you closed it, start FlowChartCreation again.',
+    ownOfflineAct: 'The server is not answering, so this cannot be done now.',
+    ownDraft: 'Example – not a file yet',
+    ownRefreshed: 'This chart was changed elsewhere – the new version is shown',
+    ownGone: '“{n}” was deleted or moved out of the charts folder',
+    ownKeptBoth: '“{n}” was also changed elsewhere. Both versions are kept – yours is now “{c}”.',
+    ownLiveKept: 'Colleagues are editing “{n}” right now. Your version is kept as “{c}”.',
+    otherCopy: 'other copy',
+    ownerName: 'Owner',
+    firstChart: 'My first workflow',
+    ownDelQ: 'Delete “{n}”? Its file moves to the “_deleted” folder, next to your charts.',
+    ownDeleted: '“{n}” was deleted',
+    ownDelUsed: '“{n}” cannot be deleted: it is a sub-flow of {u}.',
+    local: 'Local',
+    shared: 'Shared',
+    localHint: 'Local – only you can see this chart',
+    sharedHint: 'Shared – colleagues can open this chart while the network is open',
+    makeLocal: 'Make it Local',
+    makeLocalNo: 'This chart has to stay Shared',
+    makeLocalUsed: 'It is a sub-flow of a Shared chart: {n}. Make that chart Local first.',
+    nowShared: '“{n}” is now Shared.',
+    nowSharedClosed: '“{n}” is now Shared. The network is closed, so nobody else can open it yet.',
+    nowSharedMore: 'Its sub-flows are Shared too: {n}',
+    nowLocal: '“{n}” is now Local – only you can see it',
+    netClosed: 'This computer only',
+    netOpen: 'Open to the network',
+    netClosedHint: 'Nobody else can connect.',
+    netOpenHint: 'Colleagues on your network can open your Shared charts. Local charts stay hidden.',
+    netDoOpen: 'Open the network now',
+    netClose: 'Close – this computer only',
+    netNowOpen: 'The network is open – colleagues can see your Shared charts',
+    netNowClosed: 'The network is closed – this computer only',
+    netAddr: 'Address for colleagues:',
+    netNoAddr: 'No network address was found. Check that this computer is connected to the network.',
+    quit: 'Quit FlowChartCreation',
+    quitQ: 'Quit FlowChartCreation? Your charts are saved. Colleagues who are connected will be disconnected.',
+    quitUnsent:
+      'Some changes are not in the files yet. They are kept in this browser and will be saved at the next start. Quit anyway?',
+    quitDoneT: 'FlowChartCreation is closed',
+    quitDone: 'You can close this window. Start FlowChartCreation again to go on.',
+    shareIsShared: '“{n}” is Shared',
+    shareAuto: 'Every change you make is visible to colleagues right away – there is nothing to publish.',
+    shareClosed: 'The network is closed, so colleagues cannot open this chart yet.',
+    linkName: 'By name:',
+    linkIp: 'By number:',
+    linkIpNote: 'If the link by name does not open on a colleague’s computer, send the link by number.',
+    libSearchAll: 'Search all charts (name, folder or text)…',
+    libAll: 'All charts',
+    libShared: 'Shared charts',
+    libFolders: 'Folders',
+    topFolder: 'Top folder',
+    libFound: 'Found: {n}',
+    libNoMatch: 'Nothing found.',
+    libEmptyFolder: 'No charts here yet.',
+    libLive: '{n} editing now',
+    libUnsent: 'not saved to the file yet',
+    libProblems: 'These files could not be read (they were not changed):',
+    libRootHint: 'Your charts are readable files in this folder',
+    folderNew: 'New folder',
+    folderName: 'Folder name:',
+    folderIn: 'Folder name (inside {f}):',
+    folderRename: 'Rename folder',
+    folderDelete: 'Delete folder',
+    folderBad: 'A folder name cannot start with . or _',
+    folderDelQ: 'Delete the folder “{f}” with everything in it (charts: {n})? The files move to the “_deleted” folder.',
+    folderUsed: 'This folder cannot be deleted: a chart in it is a sub-flow of {u}.',
+    move: 'Move',
+    moveTitle: 'Move “{n}”',
+    moveTo: 'To folder:',
+    moveHint: 'You can also drag a chart onto a folder.',
+    moved: '“{n}” is now in {f}',
+    impBtn: 'Import…',
+    impTitle: 'Import charts',
+    impWelcome: 'Welcome – import your charts',
+    impIntro:
+      'Your charts are now kept as files on this computer, and this library is still empty. If you have charts in the old FlowChartCreation, bring them here:',
+    impOldT: 'Charts kept in this browser: {n}',
+    impOld: 'They were saved here by an earlier version, at this same address.',
+    impOldBtn: 'Import them',
+    impFileT: 'From the old app or another computer',
+    impStep1: 'Open the old FlowChartCreation, the way you always opened it.',
+    impStep2: 'Library → “Backup all”. It saves one .json file.',
+    impStep3: 'Come back here and choose that file:',
+    impFileBtn: 'Choose the backup file…',
+    impSafe: 'Nothing is overwritten. Charts you already have are skipped.',
+    impFresh: 'Start without importing',
+    impDone: 'Imported: {a}. Already here: {s}.',
+    impFailed: 'Not imported: {n}',
+    histWho: 'Who changed what',
+    histWindow: 'kept in this window',
+    subLinkShare:
+      'This chart is Shared, so its sub-flow “{x}” has to be Shared too. Colleagues will be able to see it.',
+    subLinkShareOk: 'Share it and link',
+    liveNotSaved: 'NOT saved: {e} Keep this window open – saving is tried again.',
+    liveWaiting:
+      'Your last changes from editing together are not in the file yet. They are kept and will be added. {e}',
+    notSaved: 'Not saved',
+    liveBroughtIn: 'Your last changes from editing “{n}” together were added to it.',
+    liveKeptCopy: 'Your last changes to “{n}” are kept as a chart of their own: “{c}”.',
+    liveTooLongFile: 'The text is too long for a chart. It was downloaded as “{n}”.',
+    ownOrphan: 'The file of “{n}” was deleted, moved away or damaged outside this window. The text is still here.',
+    ownOrphanSave: 'Save it again as a new file',
+    subIsLocal: 'Colleagues cannot see the sub-flow {x}: it is Local.',
+    subShareToo: 'Share it too',
+    err_disk_full: 'The disk is full.',
+    err_file_locked: 'The file is locked by another program, or there is no permission to write it.',
+    err_changed_on_disk: 'The file was changed by another program at the same moment.',
+    err_disk_error: 'The disk reported an error.',
+    err_too_long: 'The text is too long.',
     unsavedLeave: 'Changes could not be saved to browser storage. Leave anyway?'
   },
   he: {
@@ -8843,8 +9188,7 @@ const I18N = {
     liveJoined: 'אתם בעריכה משותפת. השינויים נשמרים בשרת אוטומטית.',
     liveNeedServer: 'פתחו את הקישור ש-start_server מציג (http://…), לא את הקובץ.',
     liveRejoined: 'החיבור חודש.',
-    liveRejoinedSent: 'החיבור חודש – השינויים שעשיתם בלי חיבור נשלחו.',
-    liveRejoinedLost: 'החיבור חודש. נטען העותק מהשרת; השינוי האחרון שלא נשלח שמור בהיסטוריה (ספרייה ← היסטוריה).',
+    liveRejoinedSent: 'החיבור חודש – השינויים שלכם צורפו לתרשים.',
     liveNoMode: 'מעבר בין טקסט פשוט ל-Mermaid אינו זמין בזמן עריכה משותפת.',
     liveViewLink: 'קישור לסקירה (צפייה בלבד)',
     liveEditLink: 'קישור לעריכה משותפת (כולם יכולים להקליד)',
@@ -9102,6 +9446,171 @@ const I18N = {
     fatalLib: 'ספרייה מובנית לא נטענה ({l}). ייתכן שהקובץ פגום – הורידו אותו מחדש.',
     newStarter:
       'flowchart RL\n    A([התחלה]) --> B[שלב]\n    B --> C{החלטה?}\n    C -- כן --> D[סיום]\n    C -- לא --> B',
+    errEmptyFile: 'הקובץ ריק (0 KB) – לא נשמר בו דבר',
+    savingFile: 'הקובץ נשמר…',
+    fileDownloaded: 'הקובץ ירד בשם {f} – חפשו אותו בתיקיית ההורדות של הדפדפן',
+    saveFail: 'הקובץ לא נשמר: {e}',
+    saveFailTitle: 'הקובץ לא נשמר',
+    saveFailBody: 'לא ניתן היה לכתוב את „{f}” במקום שבחרתם. התרשים שלכם שמור באפליקציה.',
+    saveFailEmpty: 'ייתכן שנשאר שם קובץ ריק בשם „{f}”; אפשר למחוק אותו.',
+    saveFailDownload: 'הורדה במקום זאת',
+    saveTimeout: 'הדיסק או התיקייה לא הגיבו בתוך {n} שניות.',
+    saveTooLong: 'התרשים ארוך מדי לשמירה: {k} תווים, והמגבלה היא {n}. העבירו חלקים ממנו לתרשימים נפרדים (תתי-תהליכים).',
+    ownLoadFail: 'לא ניתן לקרוא את התרשימים מהשרת ({e}). מנסה שוב…',
+    ownSaving: 'שומר…',
+    ownOffline: 'השרת לא מגיב',
+    ownOfflineKept: 'השינויים נשמרים כאן',
+    ownOfflineHint:
+      'השרת לא מגיב. אפשר להמשיך לעבוד: השינויים נשמרים בדפדפן הזה וייכתבו לקבצים כשהשרת יחזור. אם סגרתם אותו, הפעילו שוב את FlowChartCreation.',
+    ownOfflineAct: 'השרת לא מגיב, ולכן אי אפשר לבצע זאת כרגע.',
+    ownDraft: 'דוגמה – עוד לא קובץ',
+    ownRefreshed: 'התרשים שונה במקום אחר – מוצגת הגרסה החדשה',
+    ownGone: '„{n}” נמחק או הועבר אל מחוץ לתיקיית התרשימים',
+    ownKeptBoth: '„{n}” שונה גם במקום אחר. שתי הגרסאות נשמרו – שלכם נקראת עכשיו „{c}”.',
+    ownLiveKept: 'עמיתים עורכים את „{n}” ברגע זה. הגרסה שלכם נשמרה בשם „{c}”.',
+    otherCopy: 'עותק נוסף',
+    ownerName: 'הבעלים',
+    firstChart: 'התהליך הראשון שלי',
+    ownDelQ: 'למחוק את „{n}”? הקובץ יעבור לתיקייה ‎“_deleted”‎ שליד התרשימים.',
+    ownDeleted: '„{n}” נמחק',
+    ownDelUsed: 'אי אפשר למחוק את „{n}”: הוא תת-תהליך של {u}.',
+    local: 'מקומי',
+    shared: 'משותף',
+    localHint: 'מקומי – רק אתם רואים את התרשים',
+    sharedHint: 'משותף – עמיתים יכולים לפתוח את התרשים כשהרשת פתוחה',
+    makeLocal: 'להפוך למקומי',
+    makeLocalNo: 'התרשים חייב להישאר משותף',
+    makeLocalUsed: 'הוא תת-תהליך של תרשים משותף: {n}. הפכו קודם את התרשים ההוא למקומי.',
+    nowShared: '„{n}” משותף עכשיו.',
+    nowSharedClosed: '„{n}” משותף עכשיו. הרשת סגורה, ולכן אף אחד אחר עוד לא יכול לפתוח אותו.',
+    nowSharedMore: 'גם תתי-התהליכים שלו משותפים: {n}',
+    nowLocal: '„{n}” מקומי עכשיו – רק אתם רואים אותו',
+    netClosed: 'רק במחשב הזה',
+    netOpen: 'פתוח לרשת',
+    netClosedHint: 'אף אחד אחר לא יכול להתחבר.',
+    netOpenHint: 'עמיתים ברשת יכולים לפתוח את התרשימים המשותפים. תרשימים מקומיים נשארים מוסתרים.',
+    netDoOpen: 'לפתוח את הרשת עכשיו',
+    netClose: 'סגירה – רק במחשב הזה',
+    netNowOpen: 'הרשת פתוחה – עמיתים רואים את התרשימים המשותפים',
+    netNowClosed: 'הרשת סגורה – רק במחשב הזה',
+    netAddr: 'הכתובת לעמיתים:',
+    netNoAddr: 'לא נמצאה כתובת רשת. בדקו שהמחשב מחובר לרשת.',
+    quit: 'יציאה מ-FlowChartCreation',
+    quitQ: 'לצאת מ-FlowChartCreation? התרשימים שמורים. עמיתים שמחוברים ינותקו.',
+    quitUnsent: 'יש שינויים שעוד לא נכתבו לקבצים. הם נשמרים בדפדפן הזה וייכתבו בהפעלה הבאה. לצאת בכל זאת?',
+    quitDoneT: 'FlowChartCreation נסגר',
+    quitDone: 'אפשר לסגור את החלון הזה. כדי להמשיך, הפעילו שוב את FlowChartCreation.',
+    shareIsShared: '„{n}” משותף',
+    shareAuto: 'כל שינוי שתעשו נראה לעמיתים מיד – אין צורך לפרסם.',
+    shareClosed: 'הרשת סגורה, ולכן עמיתים עוד לא יכולים לפתוח את התרשים.',
+    linkName: 'לפי שם:',
+    linkIp: 'לפי מספר:',
+    linkIpNote: 'אם הקישור לפי שם לא נפתח במחשב של עמית, שלחו את הקישור לפי מספר.',
+    libSearchAll: 'חיפוש בכל התרשימים (שם, תיקייה או טקסט)…',
+    libAll: 'כל התרשימים',
+    libShared: 'תרשימים משותפים',
+    libFolders: 'תיקיות',
+    topFolder: 'תיקייה ראשית',
+    libFound: 'נמצאו: {n}',
+    libNoMatch: 'לא נמצא דבר.',
+    libEmptyFolder: 'אין כאן תרשימים עדיין.',
+    libLive: '{n} עורכים עכשיו',
+    libUnsent: 'עוד לא נשמר לקובץ',
+    libProblems: 'לא ניתן לקרוא את הקבצים האלה (הם לא שונו):',
+    libRootHint: 'התרשימים הם קבצים קריאים בתיקייה הזו',
+    folderNew: 'תיקייה חדשה',
+    folderName: 'שם התיקייה:',
+    folderIn: 'שם התיקייה (בתוך {f}):',
+    folderRename: 'שינוי שם התיקייה',
+    folderDelete: 'מחיקת התיקייה',
+    folderBad: 'שם תיקייה לא יכול להתחיל ב-. או ב-_',
+    folderDelQ: 'למחוק את התיקייה „{f}” עם כל מה שבתוכה (תרשימים: {n})? הקבצים יעברו לתיקייה ‎“_deleted”‎.',
+    folderUsed: 'אי אפשר למחוק את התיקייה: תרשים שבתוכה הוא תת-תהליך של {u}.',
+    move: 'העברה',
+    moveTitle: 'העברת „{n}”',
+    moveTo: 'אל התיקייה:',
+    moveHint: 'אפשר גם לגרור תרשים אל תיקייה.',
+    moved: '„{n}” נמצא עכשיו ב{f}',
+    impBtn: 'ייבוא…',
+    impTitle: 'ייבוא תרשימים',
+    impWelcome: 'ברוכים הבאים – ייבוא התרשימים שלכם',
+    impIntro:
+      'התרשימים נשמרים עכשיו כקבצים במחשב הזה, והספרייה הזו עדיין ריקה. אם יש לכם תרשימים ב-FlowChartCreation הישן, הביאו אותם לכאן:',
+    impOldT: 'תרשימים ששמורים בדפדפן הזה: {n}',
+    impOld: 'גרסה קודמת שמרה אותם כאן, באותה כתובת.',
+    impOldBtn: 'לייבא אותם',
+    impFileT: 'מהאפליקציה הישנה או ממחשב אחר',
+    impStep1: 'פתחו את FlowChartCreation הישן, כמו שפתחתם אותו תמיד.',
+    impStep2: 'ספרייה ← „גיבוי הכל”. נשמר קובץ ‎.json‎ אחד.',
+    impStep3: 'חזרו לכאן ובחרו את הקובץ:',
+    impFileBtn: 'בחירת קובץ הגיבוי…',
+    impSafe: 'שום דבר לא נדרס. תרשימים שכבר קיימים כאן מדולגים.',
+    impFresh: 'להתחיל בלי ייבוא',
+    impDone: 'יובאו: {a}. כבר קיימים כאן: {s}.',
+    impFailed: 'לא יובאו: {n}',
+    histWho: 'מי שינה ומה',
+    histWindow: 'נשמר בחלון הזה',
+    subLinkShare: 'התרשים הזה משותף, ולכן גם תת-התהליך „{x}” חייב להיות משותף. עמיתים יוכלו לראות אותו.',
+    subLinkShareOk: 'לשתף ולקשר',
+    liveNotSaved: 'לא נשמר: {e} השאירו את החלון פתוח – השמירה מנסה שוב.',
+    liveWaiting: 'השינויים האחרונים שלכם מהעריכה המשותפת עוד לא בקובץ. הם שמורים ויתווספו אליו. {e}',
+    notSaved: 'לא נשמר',
+    liveBroughtIn: 'השינויים האחרונים שלכם מהעריכה המשותפת של „{n}” נוספו אליו.',
+    liveKeptCopy: 'השינויים האחרונים שלכם ב„{n}” נשמרו כתרשים נפרד: „{c}”.',
+    liveTooLongFile: 'הטקסט ארוך מדי לתרשים. הוא ירד כקובץ בשם „{n}”.',
+    ownOrphan: 'הקובץ של „{n}” נמחק, הועבר או נפגם מחוץ לחלון הזה. הטקסט עדיין כאן.',
+    ownOrphanSave: 'לשמור אותו שוב כקובץ חדש',
+    subIsLocal: 'עמיתים לא רואים את תת-התהליך {x}: הוא מקומי.',
+    subShareToo: 'לשתף גם אותו',
+    err_bad_request: 'הבקשה לשרת לא תקינה. רעננו את הדף ונסו שוב.',
+    err_bad_value: 'אחד הערכים של התרשים לא תקין.',
+    err_bad_id: 'מזהה התרשים לא תקין.',
+    err_bad_host: 'הכתובת שבה נפתחה האפליקציה לא מוכרת לשרת.',
+    err_bad_origin: 'השרת מקבל שינויים רק מהאפליקציה עצמה.',
+    err_not_found: 'לא נמצא.',
+    err_owner_only: 'אפשרי רק במחשב שמפעיל את השרת.',
+    err_read_only: 'השרת במצב קריאה בלבד.',
+    err_app_missing: 'קובץ האפליקציה חסר ליד השרת.',
+    err_busy: 'השרת עסוק. נסו שוב בעוד רגע.',
+    err_chart_not_found: 'התרשים לא נמצא.',
+    err_version_not_found: 'הגרסה הזו לא נשמרה.',
+    err_conflict: 'התרשים שונה במקום אחר.',
+    err_live_editing: 'אחרים עורכים את התרשים הזה עכשיו.',
+    err_too_long: 'הטקסט ארוך מדי.',
+    err_in_use: 'התרשים הוא תת-תהליך של תרשים אחר.',
+    err_in_use_shared: 'התרשים הוא תת-תהליך של תרשים משותף.',
+    err_folder_in_use: 'תרשים בתיקייה הוא תת-תהליך של תרשים מחוץ לה.',
+    err_shared_limit: 'יש כבר יותר מדי תרשימים משותפים.',
+    err_subflow_errors: 'יש בעיה בתתי-התהליכים של התרשים.',
+    err_local_chart: 'התרשים מקומי. שנו אותו בספרייה, או שתפו אותו שם.',
+    err_id_used: 'המזהה הזה כבר בשימוש.',
+    err_no_text: 'אין בו טקסט של תרשים.',
+    err_folder_bad: 'שם התיקייה לא תקין.',
+    err_folder_deep: 'יותר מדי תיקיות זו בתוך זו.',
+    err_folder_not_found: 'התיקייה לא נמצאה.',
+    err_folder_name: 'תנו שם לתיקייה.',
+    err_folder_exists: 'כבר יש תיקייה בשם הזה.',
+    err_folder_into_itself: 'אי אפשר להעביר תיקייה אל תוך עצמה.',
+    err_disk_full: 'הדיסק מלא.',
+    err_file_locked: 'הקובץ נעול על ידי תוכנה אחרת, או שאין הרשאה לכתוב אותו.',
+    err_changed_on_disk: 'תוכנה אחרת שינתה את הקובץ באותו רגע. נסו שוב.',
+    err_disk_error: 'הדיסק דיווח על שגיאה.',
+    err_live_ended: 'העריכה המשותפת הסתיימה.',
+    err_live_rejoin: 'צריך להצטרף שוב לעריכה המשותפת.',
+    err_live_full: 'יותר מדי אנשים עורכים את התרשים הזה.',
+    err_live_limit: 'יש יותר מדי עריכות משותפות במקביל.',
+    err_text_errors: 'יש בעיות בטקסט התהליך.',
+    err_port_busy: 'הכתובת ברשת תפוסה על ידי תוכנה אחרת.',
+    err_network_failed: 'לא ניתן היה לפתוח את הרשת.',
+    prob_empty: 'הקובץ ריק (0 KB) – לא נשמר בו דבר.',
+    prob_encoding: 'הטקסט לא שמור בקידוד UTF-8. פתחו אותו בפנקס הרשימות ובחרו „שמירה בשם” ← קידוד: UTF-8.',
+    prob_format: 'זה לא קובץ של תרשים, או שהקובץ פגום.',
+    prob_backup: 'זה גיבוי של תרשימים רבים – הביאו אותו דרך „ייבוא” באפליקציה.',
+    prob_big: 'הקובץ גדול מדי לתרשים.',
+    prob_unreadable: 'לא ניתן לקרוא את הקובץ.',
+    prob_link: 'זה קישור ולא קובץ רגיל, ולכן הוא לא נקרא.',
+    prob_old_damaged: 'תרשים מהגרסה הקודמת פגום ולא הובא.',
+    prob_old_damaged_restored: 'תרשים מהגרסה הקודמת היה פגום; הובאה הגרסה התקינה האחרונה שלו.',
     unsavedLeave: 'לא ניתן היה לשמור את השינויים באחסון הדפדפן. לצאת בכל זאת?'
   }
 };
@@ -9110,6 +9619,18 @@ function t(key, vars) {
   // Wrap inserted values in Unicode isolates (FSI…PDI) so Hebrew names inside English text (and vice versa) never reorder punctuation
   if (vars) for (const k in vars) s = s.split('{' + k + '}').join('⁨' + String(vars[k]) + '⁩');
   return s;
+}
+/** A server message by its code: in Hebrew from our texts; in English (and for a code we do not know) the server's own words. */
+function codeText(code, text, pre = 'err_') {
+  const own = code && I18N[S.lang][pre + code];
+  if (S.lang === 'en' && text) return text;
+  return own || text || (code && I18N.en[pre + code]) || String(code || '');
+}
+function serverText(j, status) {
+  if (!j || !j.error) return 'HTTP ' + status;
+  const u = Array.isArray(j.used_by) ? j.used_by.map(x => (x && x.name) || '').filter(Boolean) : [];
+  const s = codeText(j.code, j.error);
+  return s !== j.error && u.length ? s + ' (' + u.join(', ') + ')' : s;
 }
 /* --------------------------- presets ---------------------------- */
 const PRESETS = [
@@ -9531,7 +10052,7 @@ const Store = {
   },
   get(k, def) {
     try {
-      const v = S.storageOk ? localStorage.getItem(LS_PREFIX + k) : mem.get(k);
+      const v = S.storageOk && !Owner.holds(k) ? localStorage.getItem(LS_PREFIX + k) : mem.get(k);
       return v == null ? def : JSON.parse(v);
     } catch {
       return def;
@@ -9539,12 +10060,13 @@ const Store = {
   },
   set(k, v) {
     const s = JSON.stringify(v);
-    if (S.storageOk) localStorage.setItem(LS_PREFIX + k, s);
+    if (S.storageOk && !Owner.holds(k)) localStorage.setItem(LS_PREFIX + k, s);
     else mem.set(k, s);
+    if (S.owner && k === 'settings') Owner.settingsChanged();
   },
   del(k) {
     try {
-      if (S.storageOk) localStorage.removeItem(LS_PREFIX + k);
+      if (S.storageOk && !Owner.holds(k)) localStorage.removeItem(LS_PREFIX + k);
       else mem.delete(k);
     } catch {}
   },
@@ -9577,17 +10099,19 @@ const Docs = {
     return d && typeof d.code === 'string' ? d : null;
   },
   /** Save with read-back verification. Throws on failure. */
-  save(doc) {
-    const nv = Valid.name(doc.name);
-    if (!nv.ok) throw new Error(nv.msg);
-    const cv = Valid.code(doc.code);
+  save(doc, when) {
+    const nv = Valid.name(doc.name),
+      known = S.owner && Owner.list.get(doc.id); // a name given to the file outside the app may hold other characters: it can stay
+    if (!nv.ok && !(known && known.name === doc.name)) throw new Error(nv.msg);
+    const cv = Valid.code(S.owner && Model.isSimple(doc) ? doc.src : doc.code);
     if (!cv.ok) throw new Error(cv.msg);
     if (doc.src != null) {
       const sv = Valid.code(doc.src);
       if (!sv.ok) throw new Error(sv.msg);
     }
-    doc.name = nv.value;
-    doc.updated = Date.now();
+    if (nv.ok) doc.name = nv.value;
+    if (S.owner) return Owner.save(doc);
+    doc.updated = when || Date.now();
     doc.created = doc.created || doc.updated;
     const prev = this.load(doc.id); // a local version number, so charts using this one as a sub-flow notice changes
     if (!prev || (prev.src || '') !== (doc.src || '') || prev.code !== doc.code || prev.name !== doc.name)
@@ -9619,6 +10143,7 @@ const Docs = {
     return doc;
   },
   remove(id) {
+    if (S.owner) return Owner.remove(id);
     Store.del('doc.' + id);
     Store.del('hist.' + id);
     Store.set(
@@ -9655,7 +10180,7 @@ const Docs = {
   },
   /** Repairs index from stored docs (verification on startup). */
   repairIndex() {
-    if (!S.storageOk) return 0;
+    if (!S.storageOk || S.owner) return 0;
     const idx = this.index(),
       ids = new Set(idx.map(d => d.id));
     let fixed = 0;
@@ -9722,7 +10247,7 @@ const Valid = {
     if (x === 'bg-transparent') return 'transparent';
     return 'dark';
   },
-  /** Accepts: v1 project {version,code,...}, v2 project {app,format:2,doc}, v2 library backup {kind:'library',docs:[]}, plain Mermaid text. */
+  /** Accepts: the readable chart file (3.1), v1 project {version,code,...}, v2 project {app,format:2,doc}, v2 library backup {kind:'library',docs:[]}, plain Mermaid text. */
   projectText(text, fileName) {
     if (typeof text !== 'string') return { ok: false, msg: t('errSchema') };
     if (text.length > LIMITS.projectBytes) return { ok: false, msg: t('errFileTooBig') };
@@ -9731,8 +10256,9 @@ const Valid = {
         .replace(/\.(flowchart|json|mmd|txt|mermaid)$/i, '')
         .replace(/\.flowchart$/i, '') || t('untitled');
     const trimmed = text.replace(/^﻿/, '').trim();
-    if (!trimmed.startsWith('{')) {
-      if (!trimmed) return { ok: false, msg: t('errNoCode') };
+    if (!trimmed) return { ok: false, msg: t('errEmptyFile') };
+    const readable = ChartFile.parse(text, baseName);
+    if (!readable && !trimmed.startsWith('{')) {
       const cv = this.code(trimmed);
       if (!cv.ok) return cv;
       const nm = this.name(baseName).ok ? baseName.trim() : t('untitled');
@@ -9745,7 +10271,7 @@ const Valid = {
     }
     let o;
     try {
-      o = JSON.parse(trimmed);
+      o = readable || JSON.parse(trimmed);
     } catch {
       return { ok: false, msg: t('errNotJson') };
     }
@@ -9785,6 +10311,12 @@ const Valid = {
           sectionText: d.sectionText,
           subLinks: this.subLinks(d.subLinks),
           depthLimit: d.depthLimit,
+          created: Number.isFinite(d.created) && d.created > 0 ? d.created : undefined,
+          updated: Number.isFinite(d.updated) && d.updated > 0 ? d.updated : undefined,
+          author: typeof d.author === 'string' ? d.author.slice(0, 40) : undefined,
+          folder: typeof d.folder === 'string' ? d.folder : undefined,
+          shared: d.shared === true || undefined,
+          extra: Array.isArray(d.extra) && d.extra.length ? d.extra : undefined,
           _sub: !!d._sub
         })
       );
@@ -9876,6 +10408,14 @@ const Editor = {
     }
     g.innerHTML = html;
     g.scrollTop = ed().scrollTop;
+  },
+  /** Caret positions of text a, carried over to text b (the part that changed lies in between). */
+  mover(a, b) {
+    let p = 0,
+      q = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    return x => (x <= p ? x : x >= a.length - q ? x + b.length - a.length : Math.min(x, b.length - q));
   },
   set(code) {
     ed().value = code;
@@ -10669,8 +11209,8 @@ const Export = {
         }
       });
       if (!res) return null;
-      if (res.fallback) UI.toast(t('exportFallback', { f: res.name, e: res.fallback }), 'warn', 9000);
-      else UI.toast(note || t('fileSavedVerified', { f: res.name }), note ? 'warn' : 'ok', note ? 6000 : 3500);
+      if (note) UI.toast(note, 'warn', 6000);
+      else Files.savedToast(res);
       return res;
     } catch (e) {
       console.error('export failed:', e);
@@ -11046,7 +11586,8 @@ const Files = {
       updated: d.updated,
       subLinks: d.subLinks,
       depthLimit: d.depthLimit,
-      rev: d.rev
+      rev: d.rev,
+      ...(S.owner ? { author: d.author, folder: d.folder || '', shared: !!d.sharedId } : {})
     };
   },
   /** Shared sub-flows from this browser's library that a chart uses (directly or deeper) – bundled with Save as. */
@@ -11067,7 +11608,8 @@ const Files = {
   /**
    * Save As: the native "Save as" window (choose folder + name) where the browser supports it (Chrome / Edge),
    * otherwise an in-app file-name dialog followed by a normal download. Returns {name, renameTo} or null if cancelled.
-   * The native picker must open before any await (user gesture), so build() runs only after a name was chosen.
+   * The content is built and checked first: the native window creates the (empty) file by itself, so nothing may fail after it.
+   * `verified` in the result is true only when the file was written and read back; a download cannot be checked.
    */
   async saveAs({ title, suggested, ext, mime, desc, build, allowRename = false, place = 'none' }) {
     const base = Util.safeFileName(suggested),
@@ -11084,8 +11626,8 @@ const Files = {
       name = null,
       renameTo = null,
       blob = null;
-    // Build FIRST (except when the build needs the chosen name), so a failed build never leaves an empty file on disk.
-    if (!allowRename) blob = await this.buildChecked(build);
+    // Build FIRST, so a failed build never leaves an empty file on disk. (A chosen name that differs is built in later.)
+    blob = await this.buildChecked(build);
     if (canPick) {
       const opts = startIn => ({
         suggestedName: base + ext,
@@ -11159,24 +11701,68 @@ const Files = {
       name = nv.value + ext;
       if (res.r) renameTo = nv.value;
     } else if (allowRename) renameTo = stripExt(name);
-    if (!blob) blob = await this.buildChecked(build, renameTo);
+    if (renameTo) {
+      try {
+        blob = await this.buildChecked(build, renameTo);
+      } catch (e) {
+        if (handle) await this.removeEmpty(handle);
+        throw e;
+      }
+    }
     if (handle) {
+      UI.toast(t('savingFile'), 'ok', this.WRITE_MS);
       const w = await this.writeHandle(handle, blob);
       if (!w.ok) {
-        // the chosen place refused the file (locked by another program, antivirus, cloud sync …): never lose it
-        console.warn('FlowChartCreation: writing to the chosen file failed, saving as a download instead:', w.error);
-        try {
-          if (typeof handle.remove === 'function') {
-            const f = await handle.getFile();
-            if (!f.size) await handle.remove();
-          }
-        } catch {}
+        // the chosen place refused the file or never answered (locked by another program, antivirus, cloud sync …)
+        console.warn('FlowChartCreation: writing to the chosen file failed:', w.error);
+        const gone = await this.removeEmpty(handle);
+        const reason = w.timeout
+          ? t('saveTimeout', { n: this.WRITE_MS / 1000 })
+          : String((w.error && (w.error.message || w.error.name)) || w.error);
+        $('toast').className = '';
+        const go = await UI.dialog({
+          title: t('saveFailTitle'),
+          html: `<p style="margin-top:0">${Util.esc(t('saveFailBody', { f: name }))}</p><p class="note">${Util.esc(reason)}</p>${gone === false ? `<p>${Util.esc(t('saveFailEmpty', { f: name }))}</p>` : ''}`,
+          buttons: [
+            { label: t('close'), value: false },
+            { label: t('saveFailDownload'), value: true, primary: true }
+          ]
+        });
+        if (!go) return null;
         this.download(blob, name);
-        return { name, renameTo, fallback: String((w.error && (w.error.message || w.error.name)) || w.error) };
+        return { name, renameTo, fallback: reason, verified: false };
       }
       SaveDir.remember(place, handle); // this chart's Save window opens in this folder from now on
-    } else this.download(blob, name);
-    return { name, renameTo };
+      return { name, renameTo, verified: true };
+    }
+    this.download(blob, name);
+    return { name, renameTo, verified: false };
+  },
+  /** After saving: "Saved and verified" only for a file that was read back; a download is only "downloaded". */
+  savedToast(res) {
+    if (res.verified) UI.toast(t('fileSavedVerified', { f: res.name }), 'ok', 3500);
+    else UI.toast(t('fileDownloaded', { f: res.name }), res.fallback ? 'warn' : 'ok', 6000);
+  },
+  WRITE_MS: 20000,
+  /** Resolve p within ms, or throw a "timeout" error. */
+  within(p, ms) {
+    let tm;
+    const late = new Promise((_, rej) => {
+      tm = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), Math.max(0, ms));
+    });
+    return Promise.race([p, late]).finally(() => clearTimeout(tm));
+  },
+  /** The Save window creates the file before anything is written: take an empty one away again. false = it is still there. */
+  async removeEmpty(handle) {
+    try {
+      const f = await this.within(handle.getFile(), 2000);
+      if (f.size) return null; // something is in it (an older file that was kept): not ours to delete
+      if (typeof handle.remove !== 'function') return false;
+      await this.within(handle.remove(), 2000);
+      return true;
+    } catch {
+      return false;
+    }
   },
   /** Run a build; a passing glitch (image decode, timing) gets two more tries. The result must be a non-empty Blob. */
   async buildChecked(build, arg) {
@@ -11196,32 +11782,35 @@ const Files = {
     }
     throw last;
   },
-  /** Write + verify through a file handle, with retries (another program may hold the new file for a moment). */
+  /** Write through a file handle and read it back, with retries (another program may hold the new file for a moment); gives up after WRITE_MS. */
   async writeHandle(handle, blob) {
     let error = null;
+    const end = performance.now() + this.WRITE_MS,
+      step = p => this.within(p, end - performance.now());
+    const same = async f => {
+      if (f.size !== blob.size) return false;
+      const [a, b] = (await step(Promise.all([f.arrayBuffer(), blob.arrayBuffer()]))).map(x => new Uint8Array(x));
+      return a.every((v, i) => v === b[i]);
+    };
     for (let i = 0; i < 4; i++) {
       let w = null;
       try {
-        w = await handle.createWritable({ keepExistingData: false });
-        await w.write(blob);
-        await w.close();
+        w = await step(handle.createWritable({ keepExistingData: false }));
+        await step(w.write(blob));
+        await step(w.close());
         w = null;
         for (let v = 0; v < 6; v++) {
-          // the saved size can show a moment late on some disks / synced folders
-          const back = await handle.getFile();
-          if (back.size === blob.size) return { ok: true };
-          await new Promise(r => setTimeout(r, 150));
+          // the saved content can show a moment late on some disks / synced folders
+          if (await same(await step(handle.getFile()))) return { ok: true };
+          await Util.sleep(150);
         }
-        throw new Error('verification failed: written size differs');
+        throw new Error('verification failed: the written file differs');
       } catch (e) {
         error = e;
         console.warn('write attempt ' + (i + 1) + ' failed:', e);
-        if (w) {
-          try {
-            await w.abort();
-          } catch {}
-        }
-        await new Promise(r => setTimeout(r, 300 * (i + 1)));
+        if (w) Promise.resolve(w.abort && w.abort()).catch(() => {}); // not awaited: it may hang as well
+        if (e && e.name === 'TimeoutError') return { ok: false, error, timeout: true };
+        await Util.sleep(300 * (i + 1));
       }
     }
     return { ok: false, error };
@@ -11230,11 +11819,20 @@ const Files = {
   async saveProject() {
     if (S.review) return null;
     App.saveNow(true);
+    const len = Model.editorText(S.doc).length;
+    if (len > LIMITS.codeChars) {
+      await UI.dialog({
+        title: t('saveFailTitle'),
+        html: `<p style="margin:0">${Util.esc(t('saveTooLong', { k: len.toLocaleString('en'), n: LIMITS.codeChars.toLocaleString('en') }))}</p>`,
+        buttons: [{ label: t('close'), value: null, primary: true }]
+      });
+      return null;
+    }
     const res = await this.saveAs({
       title: t('saveAsTitle'),
       suggested: S.doc.name,
       ext: '.flowchart',
-      mime: 'application/json',
+      mime: 'text/plain',
       desc: 'FlowChartCreation diagram',
       allowRename: true,
       place: SaveDir.keyFor(S.doc),
@@ -11248,28 +11846,13 @@ const Files = {
             App.saveNow(true);
           }
         }
-        const subs = this.linkedDocs(S.doc).map(d => this.docPayload(d));
-        const json = JSON.stringify(
-          {
-            app: 'FlowChartCreation',
-            format: 2,
-            appVersion: APP_VERSION,
-            savedAt: new Date().toISOString(),
-            doc: this.docPayload(S.doc),
-            subflows: subs.length ? subs : undefined
-          },
-          null,
-          2
-        );
-        const chk = Valid.projectText(json, 'x');
-        if (!chk.ok || chk.docs[0].code !== S.doc.code) throw new Error('self-check failed');
-        return new Blob([json], { type: 'application/json;charset=utf-8' });
+        return new Blob([ChartFile.build(S.doc, this.linkedDocs(S.doc))], { type: 'text/plain;charset=utf-8' });
       }
     }).catch(e => {
-      UI.toast(t('exportFail', { e: e.message || e }), 'err', 6000);
+      UI.toast(t('saveFail', { e: e.message || e }), 'err', 8000);
       return null;
     });
-    if (res) UI.toast(t('fileSavedVerified', { f: res.name }), 'ok', 3500);
+    if (res) this.savedToast(res);
     return res;
   },
   async backupAll() {
@@ -11304,10 +11887,10 @@ const Files = {
           { type: 'application/json;charset=utf-8' }
         )
     }).catch(e => {
-      UI.toast(t('exportFail', { e: e.message || e }), 'err', 6000);
+      UI.toast(t('saveFail', { e: e.message || e }), 'err', 8000);
       return null;
     });
-    if (res) UI.toast(t('fileSavedVerified', { f: res.name }), 'ok', 3500);
+    if (res) this.savedToast(res);
   },
   readFile(file) {
     return new Promise((res, rej) => {
@@ -11324,12 +11907,17 @@ const Files = {
       const v = Valid.projectText(text, file.name);
       if (!v.ok) throw new Error(v.msg);
       App.saveNow();
+      if (S.owner && v.isLibrary) {
+        await Owner.importDocs(v.docs);
+        return;
+      }
       let lastDoc = null,
         mainDoc = null;
       for (const d of v.docs) {
         const existing = d.id && Docs.load(d.id);
         if (d._sub && existing) continue; // a bundled sub-flow you already have: keep yours (links point to the same id)
-        if (existing && existing.code === d.code && existing.name === d.name) {
+        const sameText = existing && (Model.isSimple(d) ? existing.src === d.src : existing.code === d.code);
+        if (sameText && existing.name === d.name) {
           lastDoc = existing;
           if (!mainDoc) mainDoc = existing;
           continue;
@@ -11348,10 +11936,13 @@ const Files = {
           showNotes: d.showNotes,
           sectionText: d.sectionText,
           subLinks: d.subLinks,
-          depthLimit: d.depthLimit
+          depthLimit: d.depthLimit,
+          author: d.author,
+          extra: d.extra,
+          created: d.created
         };
         try {
-          Docs.save(nd);
+          Docs.save(nd, v.isLibrary && d.updated);
         } catch (e) {
           if (S.storageOk) throw e;
         }
@@ -11389,7 +11980,7 @@ const Files = {
           types: [
             {
               description: 'FlowChartCreation / Mermaid',
-              accept: { 'application/json': ['.flowchart', '.json'], 'text/plain': ['.mmd', '.txt', '.mermaid'] }
+              accept: { 'application/json': ['.json'], 'text/plain': ['.flowchart', '.mmd', '.txt', '.mermaid'] }
             }
           ]
         });
@@ -11429,6 +12020,7 @@ const Files = {
 const Net = {
   async detect() {
     if (!/^https?:$/.test(location.protocol)) return null;
+    this.noAnswer = false;
     try {
       const r = await Util.fetchT('/api/health', {}, 2000);
       if (!r.ok) return null;
@@ -11438,12 +12030,15 @@ const Net = {
         this.showStatus();
         return j;
       }
-    } catch {}
+    } catch (e) {
+      this.noAnswer = !(e instanceof SyntaxError);
+    }
     return null;
   },
   showStatus() {
     const el = $('netStatus');
-    if (!S.server) {
+    if (S.owner) Owner.showNet();
+    if (!S.server || S.owner) {
       el.classList.add('hidden');
       return;
     }
@@ -11469,7 +12064,7 @@ const Net = {
       j = await r.json();
     } catch {}
     if (!r.ok) {
-      const e = new Error((j && j.error) || 'HTTP ' + r.status);
+      const e = new Error(serverText(j, r.status));
       e.status = r.status;
       e.data = j;
       throw e;
@@ -11489,10 +12084,12 @@ const Net = {
     return this.api('DELETE', 'diagrams/' + encodeURIComponent(id));
   },
   reviewLinks(id) {
+    if (S.owner && Owner.bases().length) return Owner.bases().map(b => b + '/?view=' + encodeURIComponent(id));
     const bases = S.server && S.server.lan_urls && S.server.lan_urls.length ? S.server.lan_urls : [location.origin];
     return bases.map(b => b.replace(/\/$/, '') + '/?view=' + encodeURIComponent(id));
   },
   async shareCurrent() {
+    if (S.owner) return Owner.share();
     if (!S.server) {
       await Net.detect();
     }
@@ -11687,7 +12284,8 @@ const Live = {
   codeTimer: null,
   failCount: 0,
   linkFor(id) {
-    const b = (S.server && S.server.lan_urls && S.server.lan_urls[0]) || location.origin;
+    const b =
+      (S.owner && Owner.bases()[0]) || (S.server && S.server.lan_urls && S.server.lan_urls[0]) || location.origin;
     return b.replace(/\/$/, '') + '/?live=' + encodeURIComponent(id);
   },
   /** Join (or start) a live session. init = {text, meta, code} when the starter's copy should seed a brand-new session. */
@@ -11712,6 +12310,7 @@ const Live = {
       name = name.trim().slice(0, 40) || 'Guest';
       App.setSetting('author', name);
     }
+    if (S.owner) await Owner.sent(); // a save that is still on its way would meet the live session
     let res;
     try {
       res = await Net.api('POST', `live/${encodeURIComponent(id)}/join`, { name, init: init || undefined });
@@ -11721,6 +12320,10 @@ const Live = {
     }
     this.id = id;
     this.stopped = false;
+    this.hist = [];
+    this.owed = null;
+    this.risk = false;
+    LiveKeep.tab = Util.newId(); // an earlier session's unconfirmed text keeps its own place
     this.attach(res, true);
     document.body.classList.add('live');
     $('bannerLive').classList.remove('hidden');
@@ -11728,6 +12331,7 @@ const Live = {
     if (!this.listening) this.listen();
     this.poll();
     UI.toast(t('liveJoined'));
+    LiveKeep.recover();
     return true;
   },
   /** Load the server state into the editor and a local library copy (kept up to date while editing). */
@@ -11773,6 +12377,8 @@ const Live = {
     this.last = ed().value;
     this.applying = false;
     if (this.last !== res.text) console.warn('live: editor text differs from server text after join');
+    this.remember(res.text);
+    this.saveError = res.save_error || null;
     this.shadow = res.text; // the server's text at client.rev (what we know for sure is stored)
     this.client = new LiveOT.Client(res.rev, {
       send: (rev, op) => this.sendOp(rev, op),
@@ -11796,6 +12402,7 @@ const Live = {
     });
     ['select', 'keyup', 'mouseup', 'focus'].forEach(ev => e.addEventListener(ev, () => this.scheduleSel()));
     addEventListener('pagehide', () => this.leave(true));
+    setInterval(() => this.beat(), 1500);
   },
   /** Called on every local change of the editor text. */
   onInput() {
@@ -11804,7 +12411,10 @@ const Live = {
     if (v === this.last) return;
     const op = LiveOT.Op.fromDiff(this.last, v, ed().selectionEnd);
     this.last = v;
+    this.risk = true;
+    this.ackAt = 0;
     this.client.local(op);
+    if (!this.keepTimer) this.keepTimer = setTimeout(() => this.keep(), 120);
     this.scheduleSel();
   },
   sendOp(rev, op) {
@@ -11813,13 +12423,16 @@ const Live = {
     this.sendChain = this.sendChain.then(async () => {
       for (let attempt = 0; this.on && !this.stopped; attempt++) {
         try {
-          await Net.api('POST', `live/${encodeURIComponent(this.id)}/op`, body);
+          const r = await Net.api('POST', `live/${encodeURIComponent(this.id)}/op`, body);
+          if (body.cid !== this.cid) return;
+          this.setSaveError(r && r.save_error);
           this.status('ok');
           return;
         } catch (e) {
+          if (body.cid !== this.cid) return; // joined again since: that took the text along
           if (e.status === 409 || e.status === 410 || e.status === 413 || e.status === 403) {
             if (e.status === 413) UI.toast(e.message, 'err', 6000);
-            this.rejoin();
+            this.rejoin(e.status === 413);
             return;
           }
           this.status('lost');
@@ -11847,6 +12460,7 @@ const Live = {
           throw new Error((j && j.error) || 'HTTP ' + r.status);
         }
         this.failCount = 0;
+        this.setSaveError(j.save_error);
         this.status('ok');
         for (const h of j.ops || []) this.queue.push(h);
         this.drain();
@@ -11868,6 +12482,7 @@ const Live = {
       try {
         const op = new LiveOT.Op(h.op);
         this.shadow = op.apply(this.shadow);
+        this.remember(this.shadow);
         this.client.server(op, h.cid === this.cid);
       } catch (e) {
         console.warn(e);
@@ -11895,49 +12510,160 @@ const Live = {
     Editor.updateMeta();
     App.onCodeChanged(true);
   },
-  /** Lost the session (server restarted, too far behind, …): join again; unsent changes are kept in History. */
-  async rejoin() {
+  /** Lost the session (server restarted, too far behind, …): join again and join my text with what the server has. */
+  async rejoin(refused) {
     if (this.rejoining || !this.on) return;
     this.rejoining = true;
     this.cid = null;
     this.status('lost');
+    if (refused) {
+      // the server will never take this text (too long): it becomes a chart of its own
+      LiveKeep.copy(this.record());
+      this.risk = false;
+      this.owed = null;
+    }
     for (let attempt = 0; this.on && !this.stopped; attempt++) {
       try {
         const res = await Net.api('POST', `live/${encodeURIComponent(this.id)}/join`, {
           name: S.settings.author || 'Guest'
         });
-        const mine = ed().value,
-          lost = mine !== res.text;
-        // Server still has exactly what we last saw (e.g. it restarted after saving)? Then re-send our unsent changes on top.
-        const resend = lost && res.text === this.shadow;
-        if (lost) {
+        if (!this.on || this.stopped) break;
+        this.onInput();
+        const mine = this.mineNow(),
+          hist = [...(this.owed ? this.owed.hist : []), ...this.hist],
+          e = ed(),
+          sel = [e.selectionStart, e.selectionEnd];
+        const bring = this.risk && mine !== res.text;
+        if (bring) {
           Model.sync();
           Docs.snapshot(S.doc, true);
         }
+        this.hist = [];
+        this.owed = null;
         this.attach(res, false);
         this.rejoining = false;
-        if (resend) {
-          Editor.set(mine);
-          App.onCodeChanged();
-        }
-        UI.toast(
-          resend ? t('liveRejoinedSent') : lost ? t('liveRejoinedLost') : t('liveRejoined'),
-          lost && !resend ? 'warn' : 'ok',
-          lost && !resend ? 7000 : 3000
-        );
+        if (bring) this.bring(mine, hist, sel);
+        else UI.toast(t('liveRejoined'));
+        this.keep();
         this.poll();
         return;
       } catch (e) {
         if (e.status === 404) {
           this.rejoining = false;
+          this.keep(true);
           this.stop();
-          App.fatal(t('reviewGone'));
+          if (S.owner) history.replaceState(null, '', location.pathname);
+          else App.fatal(t('reviewGone'));
+          setTimeout(() => LiveKeep.recover(), 300);
           return;
         }
         await new Promise(r => setTimeout(r, Math.min(10000, 1500 * (attempt + 1))));
       }
     }
     this.rejoining = false;
+  },
+  /* ---------- nothing typed is lost ---------- */
+  hist: [], // texts the server had lately, oldest first: after a restart it may be back at any of them
+  risk: false, // my typing may not be in the chart's file yet
+  owed: null, // my text from before a reconnect, about to be joined with the server's
+  saveError: null,
+  remember(text) {
+    const now = Date.now(),
+      h = this.hist;
+    if (h.length && h[h.length - 1].text === text) return;
+    h.push({ t: now, text });
+    while (h.length > 2 && now - h[1].t > 20000) h.shift();
+    if (h.length > 60) h.splice(1, 1);
+  },
+  mineNow() {
+    const v = this.last;
+    return this.owed ? LiveKeep.merge(this.owed.hist, this.owed.mine, v) : v;
+  },
+  /** Join my text from before with the text the session has now. Several people may do this at once: one after the other, so shared lines come once. */
+  bring(mine, hist, sel) {
+    const o = (this.owed = { mine, hist, sel }),
+      wait = Math.min(5, Math.max(0, this.people.length - 1)) * 600;
+    this.risk = true;
+    const go = () => {
+      if (this.owed !== o || !this.on || !this.cid) return; // joining again takes it along
+      if (this.composing) return setTimeout(go, 200);
+      this.onInput();
+      const now = this.last,
+        m = LiveKeep.merge(hist, mine, now);
+      this.owed = null;
+      if (m !== now) {
+        const keep = sel && Editor.mover(mine, m);
+        Editor.set(m);
+        if (keep) ed().setSelectionRange(keep(sel[0]), keep(sel[1]));
+        App.onCodeChanged();
+        UI.toast(t('liveRejoinedSent'), 'ok', 5000);
+      } else UI.toast(t('liveRejoined'));
+      this.keep();
+    };
+    if (wait) setTimeout(go, wait);
+    else go();
+  },
+  record() {
+    let h = this.owed ? [...this.owed.hist, ...this.hist] : this.hist;
+    if (h.length > 8) h = h.filter((x, i) => i === 0 || i >= h.length - 3 || i % Math.ceil(h.length / 5) === 0);
+    if (h.length * this.last.length > 1e6) h = [h[0], h[h.length - 1]];
+    return {
+      id: this.id,
+      t: Date.now(),
+      mode: S.doc.mode,
+      name: S.doc.name,
+      dir: S.doc.dir,
+      textDir: S.doc.textDir,
+      theme: S.doc.theme,
+      bg: S.doc.bg,
+      colors: S.doc.colors,
+      text: this.mineNow(),
+      hist: h.map(x => ({ t: x.t, text: x.text }))
+    };
+  },
+  /** My unconfirmed text into this browser's storage; closed = this window will not look after it any more. */
+  keep(closed) {
+    clearTimeout(this.keepTimer);
+    this.keepTimer = null;
+    if (!this.on || !this.risk || !this.client) return;
+    this.unsafe = !LiveKeep.write({ ...this.record(), closed: !!closed });
+  },
+  synced() {
+    return !!this.client && !this.client.pending && !this.owed && !this.queue.length && !this.rejoining;
+  },
+  beat() {
+    if (!this.on || !this.risk) return;
+    if (this.synced() && !this.saveError && this.state === 'ok') {
+      this.ackAt = this.ackAt || Date.now();
+      if (Date.now() - this.ackAt > 6000) {
+        // the server writes the file at the latest 3 seconds after a change
+        this.risk = false;
+        this.unsafe = false;
+        LiveKeep.drop();
+        return;
+      }
+    } else this.ackAt = 0;
+    this.keep();
+  },
+  /** Wait until the server has everything I typed (not when it does not answer). */
+  async settle(ms = 3000) {
+    this.onInput();
+    const end = Date.now() + ms;
+    while (this.on && !this.synced() && this.state !== 'lost' && Date.now() < end) await Util.sleep(60);
+    return this.synced();
+  },
+  setSaveError(code) {
+    code = code || null;
+    if (code === this.saveError) return;
+    this.saveError = code;
+    this.status(this.state);
+  },
+  /** For the header, while editing together: {cls, text, title} or null. */
+  headState() {
+    if (!this.on) return null;
+    if (this.state === 'lost') return { cls: 'err', text: t('ownOfflineKept'), title: t('liveReconnecting') };
+    if (this.saveError) return { cls: 'err', text: t('notSaved'), title: codeText(this.saveError) };
+    return null;
   },
   meta() {
     const d = S.doc;
@@ -12070,15 +12796,33 @@ const Live = {
   status(st) {
     const b = $('bannerLive');
     if (!b) return;
-    b.classList.toggle('lost', st === 'lost');
-    $('liveState').textContent = st === 'lost' ? t('liveReconnecting') : t('liveBanner');
+    const was = this.state;
+    this.state = st;
+    b.classList.toggle('lost', st === 'lost' || !!this.saveError);
+    $('liveState').textContent =
+      st === 'lost'
+        ? t('liveReconnecting')
+        : this.saveError
+          ? t('liveNotSaved', { e: codeText(this.saveError) })
+          : t('liveBanner');
+    if (was !== st || this.saveError !== this.shownError) App.updateSaveStatus();
+    this.shownError = this.saveError;
   },
   async copyLink() {
     const ok = await Util.copyText(this.linkFor(this.id));
     UI.toast(ok ? t('copied') : t('copyFail'), ok ? 'ok' : 'err');
   },
-  leave(silent) {
-    if (!this.on) return;
+  /** Leave the session. What the server has not confirmed stays in this browser and is brought in afterwards (LiveKeep). */
+  async leave(silent) {
+    if (!this.on || (this.leaving && !silent)) return;
+    if (!silent) {
+      this.leaving = true;
+      $('liveState').textContent = t('ownSaving');
+      await this.settle(3000);
+      this.leaving = false;
+      if (!this.on) return;
+    } else this.onInput();
+    this.keep(true);
     try {
       if (this.cid)
         navigator.sendBeacon(
@@ -12088,8 +12832,13 @@ const Live = {
     } catch {}
     if (!silent) {
       App.saveNow(true);
+      const down = this.state === 'lost';
       this.stop();
-      location.href = location.pathname;
+      if (S.owner) sessionStorage.setItem('fcc.leftLive', this.id); // others may go on: do not join again by itself
+      if (down) {
+        history.replaceState(null, '', location.pathname); // the page cannot be loaded now: stay here
+        App.updateSaveStatus();
+      } else location.href = location.pathname;
     }
   },
   stop() {
@@ -12101,6 +12850,242 @@ const Live = {
   }
 };
 window.Live = Live;
+
+/* ---------------- live text that the server has not confirmed ---------------- */
+// Each window keeps it under its own key. A record whose window was closed, reloaded or crashed is taken up by any window
+// of this browser: joined with the chart as it is now, or kept as a chart of its own when there is no such chart any more.
+const LiveKeep = {
+  tab: Util.newId(),
+  page: Util.newId(),
+  pre: LS_PREFIX + 'live.',
+  busy: false,
+  waiting: new Set(), // charts with text that still has to be brought in
+  write(rec) {
+    try {
+      localStorage.setItem(this.pre + this.tab, JSON.stringify(rec));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  drop() {
+    try {
+      localStorage.removeItem(this.pre + this.tab);
+    } catch {}
+  },
+  init() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    this.recover();
+    setInterval(() => this.recover(), 3000);
+  },
+  async recover() {
+    if (this.busy || (S.owner && Owner.paused)) return;
+    this.busy = true;
+    try {
+      const keys = Object.keys(localStorage).filter(
+        k => k.startsWith(this.pre) && !(Live.on && k === this.pre + this.tab)
+      );
+      const wait = new Set();
+      for (const k of keys) {
+        let rec = null;
+        try {
+          rec = JSON.parse(localStorage.getItem(k));
+        } catch {}
+        if (!rec || !ID_RE.test(rec.id || '') || typeof rec.text !== 'string' || !Array.isArray(rec.hist)) {
+          localStorage.removeItem(k);
+          continue;
+        }
+        if (!rec.closed && Date.now() - rec.t < 7000) {
+          if (rec.mine === this.page) wait.add(rec.id);
+          continue; // its window is alive
+        }
+        localStorage.setItem(k, JSON.stringify({ ...rec, closed: false, t: Date.now(), mine: this.page })); // ours for now
+        let done = false;
+        try {
+          done = await this.giveBack(rec);
+        } catch (e) {
+          if (e.status) console.warn('FlowChartCreation: live text not brought in yet', e);
+        }
+        if (done) localStorage.removeItem(k);
+        else wait.add(rec.id);
+      }
+      if ([...wait].join() !== [...this.waiting].join()) {
+        this.waiting = wait;
+        App.updateSaveStatus();
+        Owner.drawWarn();
+      }
+    } catch {
+    } finally {
+      this.busy = false;
+    }
+  },
+  /** → true when the text is safe elsewhere. */
+  async giveBack(rec) {
+    if (Live.on && Live.id === rec.id) {
+      if (!Live.cid || Live.owed || S.doc.mode !== rec.mode) return false;
+      Live.bring(rec.text, rec.hist, null);
+      Live.keep();
+      return true;
+    }
+    let cur = null;
+    try {
+      cur = await Net.get(rec.id);
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
+    if (!cur && S.owner && Owner.list.has(rec.id)) {
+      // it is Local now: the owner's own chart
+      const doc = Owner.isOpen(rec.id) ? (App.saveNow(true), S.doc) : Docs.load(rec.id);
+      if (doc && (doc.mode === 'simple' ? 'simple' : 'mermaid') === rec.mode) {
+        const now = Model.editorText(doc),
+          m = this.merge(rec.hist, rec.text, now);
+        if (m === now) return true;
+        const next = { ...doc };
+        if (rec.mode === 'simple') next.src = m;
+        else next.code = m;
+        Model.normalize(next);
+        if (doc === S.doc) Owner.show(next);
+        Docs.save(doc === S.doc ? S.doc : next);
+        UI.toast(t('liveBroughtIn', { n: doc.name }), 'ok', 6000);
+        return true;
+      }
+    }
+    if (!cur || (cur.mode === 'simple' ? 'simple' : 'mermaid') !== rec.mode) return this.copy(rec);
+    const now = Model.editorText(cur);
+    if (this.merge(rec.hist, rec.text, now) === now) return true;
+    const base = 'live/' + encodeURIComponent(rec.id) + '/',
+      j = await Net.api('POST', base + 'join', { name: S.settings.author || 'Guest' }),
+      m = this.merge(rec.hist, rec.text, j.text);
+    let bad = null;
+    try {
+      if (m !== j.text)
+        await Net.api('POST', base + 'op', { cid: j.cid, rev: j.rev, op: LiveOT.Op.fromDiff(j.text, m).ops, seq: 1 });
+    } catch (e) {
+      bad = e;
+    }
+    const l = await Net.api('POST', base + 'leave', { cid: j.cid }).catch(() => null);
+    if (bad) {
+      if (bad.status === 413) return this.copy(rec);
+      throw bad;
+    }
+    if (m !== j.text && !rec.told) {
+      rec.told = true;
+      UI.toast(t('liveBroughtIn', { n: cur.name }), 'ok', 6000);
+    }
+    return !!l && !l.save_error;
+  },
+  /** Keep the text as a chart of its own (in the owner's library, or in a colleague's browser). */
+  copy(rec) {
+    const simple = rec.mode === 'simple';
+    const d = Model.normalize({
+      id: Util.newId(),
+      name: Owner.copyName(rec.name || t('untitled')),
+      mode: rec.mode,
+      src: simple ? rec.text : undefined,
+      code: simple ? '' : rec.text,
+      dir: rec.dir,
+      textDir: rec.textDir,
+      theme: Valid.theme(rec.theme),
+      bg: Valid.bg(rec.bg),
+      colors: rec.colors
+    });
+    if (rec.text.length > LIMITS.codeChars) {
+      Files.download(new Blob([rec.text], { type: 'text/plain;charset=utf-8' }), Util.safeFileName(d.name) + '.txt');
+      UI.toast(t('liveTooLongFile', { n: d.name }), 'warn', 12000);
+      return true;
+    }
+    Docs.save(d);
+    UI.toast(t('liveKeptCopy', { n: rec.name || '', c: d.name }), 'warn', 12000);
+    return true;
+  },
+  /** Which of the server's earlier texts did it go on from? The latest one with nothing missing now. */
+  pick(hist, theirs) {
+    const have = new Set(theirs.split('\n'));
+    let best = null,
+      least = Infinity;
+    for (const h of hist) {
+      if (h.text === theirs) return theirs;
+      const gone = h.text.split('\n').filter(x => !have.has(x)).length;
+      if (gone <= least) {
+        least = gone;
+        best = h.text;
+      }
+    }
+    return best ?? '';
+  },
+  /** Pairs [i, j] of equal lines, in order (longest common subsequence). */
+  pairs(a, b) {
+    const out = [];
+    let p = 0,
+      q = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) out.push([p, p++]);
+    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const n = a.length - p - q,
+      m = b.length - p - q;
+    if (n && m && n * m <= 9e6) {
+      const w = m + 1,
+        L = new Uint16Array((n + 1) * w);
+      for (let i = n - 1; i >= 0; i--)
+        for (let j = m - 1; j >= 0; j--)
+          L[i * w + j] =
+            a[p + i] === b[p + j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+      for (let i = 0, j = 0; i < n && j < m;)
+        if (a[p + i] === b[p + j]) out.push([p + i++, p + j++]);
+        else if (L[(i + 1) * w + j] >= L[i * w + j + 1]) i++;
+        else j++;
+    }
+    for (let k = q; k > 0; k--) out.push([a.length - k, b.length - k]);
+    return out;
+  },
+  /** Three-way join by lines: both people's changes; where both changed the same place, the lines of both. */
+  merge(hist, mine, theirs) {
+    if (mine === theirs) return theirs;
+    const base = this.pick(hist, theirs);
+    if (base === theirs) return mine;
+    if (base === mine) return theirs;
+    const O = base.split('\n'),
+      M = mine.split('\n'),
+      T = theirs.split('\n');
+    const om = new Map(this.pairs(O, M)),
+      ot = new Map(this.pairs(O, T)),
+      out = [];
+    const part = (o, m, x) => {
+      const s = l => l.join('\n') + ':' + l.length;
+      if (s(m) === s(o)) return x;
+      if (s(x) === s(o) || s(x) === s(m)) return m;
+      const old = new Set(o),
+        res = [];
+      // the same line, typed further on one side only: the longer one is enough
+      const grown = (l, other) => other.some(y => y !== l && y.startsWith(l) && o.some(z => z && l.startsWith(z)));
+      let i = 0,
+        j = 0;
+      for (const [a, b] of [...this.pairs(m, x), [m.length, x.length]]) {
+        for (; j < b; j++) if (!old.has(x[j]) && !grown(x[j], m)) res.push(x[j]);
+        for (; i < a; i++) if (!old.has(m[i]) && !grown(m[i], x)) res.push(m[i]);
+        if (a < m.length) res.push(m[a]);
+        i = a + 1;
+        j = b + 1;
+      }
+      return res;
+    };
+    let o0 = 0,
+      m0 = 0,
+      t0 = 0;
+    for (let i = 0; i <= O.length; i++) {
+      const end = i === O.length;
+      if (!end && !(om.has(i) && ot.has(i))) continue;
+      const m1 = end ? M.length : om.get(i),
+        t1 = end ? T.length : ot.get(i);
+      out.push(...part(O.slice(o0, i), M.slice(m0, m1), T.slice(t0, t1)));
+      if (!end) out.push(O[i]);
+      o0 = i + 1;
+      m0 = m1 + 1;
+      t0 = t1 + 1;
+    }
+    return out.join('\n');
+  }
+};
+window.LiveKeep = LiveKeep;
 /* ---------------------------- sub-flows ---------------------------- */
 // Local sub-flows are "== Name ==" sections of the same text; shared sub-flows ("sub: @Name") are other diagrams.
 // The server is the authority for the checks (it refuses loops / too deep); this copy gives instant feedback and works offline.
@@ -12110,6 +13095,10 @@ const Subs = {
   stepsWord() {
     return t('subSteps');
   },
+  /** The id the server knows this chart by (null = it does not). */
+  selfId(d) {
+    return d.sharedId || (S.owner && !S.review ? d.id : null);
+  },
   key(name) {
     return String(name || '')
       .toLowerCase()
@@ -12118,11 +13107,19 @@ const Subs = {
       .replace(/\s+/g, ' ')
       .trim();
   },
-  /** Facts about the shared sub-flows a document uses: from the server when connected, else from this browser's library. */
+  /**
+   * Facts about the shared sub-flows a document uses. The server only knows charts that were shared, so its answer is
+   * joined with this browser's library: for a shared chart (or a review) the server's version of a sub-flow counts, for a
+   * chart that was never shared the library's own version does.
+   */
   sharedFor(d) {
-    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === (d.sharedId || null))
-      return S.subCheck.shared || {};
-    return this.localShared(d, new Set([d.id]));
+    const local = this.localShared(d, new Set([d.id]));
+    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === this.selfId(d)) {
+      const server = S.subCheck.shared || {};
+      if (S.owner && !S.review) return { ...server, ...local }; // the library in memory is the server's own
+      return d.sharedId || S.review ? { ...local, ...server } : { ...server, ...local };
+    }
+    return local;
   },
   /**
    * Checker results are pure functions of (text, options), and the same chart is checked several times per keystroke
@@ -12229,7 +13226,7 @@ const Subs = {
       const src = d.src || '',
         links = {};
       for (const [k, v] of Object.entries(d.subLinks || {}))
-        if (v && v.sid) links[k] = { id: v.sid, rev: v.srev != null ? v.srev : null };
+        if (v && (v.sid || (S.owner && v.id))) links[k] = { id: v.sid || v.id, rev: v.srev != null ? v.srev : null };
       try {
         const r = await Net.api('POST', 'check', {
           src,
@@ -12238,16 +13235,17 @@ const Subs = {
           name: d.name,
           subLinks: links,
           depthLimit: d.depthLimit,
-          selfId: d.sharedId || null
+          selfId: this.selfId(d)
         });
         if (S.doc !== d || (d.src || '') !== src) return;
         const before = JSON.stringify(S.subCheck && S.subCheck.src === src ? S.subCheck.shared : null);
-        S.subCheck = { ...r, src, selfId: d.sharedId || null };
+        S.subCheck = { ...r, src, selfId: this.selfId(d) };
         for (const [k, v] of Object.entries(r.subLinks || {})) {
           const cur = (d.subLinks || {})[k] || {};
           d.subLinks = { ...(d.subLinks || {}), [k]: { ...cur, sid: v.id, srev: cur.srev != null ? cur.srev : v.rev } };
         }
-        const mine = this.docResult(d)
+        // compare the two checkers on the same facts (the library may know sub-flows that were never shared)
+        const mine = this.compile(src, { ...this.baseOpts(d), shared: r.shared || {} })
           .issues.map(i => [i.level, i.code, i.line].join(':'))
           .sort()
           .join('|');
@@ -12329,7 +13327,7 @@ const Subs = {
       const sid = S.subCheck.shared[name].id;
       for (const id of this.libDocs()) {
         const x = Docs.load(id);
-        if (x && x.sharedId === sid) {
+        if (x && (x.sharedId === sid || (S.owner && id === sid))) {
           localId = id;
           break;
         }
@@ -12559,6 +13557,7 @@ const Subs = {
       name,
       mode: 'simple',
       src: body,
+      folder: S.doc.folder,
       dir: S.doc.dir,
       textDir: S.doc.textDir,
       theme: S.doc.theme,
@@ -12566,7 +13565,10 @@ const Subs = {
     });
     Docs.save(nd);
     const link = { id: nd.id };
-    if (S.server && !S.server.read_only) {
+    if (S.owner) {
+      link.sid = nd.id;
+      if (S.doc.sharedId) Owner.setShared(nd.id, true); // colleagues see this chart, so they need its sub-flow
+    } else if (S.server && !S.server.read_only) {
       try {
         const sid = nd.id;
         const r = await Net.put(sid, {
@@ -12654,7 +13656,7 @@ const Subs = {
   async link() {
     if (S.review || !Model.isSimple(S.doc)) return;
     let items = [];
-    if (S.server) {
+    if (S.server && !S.owner) {
       try {
         items = ((await Net.list()).items || [])
           .filter(x => x.mode === 'simple' && x.id !== S.doc.sharedId && ID_RE.test(x.id))
@@ -12702,6 +13704,10 @@ const Subs = {
         6000
       );
       return;
+    }
+    if (S.owner && S.doc.sharedId && !(Owner.list.get(it.id) || {}).shared) {
+      if (!(await UI.confirm(t('subLinkTitle'), t('subLinkShare', { x: it.name }), t('subLinkShareOk')))) return;
+      if (!(await Owner.setShared(it.id, true))) return;
     }
     S.doc.subLinks = test.subLinks;
     const { v, a, text } = this.lineInfo(),
@@ -12788,7 +13794,11 @@ const Updates = {
     el.querySelector('[data-u=ok]').onclick = () => this.accept(u);
     el.querySelector('[data-u=keep]').onclick = () => this.keep(u);
     el.querySelector('[data-u=why]').onclick = () =>
-      S.server ? Audit.open(u.info.id, u.name) : UI.toast(t('subHistLocal'), 'warn');
+      S.owner
+        ? Owner.history(u.info.id)
+        : S.server
+          ? Audit.open(u.info.id, u.name)
+          : UI.toast(t('subHistLocal'), 'warn');
   },
   record(action, u, extra) {
     S.doc.subLog = [
@@ -12820,7 +13830,11 @@ const Updates = {
   async keep(u) {
     let old = null;
     try {
-      if (S.server) old = await Net.api('GET', `diagrams/${encodeURIComponent(u.info.id)}/versions/${u.seen}`);
+      if (S.owner) {
+        const p = Owner.path(u.info.id) + '/versions',
+          v = ((await Net.api('GET', p)).items || []).filter(x => x.rev <= u.seen).sort((a, b) => b.rev - a.rev)[0];
+        if (v) old = await Net.api('GET', p + '/' + v.rev);
+      } else if (S.server) old = await Net.api('GET', `diagrams/${encodeURIComponent(u.info.id)}/versions/${u.seen}`);
       else {
         const h = Store.get('hist.' + u.info.id, []) || [];
         old =
@@ -13726,6 +14740,7 @@ const UI = {
   /* library */
   openLibrary() {
     App.saveNow();
+    if (S.owner) return OwnerLib.open();
     this.libOpen = true;
     const p = this.dialog({
       title: t('libTitle'),
@@ -13738,6 +14753,7 @@ const UI = {
     });
   },
   async renderLibrary() {
+    if (S.owner) return OwnerLib.draw();
     const body = $('libBody');
     if (!body) return;
     const tabs = `<div class="tabs" style="margin:-16px -16px 14px"><button class="tab ${this.libTab === 'device' ? 'on' : ''}" onclick="UI.libTab='device';UI.renderLibrary()">${t('libDevice')}</button>
@@ -13813,6 +14829,7 @@ const UI = {
     }
   },
   async openHistory(id) {
+    if (S.owner) return Owner.history(id);
     const doc = id === S.doc.id ? S.doc : Docs.load(id);
     if (!doc) return;
     const h = Docs.history(id);
@@ -15616,7 +16633,7 @@ const Tests = {
       if (!a.ok) throw new Error('a file busy for a moment should still be written');
       const b = await Files.writeHandle(mk(99), blob);
       if (b.ok) throw new Error('a folder that always refuses must be reported');
-      const keep = { pick: window.showSaveFilePicker, np: Files.noPicker, dl: Files.download };
+      const keep = { pick: window.showSaveFilePicker, np: Files.noPicker, dl: Files.download, dlg: UI.dialog };
       let picked = 0,
         downloaded = 0;
       try {
@@ -15644,6 +16661,7 @@ const Tests = {
           threw = true;
         }
         if (!threw || picked) throw new Error('a failed build must stop before any file is created');
+        UI.dialog = async () => true; // "Download instead"
         const r = await Files.saveAs({
           title: 'x',
           suggested: 'x',
@@ -15652,12 +16670,13 @@ const Tests = {
           desc: 'x',
           build: async () => blob
         });
-        if (!r || !r.fallback || downloaded !== 1)
-          throw new Error('a refused folder must fall back to a normal download');
+        if (!r || !r.fallback || r.verified || downloaded !== 1)
+          throw new Error('a refused folder must offer a normal download, never "saved and verified"');
       } finally {
         window.showSaveFilePicker = keep.pick;
         Files.noPicker = keep.np;
         Files.download = keep.dl;
+        UI.dialog = keep.dlg;
       }
       return 'busy file retried, failed build creates nothing, refused folder → download';
     });
@@ -15735,7 +16754,10 @@ const Tests = {
     });
     return T;
   },
-  async run() {
+  run() {
+    return Owner.pauseFor(() => this.runAll());
+  },
+  async runAll() {
     const defs = this.defs();
     this.results = defs.map(d => ({ name: d.name, st: 'run', detail: '', ms: null }));
     this.draw();
@@ -15779,7 +16801,15 @@ const App = {
   updateSaveStatus() {
     const el = $('saveStatus');
     if (!el || !S.doc) return;
-    const st = S.saveState;
+    const st = S.saveState,
+      own = st !== 'error' && (Live.headState() || (S.owner && Owner.state()));
+    if (S.owner) Owner.drawFlag();
+    if (own) {
+      el.className = 'pill edit-only ' + own.cls;
+      el.querySelector('.lbl').textContent = own.text;
+      el.title = own.title || own.text;
+      return;
+    }
     el.className = 'pill edit-only ' + ({ saved: 'ok', dirty: 'warn', error: 'err' }[st] || '');
     el.querySelector('.lbl').textContent =
       st === 'saved'
@@ -15917,7 +16947,7 @@ const App = {
       UI.libOpen = false;
     }
   },
-  newDoc() {
+  newDoc(folder) {
     this.saveNow();
     const n = Docs.index().length + 1;
     const d = Model.normalize({
@@ -15927,7 +16957,8 @@ const App = {
       src: t('newStarterSimple'),
       dir: 'TD',
       theme: 'dark',
-      bg: 'dark'
+      bg: 'dark',
+      folder: typeof folder === 'string' ? folder : undefined
     });
     try {
       Docs.save(d);
@@ -15975,7 +17006,18 @@ const App = {
       mode: d.mode,
       dir: d.dir,
       theme: d.theme,
-      bg: d.bg
+      bg: d.bg,
+      ...(S.owner
+        ? {
+            textDir: d.textDir,
+            colors: d.colors,
+            showNotes: d.showNotes,
+            sectionText: d.sectionText,
+            depthLimit: d.depthLimit,
+            subLinks: d.subLinks,
+            folder: d.folder
+          }
+        : {})
     };
     try {
       Docs.save(nd);
@@ -15986,6 +17028,7 @@ const App = {
     UI.renderLibrary();
   },
   async deleteDoc(id) {
+    if (S.owner) return Owner.del(id);
     const d = Docs.load(id) || (S.doc.id === id ? S.doc : null);
     if (!d) return;
     if (!(await UI.confirm(t('del'), t('confirmDelete', { n: d.name }), t('del'), true))) return;
@@ -16376,7 +17419,10 @@ const App = {
     addEventListener('beforeunload', e => {
       if (S.review) return;
       const ok = this.saveNow(true);
-      if (!ok || !S.storageOk) {
+      if (Live.on && Live.unsafe) {
+        e.preventDefault();
+        e.returnValue = t('unsavedLeave');
+      } else if (S.owner ? !ok || Owner.unsafe : !ok || !S.storageOk) {
         e.preventDefault();
         e.returnValue = t('unsavedLeave');
       }
@@ -16393,7 +17439,8 @@ const App = {
     }
     if (!window.jspdf) this.fatal(t('fatalLib', { l: 'jsPDF' }));
     S.storageOk = Store.available();
-    if (!S.storageOk) $('bannerStorage').classList.remove('hidden');
+    await Owner.init(); // the computer that runs the server: the charts are files there
+    if (!S.storageOk && !S.owner) $('bannerStorage').classList.remove('hidden');
     SaveDir.load(); // safety check for the remembered save folders
     // 2) settings
     const st = Store.get('settings', {});
@@ -16412,6 +17459,7 @@ const App = {
     Files.initDrop();
     this.initSplitter();
     this.initKeys();
+    setTimeout(() => LiveKeep.init(), 400); // live text an earlier window could not hand over
     // 3) review mode?
     const params = new URLSearchParams(location.search);
     if (params.get('view')) {
@@ -16429,9 +17477,18 @@ const App = {
     // 4) restore last work (with index repair)
     Docs.repairIndex();
     let doc = S.settings.lastId && Docs.load(S.settings.lastId);
+    if (!doc && S.owner && S.settings.lastId) doc = await Owner.lostChart(S.settings.lastId);
     if (!doc) {
       const first = Docs.index()[0];
       doc = first && Docs.load(first.id);
+    }
+    if (!doc && S.owner) {
+      if (S.settings.showGuide == null) this.setSetting('showGuide', true); // first start: the short guide is open
+      Owner.openDraft();
+      window.__fccAppReady = true;
+      if (params.get('selftest') === '1') window.__selftest = await Tests.run();
+      else Owner.importDialog(true);
+      return;
     }
     if (!doc) {
       // migrate legacy v1 autosave if present, else start with a template
@@ -16462,6 +17519,1710 @@ const App = {
 window.addEventListener('load', () => {
   App.init().catch(e => App.fatal('Startup error: ' + (e.message || e)));
 });
+/* ------------------------- readable chart file ------------------------- */
+// One chart = a few "key: value" lines, a line of dashes, then the chart text exactly as typed. The server reads and writes the same format.
+const ChartFile = {
+  LINE: '-'.repeat(40),
+  SUB: '='.repeat(20) + ' sub-flow ' + '='.repeat(20),
+  subRe: /^={10,}[ \t]*sub-flow[ \t]*={10,}[ \t]*$/im,
+  DIRS: { TD: 'top to bottom', BT: 'bottom to top', LR: 'left to right', RL: 'right to left' },
+  KNOWN: [
+    'name',
+    'shared',
+    'direction',
+    'updated',
+    'id',
+    'type',
+    'text direction',
+    'theme',
+    'background',
+    'show notes',
+    'section text',
+    'depth limit',
+    'author',
+    'colors'
+  ],
+  one(d) {
+    const p = x => String(x).padStart(2, '0'),
+      u = new Date(d.updated || Date.now()),
+      out = [];
+    const kv = (k, v) => out.push((k + ': ').padEnd(11) + String(v).replace(/\s*[\r\n]+\s*/g, ' '));
+    kv('name', d.name);
+    kv('shared', d.sharedId && S.owner ? 'yes' : 'no');
+    kv('direction', this.DIRS[d.dir] || this.DIRS.TD);
+    kv(
+      'updated',
+      `${u.getFullYear()}-${p(u.getMonth() + 1)}-${p(u.getDate())} ${p(u.getHours())}:${p(u.getMinutes())}`
+    );
+    if (d.id) kv('id', d.id);
+    if (!Model.isSimple(d)) kv('type', 'mermaid');
+    if (d.textDir === 'rtl' || d.textDir === 'ltr') kv('text direction', d.textDir);
+    if (d.theme && d.theme !== 'dark') kv('theme', d.theme);
+    if (d.bg && d.bg !== 'dark') kv('background', d.bg);
+    if (d.showNotes === false) kv('show notes', 'no');
+    if (d.sectionText && d.sectionText !== 'inside') kv('section text', d.sectionText);
+    if (d.depthLimit != null) kv('depth limit', d.depthLimit);
+    if (d.author) kv('author', d.author);
+    if (d.colors && Object.keys(d.colors).length) kv('colors', this.colorText(d.colors));
+    out.push(...(d.extra || []));
+    return out.join('\n') + '\n' + this.LINE + '\n' + this.text(d) + '\n';
+  },
+  text(d) {
+    return Model.editorText(d).replace(/\r\n?/g, '\n');
+  },
+  /** One line, spaced like the server writes it. */
+  colorText(c) {
+    const pair = (k, v) => JSON.stringify(k) + ': ' + v;
+    const obj = list => '{' + list.join(', ') + '}';
+    return obj(
+      Colors.TYPES.filter(k => c[k]).map(k =>
+        pair(k, obj(['fill', 'stroke'].filter(x => c[k][x]).map(x => pair(x, JSON.stringify(c[k][x].toLowerCase())))))
+      )
+    );
+  },
+  /** The text of a file with a chart and the sub-flow charts it uses; read back and compared before it is handed out. */
+  build(d, subs = []) {
+    const all = [d, ...subs];
+    if (!all.some(x => this.subRe.test(this.text(x)))) {
+      const text = all.map(x => this.one(x)).join(this.SUB + '\n');
+      const r = this.parse(text, 'x'),
+        back = r ? [r.doc, ...r.subflows] : [];
+      const same = (a, b) =>
+        a.name === b.name &&
+        a.mode === (b.mode === 'simple' ? 'simple' : 'mermaid') &&
+        Model.editorText(a) === this.text(b) &&
+        a.dir === (b.dir || 'TD');
+      if (back.length === all.length && back.every((x, i) => same(x, all[i]))) return text;
+    }
+    // a text that contains the separator line itself: the older JSON format holds anything
+    const json = JSON.stringify(
+      {
+        app: 'FlowChartCreation',
+        format: 2,
+        appVersion: APP_VERSION,
+        savedAt: new Date().toISOString(),
+        doc: Files.docPayload(d),
+        subflows: subs.length ? subs.map(x => Files.docPayload(x)) : undefined
+      },
+      null,
+      2
+    );
+    const chk = Valid.projectText(json, 'x');
+    if (!chk.ok) throw new Error(chk.msg);
+    if (Model.editorText(chk.docs[0]) !== Model.editorText(d)) throw new Error('self-check failed');
+    return json;
+  },
+  /** → {doc, subflows} in the shape of the JSON format, or null when the text is not a readable chart file. */
+  parse(text, baseName) {
+    const s = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+    if (s.trimStart().startsWith('{')) return null;
+    const parts = [];
+    let rest = s;
+    for (;;) {
+      const m = this.subRe.exec(rest);
+      if (!m) break;
+      parts.push(rest.slice(0, m.index));
+      rest = rest.slice(m.index + m[0].length).replace(/^\n/, '');
+    }
+    parts.push(rest);
+    const first = this.parseOne(parts[0], baseName);
+    if (!first) return null;
+    const subs = parts.slice(1).map(p => this.parseOne(p, t('untitled')));
+    if (subs.some(x => !x)) return null;
+    return { doc: first, subflows: subs };
+  },
+  parseOne(s, baseName) {
+    const h = {},
+      extra = [],
+      shared = [];
+    let pos = 0,
+      known = 0;
+    for (let n = 0; ; n++) {
+      if (pos >= s.length || n > 100) return null;
+      let e = s.indexOf('\n', pos);
+      if (e < 0) e = s.length;
+      const line = s.slice(pos, e);
+      pos = e + 1;
+      if (/^-{10,}[ \t]*$/.test(line)) break;
+      if (!line.trim()) continue;
+      const m = line.match(/^\s*([^:]+?)\s*:\s*(.*?)\s*$/),
+        k = m ? m[1].replace(/\s+/g, ' ').toLowerCase() : '';
+      if (this.KNOWN.includes(k)) {
+        if (k === 'shared') shared.push(/^(yes|true|on|1|כן)$/i.test(m[2]));
+        if (!(k in h)) h[k] = m[2];
+        known++;
+      } else extra.push(line.trimEnd()); // lines we do not know are kept
+    }
+    if (!known) return null;
+    const body = s.slice(pos).replace(/\n$/, '');
+    const no = v => /^(no|false|off|0|לא)$/i.test(v || '');
+    const dir = (h.direction || '').toLowerCase().replace(/\s+/g, ' ');
+    let colors = null;
+    try {
+      colors = h.colors ? JSON.parse(h.colors) : null;
+    } catch {}
+    const simple = (h.type || '').toLowerCase() !== 'mermaid';
+    return {
+      id: (h.id || '').toLowerCase() || null,
+      name: h.name || baseName,
+      mode: simple ? 'simple' : 'mermaid',
+      src: simple ? body : undefined,
+      code: simple ? '' : body,
+      dir: Object.keys(this.DIRS).find(k => this.DIRS[k] === dir || k.toLowerCase() === dir) || 'TD',
+      textDir: (h['text direction'] || 'auto').toLowerCase(),
+      theme: (h.theme || 'dark').toLowerCase(),
+      bg: (h.background || 'dark').toLowerCase(),
+      showNotes: !no(h['show notes']),
+      sectionText: (h['section text'] || 'inside').toLowerCase(),
+      depthLimit: /^\d+$/.test(h['depth limit'] || '') ? +h['depth limit'] : null,
+      author: h.author || undefined,
+      colors,
+      shared: shared.length > 0 && shared.every(Boolean),
+      extra
+    };
+  }
+};
+
+/* ---------------------------- owner mode ---------------------------- */
+// On the computer that runs the server, the charts are files on disk and the server is the truth. Docs / Store keep their
+// synchronous API: they work on a copy in memory, and Owner sends every change to the server and takes in what changed there.
+// Changes not yet confirmed also sit in localStorage (the outbox), so a reload or a stopped server never loses them.
+S.owner = false;
+const Owner = {
+  POLL: 2000,
+  seq: 0,
+  srv: new Map(), // id → the server version this window last took in: {rev, meta, th}
+  list: new Map(), // id → library entry {id, name, updated, type, shared, folder, live, author, mode}
+  out: new Map(), // id → change not yet confirmed {id, base, doc, err?, retryAt?}
+  later: new Map(), // id → server change that waits because this window has newer text
+  folders: [],
+  problems: [],
+  root: '',
+  net: null,
+  online: true,
+  paused: false,
+  draft: null,
+  chain: Promise.resolve(),
+  holds(k) {
+    return S.owner && /^(doc\.|hist\.|index$|settings$)/.test(k);
+  },
+  /* ---------- talking to the server ---------- */
+  async api(method, path, body, ms = 15000) {
+    const r = await Util.fetchT(
+      '/api/' + path,
+      {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined
+      },
+      ms
+    );
+    const j = await r.json().catch(() => null);
+    if (!r.ok) throw Object.assign(new Error(serverText(j, r.status)), { status: r.status, data: j || {} });
+    return j || {};
+  },
+  path(id) {
+    return 'library/charts/' + encodeURIComponent(id);
+  },
+  isOffline(e) {
+    return !e.status || e.status === 502 || e.status === 503 || e.status === 504;
+  },
+  /** One thing at a time: sending, polling and library actions never overlap. */
+  run(fn) {
+    const p = this.chain.then(fn);
+    this.chain = p.catch(() => {});
+    return p;
+  },
+  setOnline(on) {
+    if (this.online === on) return;
+    this.online = on;
+    if (on) this.needFull = true; // the server may have been restarted: compare everything once
+    App.updateSaveStatus();
+    this.showNet();
+  },
+  /* ---------- start ---------- */
+  async init() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    window.__fccStarting = true; // all parts are loaded: waiting for the server is not a damaged file
+    let h = await Net.detect();
+    for (let i = 0; !h && Net.noAnswer && i < 4; i++) {
+      await Util.sleep(700);
+      h = await Net.detect();
+    }
+    if (!h || !h.owner) return;
+    let lib = null;
+    while (!lib) {
+      try {
+        lib = await this.api('GET', 'library', null, 60000);
+      } catch (e) {
+        App.fatal(t('ownLoadFail', { e: e.message }));
+        await Util.sleep(2000);
+      }
+    }
+    $('bannerFatal').classList.add('hidden');
+    let own = {};
+    try {
+      own = JSON.parse(localStorage.getItem(LS_PREFIX + 'settings')) || {};
+    } catch {}
+    S.owner = true;
+    document.body.classList.add('owner');
+    const fromServer = lib.settings && typeof lib.settings === 'object' ? lib.settings : {};
+    const st = { ...(Object.keys(fromServer).length ? {} : own), ...fromServer };
+    try {
+      st.lastId = sessionStorage.getItem('fcc.lastId') || st.lastId; // each window comes back to its own chart
+    } catch {}
+    this.sentSettings = JSON.stringify(fromServer);
+    mem.set('settings', JSON.stringify(st));
+    this.takeLibrary(lib);
+    await this.adopt(true);
+    this.reindex();
+    this.listen();
+    this.loop();
+  },
+  listen() {
+    addEventListener('pagehide', () => this.lastCall());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) this.tick();
+    });
+  },
+  async loop() {
+    for (let n = 0; S.owner && !this.closed; n++) {
+      if (n % 5 === 0) this.run(() => this.status()).catch(() => {});
+      if (n % 10 === 9) await this.adopt(false);
+      await this.tick();
+      await Util.sleep(this.POLL);
+    }
+  },
+  tick() {
+    if (this.paused || this.closed) return Promise.resolve();
+    return this.run(async () => {
+      await this.flush();
+      await this.poll();
+    }).catch(e => console.warn('FlowChartCreation: library update failed', e));
+  },
+  /* ---------- chart ↔ document ---------- */
+  links(v) {
+    const out = {};
+    for (const [k, x] of Object.entries(v || {}))
+      if (x && x.id) out[k] = { id: x.id, sid: x.id, ...(x.rev != null ? { rev: x.rev, srev: x.rev } : {}) };
+    return out;
+  },
+  linksOut(v) {
+    const out = {};
+    for (const [k, x] of Object.entries(v || {})) {
+      const id = x && (x.sid || x.id);
+      if (id) out[k] = { id, rev: x.srev ?? x.rev ?? null };
+    }
+    return out;
+  },
+  toDoc(c) {
+    const simple = c.mode === 'simple';
+    const d = {
+      id: c.id,
+      name: c.name,
+      mode: simple ? 'simple' : 'mermaid',
+      src: simple ? c.src || '' : typeof c.src === 'string' ? c.src : undefined, // Mermaid: the simple text it was made from
+      code: c.code || '',
+      dir: Simple.DIRS.includes(c.dir) ? c.dir : 'TD',
+      textDir: ['rtl', 'ltr'].includes(c.textDir) ? c.textDir : 'auto',
+      theme: Valid.theme(c.theme),
+      bg: Valid.bg(c.bg),
+      colors: Colors.clean(c.colors),
+      showNotes: c.showNotes !== false,
+      sectionText: c.sectionText || 'inside',
+      depthLimit: c.depthLimit ?? null,
+      subLinks: this.links(c.subLinks),
+      created: c.created,
+      updated: c.updated,
+      author: c.author || undefined
+    };
+    if (simple && !d.code && d.src.trim()) Model.normalize(d);
+    return this.mark(d, c);
+  },
+  /** The facts only the server decides. */
+  mark(d, c) {
+    d.rev = c.rev;
+    d.folder = c.folder || '';
+    d.sharedId = c.shared ? c.id || d.id : undefined;
+    d.sharedRev = d.pubRev = c.shared ? c.rev : undefined;
+    return d;
+  },
+  META: ['name', 'mode', 'dir', 'textDir', 'theme', 'bg', 'colors', 'showNotes', 'sectionText', 'depthLimit'],
+  meta(d) {
+    const col = d.colors && Object.keys(d.colors).length ? d.colors : null;
+    return {
+      name: d.name,
+      mode: d.mode === 'simple' ? 'simple' : 'mermaid',
+      dir: d.dir || 'TD',
+      textDir: d.textDir || 'auto',
+      theme: d.theme || 'dark',
+      bg: d.bg || 'dark',
+      colors:
+        col &&
+        JSON.stringify(
+          Object.keys(col)
+            .sort()
+            .map(k => [k, col[k]])
+        ),
+      showNotes: d.showNotes !== false,
+      sectionText: d.sectionText || 'inside',
+      depthLimit: d.depthLimit ?? null
+    };
+  },
+  text(d) {
+    return Model.editorText(d).replace(/\r\n?/g, '\n');
+  },
+  same(a, b) {
+    return this.text(a) === this.text(b) && JSON.stringify(this.meta(a)) === JSON.stringify(this.meta(b));
+  },
+  /** A sub-flow update was accepted, or a link points elsewhere (a link only now resolved is no change). */
+  linksChanged(a, b) {
+    const x = this.linksOut(a.subLinks),
+      y = this.linksOut(b.subLinks);
+    return Object.keys(y).some(k => x[k] && x[k].rev != null && (x[k].id !== y[k].id || x[k].rev !== y[k].rev));
+  },
+  hash(s) {
+    let a = 0xdeadbeef,
+      b = 0x41c6ce57;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761);
+      b = Math.imul(b ^ c, 1597334677);
+    }
+    return s.length + ':' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+  },
+  baseOf(d) {
+    return { rev: d.rev, meta: this.meta(d), th: this.hash(this.text(d)) };
+  },
+  body(d) {
+    return {
+      name: d.name,
+      mode: d.mode === 'simple' ? 'simple' : 'mermaid',
+      src: d.mode === 'simple' ? this.text(d) : typeof d.src === 'string' ? d.src : null,
+      code: d.code || '',
+      dir: d.dir || 'TD',
+      textDir: d.textDir || 'auto',
+      theme: d.theme || 'dark',
+      bg: d.bg || 'dark',
+      colors: d.colors || null,
+      showNotes: d.showNotes !== false,
+      sectionText: d.sectionText || 'inside',
+      depthLimit: d.depthLimit ?? null,
+      subLinks: this.linksOut(d.subLinks),
+      author: S.settings.author || ''
+    };
+  },
+  /* ---------- the copy in memory ---------- */
+  entry(d, more) {
+    const old = this.list.get(d.id) || {};
+    this.list.set(d.id, {
+      live: 0,
+      ...old,
+      id: d.id,
+      name: d.name,
+      updated: d.updated,
+      type: Model.typeLabel(d),
+      mode: d.mode,
+      folder: d.folder || '',
+      shared: !!d.sharedId,
+      ...more
+    });
+  },
+  reindex() {
+    Store.set(
+      'index',
+      [...this.list.values()].sort((a, b) => (b.updated || 0) - (a.updated || 0))
+    );
+  },
+  isOpen(id) {
+    return !!S.doc && !S.review && S.doc.id === id;
+  },
+  typing(id) {
+    return this.isOpen(id) && S.saveState === 'dirty';
+  },
+  /** A chart as the server has it now. */
+  take(c) {
+    if (!c || !ID_RE.test(c.id || '')) return;
+    const more = { live: +c.live || 0, shared: !!c.shared, folder: c.folder || '', author: c.author || '' };
+    if (this.out.has(c.id) || this.typing(c.id)) {
+      this.later.set(c.id, c); // newer text in this window: settled when it is sent
+      if (this.list.has(c.id)) Object.assign(this.list.get(c.id), more);
+      if (this.isOpen(c.id)) S.doc.sharedId = c.shared ? c.id : undefined;
+      return;
+    }
+    const d = this.toDoc(c);
+    if (this.orphan === c.id) this.orphan = null; // its file is back
+    this.later.delete(c.id);
+    this.srv.set(c.id, this.baseOf(d));
+    mem.set('doc.' + c.id, JSON.stringify(d));
+    this.entry(d, more);
+    if (this.isOpen(c.id)) this.refreshOpen(d);
+  },
+  takeLibrary(j) {
+    this.seq = j.seq || 0;
+    this.takeFolders(j);
+    if (j.root) this.root = j.root;
+    const ids = new Set();
+    for (const c of j.charts || []) {
+      ids.add(c.id);
+      this.take(c);
+    }
+    for (const id of [...this.srv.keys()]) if (!ids.has(id)) this.gone(id);
+  },
+  takeFolders(j) {
+    if (Array.isArray(j.folders)) this.folders = j.folders.filter(x => typeof x === 'string' && x);
+    if (Array.isArray(j.problems)) this.problems = j.problems;
+  },
+  forget(id) {
+    this.srv.delete(id);
+    this.list.delete(id);
+    this.later.delete(id);
+    mem.delete('doc.' + id);
+    mem.delete('hist.' + id);
+  },
+  /** A chart is no longer on the server. Unsent text is never dropped: it is sent again as a new file. */
+  gone(id) {
+    if (this.out.has(id) || this.typing(id)) {
+      this.srv.delete(id);
+      if (this.out.has(id)) this.out.get(id).base = null;
+      return;
+    }
+    const open = this.isOpen(id) && !Live.on;
+    this.forget(id);
+    if (!open) return;
+    this.reindex();
+    if (this.deleting === id || this.deleting === true) return this.openNext();
+    // deleted, moved away or damaged outside this window: stay on the text, and let the person decide
+    this.orphan = id;
+    mem.set('doc.' + id, JSON.stringify(S.doc));
+    App.updateSaveStatus();
+  },
+  /** The chart open last time has no readable file now: its last version, if a file is reported as unreadable. */
+  async lostChart(id) {
+    if (!this.problems.length || !ID_RE.test(id)) return null;
+    try {
+      const v = ((await this.api('GET', this.path(id) + '/versions')).items || []).sort((a, b) => b.rev - a.rev)[0];
+      if (!v) return null;
+      const d = this.toDoc({ ...(await this.api('GET', this.path(id) + '/versions/' + v.rev)), id });
+      mem.set('doc.' + id, JSON.stringify(d));
+      this.orphan = id;
+      return d;
+    } catch {
+      return null;
+    }
+  },
+  saveErrors: {}, // live sessions the server cannot write to their file now: {chart id: code}
+  takeErrors(v) {
+    const next = v && typeof v === 'object' ? v : {};
+    if (JSON.stringify(next) === JSON.stringify(this.saveErrors)) return;
+    this.saveErrors = next;
+    this.libChanged();
+  },
+  orphan: null,
+  deleting: null,
+  saveOrphan() {
+    if (!this.orphan || !this.isOpen(this.orphan)) return;
+    mem.delete('doc.' + this.orphan);
+    this.orphan = null;
+    App.saveNow();
+  },
+  /** Everything typed so far is on the server (or it does not answer). */
+  async sent() {
+    if (S.doc && !S.review && !Live.on) App.saveNow(true);
+    await this.run(() => this.flush()).catch(() => {});
+  },
+  /** Local charts that the open Shared chart uses (directly or deeper): colleagues would see a gap there. */
+  localSubs(d, seen = new Set()) {
+    const out = [];
+    for (const nm of Subs.refs(d)) {
+      const id = Subs.resolveLocal(nm, d),
+        c = id && this.list.get(id);
+      if (!c || seen.has(id)) continue;
+      seen.add(id);
+      if (!c.shared) out.push(c);
+      const x = Docs.load(id);
+      if (x) out.push(...this.localSubs(x, seen));
+    }
+    return out;
+  },
+  /** Text typed while editing the open chart together that is not in its file yet. */
+  unsavedLive() {
+    return !!S.doc && (!!this.saveErrors[S.doc.id] || LiveKeep.waiting.has(S.doc.sharedId || S.doc.id));
+  },
+  /** The yellow line above the drawing: something about this chart needs a decision. */
+  drawWarn() {
+    const el = $('ownWarn');
+    if (!el || !S.doc) return;
+    let html = '';
+    if (S.owner && !S.review && this.isOpen(this.orphan))
+      html = `<svg class="i"><use href="#i-warn"/></svg><span>${Util.esc(t('ownOrphan', { n: S.doc.name }))}</span><span class="spacer"></span><button class="btn sm primary" onclick="Owner.saveOrphan()">${Util.esc(t('ownOrphanSave'))}</button>`;
+    else if (!Live.on && !S.review && this.unsavedLive())
+      html = `<svg class="i"><use href="#i-warn"/></svg><span>${Util.esc(t('liveWaiting', { e: codeText(this.saveErrors[S.doc.id]) }))}</span>`;
+    else if (S.owner && !S.review && (this.list.get(S.doc.id) || {}).shared) {
+      const subs = this.localSubs(S.doc, new Set([S.doc.id]));
+      if (subs.length)
+        html = `<svg class="i"><use href="#i-warn"/></svg><span>${Util.esc(t('subIsLocal', { x: subs.map(c => c.name).join(', ') }))}</span><span class="spacer"></span><button class="btn sm primary" onclick="Owner.setShared('${S.doc.id}',true)">${Util.esc(t('subShareToo'))}</button>`;
+    }
+    if (el._html !== html) el.innerHTML = el._html = html;
+    el.classList.toggle('hidden', !html);
+  },
+  openNext() {
+    const next = Docs.index()[0],
+      d = next && Docs.load(next.id);
+    if (d) App.openDoc(d);
+    else this.openDraft();
+  },
+  /** With an empty library: something to look at that becomes a file only when it is edited. */
+  openDraft() {
+    const w = WF_TEMPLATES[S.lang === 'he' ? 0 : 1];
+    const d = Model.normalize({
+      id: Util.newId(),
+      name: t('firstChart'),
+      mode: 'simple',
+      src: w.src,
+      dir: w.dir,
+      theme: 'dark',
+      bg: 'dark',
+      folder: ''
+    });
+    this.draft = d.id;
+    mem.set('doc.' + d.id, JSON.stringify(d));
+    App.openDoc(d);
+  },
+  keepDraft() {
+    if (!this.draft || !this.isOpen(this.draft)) return;
+    const id = this.draft;
+    this.draft = null;
+    mem.delete('doc.' + id);
+    App.saveNow(true);
+  },
+  /** The open chart changed outside this window: show it, with the caret, scroll and zoom where they were. */
+  refreshOpen(d) {
+    const cur = S.doc;
+    if (Live.on || this.same(d, cur)) {
+      this.mark(cur, { id: cur.id, rev: d.rev, folder: d.folder, shared: !!d.sharedId });
+      if (!Live.on) cur.updated = d.updated;
+      for (const [k, v] of Object.entries(d.subLinks || {}))
+        if (!(cur.subLinks || {})[k]) cur.subLinks = { ...(cur.subLinks || {}), [k]: v };
+      App.updateSaveStatus();
+      return;
+    }
+    this.show(d);
+    UI.toast(t('ownRefreshed'), 'ok', 3000);
+  },
+  /** Put another state of the open chart on the screen, with the caret, scroll and zoom where they were. */
+  show(d) {
+    const e = ed(),
+      a = e.value,
+      b = Model.editorText(d),
+      at = [e.selectionStart, e.selectionEnd, e.scrollTop, e.scrollLeft];
+    const move = Editor.mover(a, b);
+    S.doc = Model.normalize({ ...d });
+    S.saveState = 'saved';
+    Render.configured = null;
+    App.applyDocToUi(false);
+    e.setSelectionRange(move(at[0]), move(at[1]));
+    e.scrollTop = at[2];
+    e.scrollLeft = at[3];
+    Editor.updateMeta();
+    App.updateSaveStatus();
+  },
+  /* ---------- saving ---------- */
+  /** Docs.save in owner mode: into memory at once, to the server right after. */
+  save(doc) {
+    const id = doc.id,
+      prev = Docs.load(id),
+      s = this.list.get(id);
+    if (this.orphan === id) {
+      if (prev && this.same(prev, doc)) return doc; // its file is gone: only a change or the button makes a new one
+      this.orphan = null;
+    }
+    if (!s && this.draft !== id) this.mark(doc, { id, rev: undefined, folder: doc.folder, shared: false });
+    if (this.draft === id) {
+      if (prev && this.same(prev, doc)) return doc;
+      this.draft = null;
+    } else if (prev && this.list.has(id) && this.same(prev, doc) && !this.linksChanged(prev, doc)) {
+      mem.set('doc.' + id, JSON.stringify(doc));
+      const w = this.later.get(id);
+      if (w && !this.out.has(id)) setTimeout(() => this.take(w)); // the typed change was undone: now show the server's version
+      return doc;
+    }
+    doc.updated = Date.now();
+    doc.created = doc.created || doc.updated;
+    mem.set('doc.' + id, JSON.stringify(doc));
+    this.entry(doc);
+    this.reindex();
+    try {
+      Docs.snapshot(doc, false);
+    } catch {}
+    if (Live.on && this.isOpen(id)) return doc; // the live session saves on the server
+    if (this.paused) return doc;
+    const o = this.out.get(id);
+    this.out.set(id, { id, base: o ? o.base : this.srv.get(id) || null, doc: JSON.parse(JSON.stringify(doc)) });
+    this.persist();
+    this.kick();
+    return doc;
+  },
+  kick() {
+    this.run(() => this.flush()).catch(e => console.warn('FlowChartCreation: saving failed', e));
+  },
+  async flush() {
+    if (this.paused) return;
+    for (const id of [...this.out.keys()]) if (!(await this.send(id))) break;
+    if (this.online) await this.sendSettings();
+  },
+  /** Send one change; false = the server does not answer. */
+  async send(id, depth = 0) {
+    const e = this.out.get(id);
+    if (!e || (e.err && Date.now() < e.retryAt)) return true;
+    try {
+      const body = { base_rev: e.base ? e.base.rev : null, ...this.body(e.doc) };
+      if (!e.base) body.folder = e.doc.folder || '';
+      const c = await this.api('PUT', this.path(id), body);
+      this.setOnline(true);
+      this.confirm(e, c);
+    } catch (x) {
+      if (this.isOffline(x)) {
+        this.setOnline(false);
+        return false;
+      }
+      this.setOnline(true);
+      if (x.status === 409 && x.data.live) await this.liveConflict(id, x.data.current);
+      else if (x.status === 409 && x.data.current && depth < 4) {
+        await this.conflict(id, x.data.current);
+        return this.send(id, depth + 1);
+      } else if ((x.status === 404 || x.status === 410 || x.status === 409) && e.base && depth < 4) {
+        e.base = null; // the file is gone: keep the text as a new file
+        return this.send(id, depth + 1);
+      } else {
+        e.err = x.message;
+        e.retryAt = Date.now() + 20000;
+      }
+    }
+    this.persist();
+    App.updateSaveStatus();
+    return true;
+  },
+  confirm(e, c) {
+    const d = this.toDoc({ ...c, id: e.id }),
+      newer = this.out.get(e.id) !== e;
+    this.later.delete(e.id);
+    this.srv.set(e.id, this.baseOf(d));
+    if (newer) this.out.get(e.id).base = this.srv.get(e.id);
+    else this.out.delete(e.id);
+    const now = newer ? Docs.load(e.id) || d : { ...(Docs.load(e.id) || {}), ...d };
+    this.mark(now, { ...c, id: e.id });
+    mem.set('doc.' + e.id, JSON.stringify(now));
+    this.entry(now, { live: +c.live || 0, author: c.author || '' });
+    this.reindex();
+    if (this.isOpen(e.id)) {
+      if (newer || this.typing(e.id)) this.mark(S.doc, { ...c, id: e.id });
+      else this.refreshOpen(d);
+    }
+    this.persist();
+    this.libChanged();
+  },
+  /** The chart changed elsewhere since this window read it. Changes to different parts are joined; two different texts are both kept. */
+  async conflict(id, cur) {
+    if (this.typing(id)) App.saveNow(true); // take the last keystrokes along
+    let e = this.out.get(id);
+    const theirs = this.toDoc({ ...cur, id });
+    const tt = this.text(theirs);
+    const clash = x => {
+      const mt = this.text(x.doc);
+      return mt !== tt && (!x.base || (x.base.th !== this.hash(mt) && x.base.th !== this.hash(tt)));
+    };
+    const got = clash(e) && (await this.alreadyThere(e, cur)); // it did arrive, only the answer was lost
+    if (this.typing(id)) App.saveNow(true);
+    e = this.out.get(id);
+    this.later.delete(id);
+    if (got && got === this.text(e.doc)) {
+      this.out.delete(id);
+      S.saveState = 'saved';
+      this.take({ ...cur, id });
+    } else if (clash(e) && !got) this.keepBoth(id, cur);
+    else {
+      const mine = this.meta(e.doc),
+        base = e.base ? e.base.meta : null,
+        next = { ...theirs, subLinks: e.doc.subLinks || theirs.subLinks };
+      if (base) for (const k of this.META) if (mine[k] !== base[k]) next[k] = e.doc[k];
+      if (!e.base || e.base.th !== this.hash(this.text(e.doc))) {
+        next.src = e.doc.src;
+        next.code = e.doc.code;
+        next.mode = e.doc.mode;
+      }
+      this.srv.set(id, this.baseOf(theirs));
+      this.out.delete(id);
+      if (this.same(next, theirs)) this.take({ ...cur, id });
+      else {
+        Model.normalize(next);
+        this.out.set(id, { id, base: this.srv.get(id), doc: next });
+        mem.set('doc.' + id, JSON.stringify(next));
+        this.entry(next);
+        if (this.isOpen(id)) this.refreshOpen(next);
+      }
+    }
+    this.reindex();
+    this.persist();
+    this.libChanged();
+  },
+  /** Was this text already received (as a version since the base)? → the text, else null. */
+  async alreadyThere(e, cur) {
+    const from = e.base ? e.base.rev : 0,
+      mine = this.text(e.doc);
+    try {
+      const items = (await this.api('GET', this.path(e.id) + '/versions')).items || [];
+      for (const v of items.filter(x => x.rev > from && x.rev <= cur.rev).slice(0, 10)) {
+        const d = await this.api('GET', this.path(e.id) + '/versions/' + v.rev);
+        if (this.text({ mode: d.mode, src: d.src, code: d.code }) === mine) return mine;
+      }
+    } catch {}
+    return null;
+  },
+  copyName(name) {
+    const tail = ` (${t('otherCopy')} ${Util.stamp().replace('_', ' ')})`;
+    return name.slice(0, LIMITS.nameChars - tail.length) + tail;
+  },
+  /** Mine becomes a chart of its own; the other one stays as it is. */
+  keepBoth(id, cur, quiet) {
+    const e = this.out.get(id);
+    this.out.delete(id);
+    const d = { ...e.doc, id: Util.newId(), name: this.copyName(e.doc.name), created: Date.now(), updated: Date.now() };
+    d.folder = (cur && cur.folder) || d.folder || '';
+    this.mark(d, { id: d.id, rev: undefined, folder: d.folder, shared: false });
+    mem.set('doc.' + d.id, JSON.stringify(d));
+    this.entry(d, { live: 0 });
+    this.out.set(d.id, { id: d.id, base: null, doc: d });
+    const open = this.isOpen(id);
+    if (open) {
+      // this window goes on with its own text
+      S.doc.id = d.id;
+      S.doc.name = d.name;
+      this.mark(S.doc, { id: d.id, rev: undefined, folder: d.folder, shared: false });
+      $('docName').value = d.name;
+      document.title = d.name + ' – FlowChartCreation';
+      App.setSetting('lastId', d.id);
+    }
+    if (cur) this.take({ ...cur, id });
+    if (!quiet) UI.toast(t('ownKeptBoth', { n: e.doc.name, c: d.name }), 'warn', 12000);
+    return d;
+  },
+  /** Others are editing this chart together right now: keep my text if it differs, and join them. */
+  async liveConflict(id, cur) {
+    if (this.typing(id)) App.saveNow(true);
+    const e = this.out.get(id),
+      open = this.isOpen(id);
+    const theirs = cur && this.text({ mode: cur.mode, src: cur.src, code: cur.code });
+    const differs = this.text(e.doc) !== theirs && !(e.base && e.base.th === this.hash(this.text(e.doc)));
+    const name = e.doc.name;
+    if (differs) {
+      const d = this.keepBoth(id, null, true);
+      UI.toast(t('ownLiveKept', { n: name, c: d.name }), 'warn', 12000);
+    } else this.out.delete(id);
+    this.needFull = true;
+    this.later.delete(id);
+    this.reindex();
+    this.persist();
+    if (open) setTimeout(() => this.joinLive(id));
+  },
+  async joinLive(id) {
+    if (Live.on || this.joining) return;
+    this.joining = true;
+    try {
+      if (!(S.settings.author || '').trim()) App.setSetting('author', t('ownerName'));
+      S.saveState = 'saved';
+      await Live.start(id);
+    } finally {
+      this.joining = false;
+    }
+  },
+  /** The open chart is being edited by others: work in the same session instead of against it. */
+  watchLive() {
+    const c = S.doc && !S.review && this.list.get(S.doc.id);
+    if (!c || Live.on) return;
+    const left = sessionStorage.getItem('fcc.leftLive');
+    if (!c.live) {
+      if (left === c.id) sessionStorage.removeItem('fcc.leftLive');
+    } else if (c.shared && left !== c.id && !this.out.has(c.id) && !this.typing(c.id)) this.joinLive(c.id);
+  },
+  /* ---------- changes made elsewhere ---------- */
+  async poll() {
+    if (this.paused) return;
+    try {
+      let j = null;
+      if (!this.needFull) {
+        j = await this.api('GET', 'library/changes?since=' + this.seq);
+        if (j.full || !(j.seq >= this.seq)) this.needFull = true; // the server was restarted
+      }
+      this.setOnline(true);
+      if (j) this.takeErrors(j.save_errors);
+      if (this.paused) return;
+      if (this.needFull) {
+        j = await this.api('GET', 'library', null, 60000);
+        this.needFull = false;
+        this.takeLibrary(j);
+        this.reindex();
+        this.libChanged();
+      } else {
+        const had = JSON.stringify([this.folders, this.problems]),
+          n = (j.changed || []).length + (j.removed || []).length;
+        this.seq = j.seq;
+        for (const c of j.changed || []) this.take(c);
+        for (const id of j.removed || []) this.gone(id);
+        this.takeFolders(j);
+        if (n) this.reindex();
+        if (n || had !== JSON.stringify([this.folders, this.problems])) this.libChanged();
+      }
+      this.watchLive();
+    } catch (e) {
+      if (this.isOffline(e)) this.setOnline(false);
+      else throw e;
+    }
+  },
+  libChanged() {
+    App.updateSaveStatus();
+    if (UI.libOpen) OwnerLib.draw();
+  },
+  /* ---------- outbox ---------- */
+  tab: Util.newId(),
+  key(tab) {
+    return LS_PREFIX + 'outbox.' + tab;
+  },
+  persist() {
+    if (this.paused) return;
+    this.unsafe = false;
+    try {
+      if (this.out.size) localStorage.setItem(this.key(this.tab), JSON.stringify([...this.out.values()]));
+      else localStorage.removeItem(this.key(this.tab));
+    } catch {
+      this.unsafe = this.out.size > 0;
+    }
+  },
+  /** Is another window still taking care of this outbox? (each window holds a lock as long as it lives) */
+  alive(tab) {
+    if (!navigator.locks) return Promise.resolve(false);
+    return navigator.locks.request('fcc-window-' + tab, { ifAvailable: true }, l => !l).catch(() => false);
+  },
+  /** Unsent changes of windows that are gone (this one before a reload, or one that was closed) become ours. */
+  async adopt(first) {
+    if (this.paused) return;
+    if (first && navigator.locks) navigator.locks.request('fcc-window-' + this.tab, () => new Promise(() => {}));
+    let keys = [];
+    try {
+      keys = Object.keys(localStorage).filter(k => k.startsWith(this.key('')) && k !== this.key(this.tab));
+    } catch {}
+    for (const k of keys) {
+      const tab = k.slice(this.key('').length);
+      let busy = await this.alive(tab);
+      for (let i = 0; first && busy && i < 4 && sessionStorage.getItem('fcc.tab') === tab; i++) {
+        await Util.sleep(150); // this window's own page before the reload is just closing
+        busy = await this.alive(tab);
+      }
+      if (busy) continue;
+      let items = [];
+      try {
+        items = JSON.parse(localStorage.getItem(k)) || [];
+      } catch {}
+      for (const e of items) {
+        if (!e || !ID_RE.test(e.id || '') || !e.doc) continue;
+        if (this.out.has(e.id) || this.typing(e.id)) {
+          const d = { ...e.doc, id: Util.newId(), name: this.copyName(e.doc.name) };
+          this.adoptOne({ id: d.id, base: null, doc: d });
+        } else this.adoptOne({ id: e.id, base: e.base || null, doc: e.doc });
+      }
+      this.persist();
+      if (!this.unsafe) localStorage.removeItem(k);
+    }
+    if (keys.length) this.reindex();
+    if (first)
+      try {
+        sessionStorage.setItem('fcc.tab', this.tab);
+      } catch {}
+  },
+  adoptOne(e) {
+    const known = this.list.get(e.id);
+    this.mark(e.doc, {
+      id: e.id,
+      rev: e.base ? e.base.rev : undefined,
+      folder: known ? known.folder : e.doc.folder,
+      shared: !!(known && known.shared)
+    });
+    this.out.set(e.id, e);
+    mem.set('doc.' + e.id, JSON.stringify(e.doc));
+    this.entry(e.doc);
+  },
+  /** The page is closing: hand over what is unsent. If that fails it is still in the outbox. */
+  lastCall() {
+    if (this.paused || this.closed) return;
+    const go = (method, path, body) => {
+      const s = JSON.stringify(body);
+      if (s.length < 20000)
+        fetch('/api/' + path, {
+          method,
+          body: s,
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' }
+        }).catch(() => {});
+    };
+    for (const e of [...this.out.values()].slice(0, 3))
+      go('PUT', this.path(e.id), {
+        base_rev: e.base ? e.base.rev : null,
+        ...this.body(e.doc),
+        ...(e.base ? {} : { folder: e.doc.folder || '' })
+      });
+    const st = mem.get('settings');
+    if (st && st !== this.sentSettings) go('PUT', 'library/settings', { settings: JSON.parse(st) });
+  },
+  settingsChanged() {
+    try {
+      sessionStorage.setItem('fcc.lastId', S.settings.lastId || '');
+    } catch {}
+    clearTimeout(this.setTimer);
+    this.setTimer = setTimeout(() => this.run(() => this.sendSettings()).catch(() => {}), 500);
+  },
+  async sendSettings() {
+    const st = mem.get('settings');
+    if (this.paused || !st || st === this.sentSettings) return;
+    try {
+      await this.api('PUT', 'library/settings', { settings: JSON.parse(st) });
+      this.sentSettings = st;
+    } catch (e) {
+      if (!this.isOffline(e)) this.sentSettings = st; // refused: settings are not worth an endless retry
+    }
+  },
+  /** Save status of the open chart: {cls, text, title}, or null for the normal "saved at". */
+  state() {
+    if (!S.doc || S.review) return null;
+    const e = this.out.get(S.doc.id);
+    if (e && e.err) return { cls: 'err', text: t('notSaved'), title: e.err };
+    if (this.unsavedLive())
+      return { cls: 'err', text: t('notSaved'), title: t('liveWaiting', { e: codeText(this.saveErrors[S.doc.id]) }) };
+    if (this.orphan === S.doc.id) return { cls: 'err', text: t('notSaved'), title: t('ownOrphan', { n: S.doc.name }) };
+    if (!this.online)
+      return { cls: 'err', text: t(this.out.size ? 'ownOfflineKept' : 'ownOffline'), title: t('ownOfflineHint') };
+    if (this.draft === S.doc.id) return { cls: '', text: t('ownDraft'), title: '' };
+    if (e) return { cls: 'warn', text: t('ownSaving'), title: '' };
+    return null;
+  },
+  /** The self-tests work on the copy in memory only: nothing they make reaches the files. */
+  async pauseFor(fn) {
+    if (!S.owner) return fn();
+    App.saveNow(true);
+    await this.run(() => this.flush()).catch(() => {});
+    this.paused = true;
+    const keep = { mem: new Map(mem), list: new Map(this.list), draft: this.draft };
+    try {
+      return await fn();
+    } finally {
+      mem.clear();
+      keep.mem.forEach((v, k) => mem.set(k, v));
+      this.list = keep.list;
+      this.draft = keep.draft;
+      this.paused = false;
+      this.needFull = true;
+    }
+  },
+  /* ---------- library actions ---------- */
+  /** An action on the library: unsent text goes first, then the action, then the result is read back. → answer, or null (reported). */
+  async op(method, path, body, onErr) {
+    if (S.doc && !S.review) App.saveNow(true);
+    try {
+      return await this.run(async () => {
+        await this.flush();
+        const r = await this.api(method, path, body, 30000);
+        this.setOnline(true);
+        for (const c of r.changed || []) this.take(c);
+        if (r.id && r.name) this.take(r);
+        await this.poll();
+        return r;
+      });
+    } catch (e) {
+      if (onErr && !this.isOffline(e) && onErr(e)) return null;
+      UI.toast(this.isOffline(e) ? t('ownOfflineAct') : e.message, 'err', 7000);
+      return null;
+    } finally {
+      this.reindex();
+      this.libChanged();
+    }
+  },
+  usedNames(e) {
+    const u = e.data.used_by || e.data.usedBy || e.data.names || [];
+    return (Array.isArray(u) ? u : [u]).map(x => (x && x.name) || x).join(', ');
+  },
+  async setShared(id, on) {
+    if (id === this.draft) this.keepDraft();
+    if (!on && Live.on && Live.id === id) {
+      await Live.settle(3000);
+      Live.leave(true);
+      Live.stop();
+      history.replaceState(null, '', location.pathname);
+    }
+    const r = await this.op('POST', this.path(id) + '/shared', { shared: on }, e => {
+      if (e.status !== 409) return false;
+      UI.dialog({
+        title: t('makeLocalNo'),
+        html: `<p style="margin:0">${Util.esc(t('makeLocalUsed', { n: this.usedNames(e) || e.message }))}</p>`,
+        buttons: [{ label: t('close'), value: null, primary: true }]
+      });
+      return true;
+    });
+    if (!r) return false;
+    const more = (r.changed || []).filter(c => c.id !== id).map(c => c.name);
+    const c = this.list.get(id) || {};
+    UI.toast(
+      on
+        ? t(this.net && this.net.network ? 'nowShared' : 'nowSharedClosed', { n: c.name || '' }) +
+            (more.length ? ' ' + t('nowSharedMore', { n: more.join(', ') }) : '')
+        : t('nowLocal', { n: c.name || '' }),
+      'ok',
+      on ? 6000 : 3500
+    );
+    return true;
+  },
+  /** Docs.remove in owner mode. */
+  remove(id) {
+    const known = this.srv.has(id);
+    this.out.delete(id);
+    if (this.draft === id) this.draft = null;
+    this.forget(id);
+    this.reindex();
+    this.persist();
+    if (known && !this.paused) this.op('DELETE', this.path(id));
+  },
+  async del(id) {
+    const c = this.list.get(id);
+    if (!c) return;
+    if (!(await UI.confirm(t('del'), t('ownDelQ', { n: c.name }), t('del'), true))) return;
+    let used = null;
+    this.deleting = id;
+    const r = await this.op('DELETE', this.path(id), null, e => {
+      if (e.status !== 409) return false;
+      used = this.usedNames(e) || e.message;
+      return true;
+    });
+    this.deleting = null;
+    if (used)
+      return UI.dialog({
+        title: t('del'),
+        html: `<p style="margin:0">${Util.esc(t('ownDelUsed', { n: c.name, u: used }))}</p>`,
+        buttons: [{ label: t('close'), value: null, primary: true }]
+      });
+    if (!r) return;
+    UI.toast(t('ownDeleted', { n: c.name }));
+  },
+  payload(d) {
+    return {
+      ...Files.docPayload(d),
+      subLinks: this.linksOut(d.subLinks),
+      folder: d.folder || '',
+      shared: !!d.shared || !!d.sharedId
+    };
+  },
+  /** Charts from a backup or from this browser's old library. Nothing is overwritten. */
+  async importDocs(docs) {
+    const all = docs.map(d => ({ ...this.payload(d), id: d.id || Util.newId() })); // created / updated go along
+    let added = 0,
+      skipped = 0,
+      failed = [];
+    const n = x => (Array.isArray(x) ? x.length : +x || 0);
+    const before = new Set(this.list.keys());
+    for (let i = 0; i < all.length;) {
+      const part = [];
+      let size = 0;
+      while (i < all.length && part.length < 200 && (!part.length || size < 2e6)) {
+        size += JSON.stringify(all[i]).length;
+        part.push(all[i++]);
+      }
+      const r = await this.op('POST', 'library/import', { docs: part });
+      if (!r) return null;
+      added += n(r.added);
+      skipped += n(r.skipped);
+      failed.push(...(r.failed || []));
+    }
+    UI.toast(
+      t('impDone', { a: added, s: skipped }) +
+        (failed.length
+          ? ' ' + t('impFailed', { n: failed.map(x => (x.name || '?') + ' – ' + codeText(x.code, x.error)).join(', ') })
+          : ''),
+      failed.length ? 'warn' : 'ok',
+      failed.length ? 12000 : 6000
+    );
+    if (this.draft && this.isOpen(this.draft) && this.list.size) {
+      mem.delete('doc.' + this.draft);
+      this.draft = null;
+      this.openNext();
+    }
+    return [...this.list.keys()].filter(x => !before.has(x));
+  },
+  /** Charts an older version kept in this browser, at this address. */
+  oldCharts() {
+    const out = [];
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith(LS_PREFIX + 'doc.')) continue;
+        const d = JSON.parse(localStorage.getItem(k));
+        if (d && typeof d.code === 'string' && ID_RE.test(d.id || '')) out.push({ ...d, sharedId: undefined });
+      }
+    } catch {}
+    return out;
+  },
+  /** "Import my charts": offered on an empty library, and from the Library window. */
+  async importDialog(welcome) {
+    const old = this.oldCharts();
+    const pick = await UI.dialog({
+      title: t(welcome ? 'impWelcome' : 'impTitle'),
+      size: 'md',
+      html: `${welcome ? `<p style="margin-top:0">${Util.esc(t('impIntro'))}</p>` : ''}
+        ${
+          old.length
+            ? `<div class="note" style="margin-bottom:10px"><b>${Util.esc(t('impOldT', { n: old.length }))}</b><br>${Util.esc(t('impOld'))}<br><button class="btn sm" id="impOld" style="margin-top:8px"><svg class="i"><use href="#i-down"/></svg>${Util.esc(t('impOldBtn'))}</button></div>`
+            : ''
+        }
+        <div class="note"><b>${Util.esc(t('impFileT'))}</b><ol style="margin:6px 0;padding-inline-start:20px"><li>${Util.esc(t('impStep1'))}</li><li>${Util.esc(t('impStep2'))}</li><li>${Util.esc(t('impStep3'))}</li></ol>
+        <label class="btn sm primary"><svg class="i"><use href="#i-up"/></svg>${Util.esc(t('impFileBtn'))}<input type="file" class="hidden" id="impFile" accept=".json,.flowchart"></label></div>
+        <p style="margin:10px 0 0;color:var(--muted);font-size:12px">${Util.esc(t('impSafe'))}</p>`,
+      buttons: [{ label: t(welcome ? 'impFresh' : 'close'), value: null }],
+      onOpen: w => {
+        const done = v => {
+          w._got = v;
+          w.querySelector('[data-x]').click();
+        };
+        const o = w.querySelector('#impOld');
+        if (o) o.onclick = () => (done(1), this.importDocs(old));
+        w.querySelector('#impFile').onchange = ev => {
+          const f = ev.target.files[0];
+          if (f) {
+            done(1);
+            Files.openFile(f);
+          }
+        };
+      }
+    });
+    return pick;
+  },
+  /* ---------- history ---------- */
+  async history(id) {
+    const c = this.list.get(id);
+    if (!c) return;
+    let items = [];
+    try {
+      items = (await this.api('GET', this.path(id) + '/versions')).items || [];
+    } catch (e) {
+      if (!this.isOffline(e) && e.status !== 404) return UI.toast(e.message, 'err');
+      if (this.isOffline(e)) return UI.toast(t('ownOfflineAct'), 'err');
+    }
+    const ms = x => (typeof x === 'number' ? (x < 1e12 ? x * 1000 : x) : Date.parse(x) || 0);
+    // plus the states this window remembers (for example just before a template replaced the text)
+    const rows = [
+      ...items.map(v => ({ t: ms(v.time), rev: v.rev, name: v.name, by: v.by })),
+      ...Docs.history(id).map((v, i) => ({ t: v.t, i, name: v.name, mem: v }))
+    ].sort((a, b) => b.t - a.t);
+    let chosen = null;
+    await UI.dialog({
+      title: t('histTitle', { n: c.name }),
+      size: 'md',
+      html:
+        (c.shared
+          ? `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn sm" id="hvWho"><svg class="i"><use href="#i-users"/></svg>${Util.esc(t('histWho'))}</button></div>`
+          : '') +
+        (rows.length
+          ? `<div class="list">${rows
+              .map(
+                (v, i) =>
+                  `<div class="row"><div class="nm"><b>${Util.esc(Util.fmtTime(v.t))}</b><span>${Util.esc(
+                    [
+                      v.rev != null ? t('rev', { r: v.rev }) : t('histWindow'),
+                      v.by && t('by', { a: v.by }),
+                      v.name !== c.name && v.name
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  )}</span><pre class="code hidden" data-pre="${i}"></pre></div><div class="acts"><button class="btn sm icon" data-see="${i}" title="${Util.esc(t('showCode'))}"><svg class="i"><use href="#i-eye"/></svg></button><button class="btn sm" data-back="${i}">${Util.esc(t('restoreVer'))}</button></div></div>`
+              )
+              .join('')}</div>`
+          : `<p class="note">${Util.esc(t('histEmpty'))}</p>`),
+      buttons: [{ label: t('close'), value: null }],
+      onOpen: w => {
+        const get = async v => v.mem || (v.mem = await this.api('GET', this.path(id) + '/versions/' + v.rev));
+        const who = w.querySelector('#hvWho');
+        if (who) who.onclick = () => Audit.open(id, c.name);
+        w.querySelectorAll('[data-see]').forEach(
+          b =>
+            (b.onclick = async () => {
+              const pre = w.querySelector(`[data-pre="${b.dataset.see}"]`);
+              try {
+                pre.textContent = Model.editorText(await get(rows[+b.dataset.see]));
+                pre.classList.toggle('hidden');
+              } catch (e) {
+                UI.toast(e.message, 'err');
+              }
+            })
+        );
+        w.querySelectorAll('[data-back]').forEach(
+          b =>
+            (b.onclick = async () => {
+              try {
+                chosen = await get(rows[+b.dataset.back]);
+                w.querySelector('[data-x]').click();
+              } catch (e) {
+                UI.toast(e.message, 'err');
+              }
+            })
+        );
+      }
+    });
+    if (!chosen) return;
+    const doc = this.isOpen(id) ? S.doc : Docs.load(id);
+    if (!doc) return;
+    if (doc === S.doc) App.saveNow(true);
+    Docs.snapshot(doc, true);
+    const v = chosen;
+    Object.assign(
+      doc,
+      Model.normalize({
+        ...doc,
+        code: v.code || '',
+        src: v.src ?? undefined,
+        mode: v.mode || 'mermaid',
+        dir: v.dir || doc.dir
+      })
+    );
+    try {
+      Docs.save(doc);
+    } catch (e) {
+      return UI.toast(e.message, 'err');
+    }
+    App.openDoc(doc);
+    UI.toast(t('histRestored'));
+  },
+  /* ---------- network, sharing, quit ---------- */
+  async status() {
+    if (this.paused) return;
+    try {
+      this.net = await this.api('GET', 'status');
+      this.showNet();
+    } catch {}
+  },
+  showNet() {
+    const b = $('netBtn');
+    if (!b || !S.owner) return;
+    const on = !!(this.net && this.net.network);
+    b.className = 'btn owner-only net-' + (!this.online ? 'off' : on ? 'open' : 'own');
+    b.querySelector('.lbl').textContent = t(!this.online ? 'ownOffline' : on ? 'netOpen' : 'netClosed');
+    b.title = t(on ? 'netOpenHint' : 'netClosedHint');
+    if (!$('netMenu').classList.contains('hidden')) this.drawMenu();
+  },
+  bases() {
+    const s = this.net || {};
+    const b = s.network ? [s.name_url, ...(s.lan_urls || [])].filter(Boolean) : [];
+    return [...new Set(b)].map(x => x.replace(/\/$/, ''));
+  },
+  linkRow(url, label) {
+    const id = 'ln' + Math.random().toString(36).slice(2, 8);
+    return `${label ? `<div class="lnl">${Util.esc(label)}</div>` : ''}<div class="linkrow"><input class="inp" readonly value="${Util.esc(url)}" id="${id}"><button class="btn sm" onclick="UI.copyFrom('${id}')">${Util.esc(t('copy'))}</button></div>`;
+  },
+  menu(ev) {
+    this.drawMenu();
+    UI.toggleMenu('netMenu', ev);
+    this.status();
+  },
+  drawMenu() {
+    const s = this.net || {},
+      on = !!s.network;
+    $('netMenu').innerHTML =
+      `<div class="netst net-${on ? 'open' : 'own'}"><span class="dot"></span><div><b>${Util.esc(t(on ? 'netOpen' : 'netClosed'))}</b><p>${Util.esc(t(on ? 'netOpenHint' : 'netClosedHint'))}</p></div></div>
+      ${
+        on
+          ? `<div class="netlinks"><div class="lnl">${Util.esc(t('netAddr'))}</div>${this.bases()
+              .map(b => this.linkRow(b + '/'))
+              .join(
+                ''
+              )}${s.network_error ? `<p class="note" dir="auto">${Util.esc(codeText(s.network_error_code, s.network_error))}</p>` : this.bases().length ? '' : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`}</div>`
+          : ''
+      }
+      <div style="padding:4px 10px 8px"><button class="btn ${on ? '' : 'primary'}" id="netToggle" style="width:100%;justify-content:center">${Util.esc(t(on ? 'netClose' : 'netDoOpen'))}</button></div>
+      ${s.can_quit === false ? '' : `<hr><button class="mi" id="netQuit"><svg class="i"><use href="#i-power"/></svg><span>${Util.esc(t('quit'))}</span></button>`}`;
+    $('netToggle').onclick = () => this.setNetwork(!on);
+    if ($('netQuit')) $('netQuit').onclick = () => this.quit();
+  },
+  async setNetwork(on) {
+    const r = await this.op('POST', 'network', { on });
+    if (!r) return false;
+    this.net = typeof r.network === 'boolean' ? r : await this.api('GET', 'status');
+    this.showNet();
+    UI.toast(t(this.net.network ? 'netNowOpen' : 'netNowClosed'), 'ok', 5000);
+    return true;
+  },
+  async quit() {
+    UI.closeMenus();
+    if (!(await UI.confirm(t('quit'), t('quitQ'), t('quit'), true))) return;
+    App.saveNow(true);
+    await this.run(() => this.flush()).catch(() => {});
+    if (this.out.size && !(await UI.confirm(t('quit'), t('quitUnsent'), t('quit'), true))) return;
+    try {
+      await this.api('POST', 'quit', {});
+    } catch (e) {
+      if (!this.isOffline(e)) return UI.toast(e.message, 'err', 6000);
+    }
+    this.closed = true;
+    document.querySelectorAll('.overlay').forEach(o => o.remove());
+    const w = document.createElement('div');
+    w.className = 'overlay';
+    w.id = 'quitDone';
+    w.innerHTML = `<div class="modal sm"><div class="mh"><h3>${Util.esc(t('quitDoneT'))}</h3></div><div class="mb">${Util.esc(t('quitDone'))}</div></div>`;
+    document.body.appendChild(w);
+  },
+  /** Share: the chart becomes Shared; the window shows the links, or offers to open the network first. */
+  async share() {
+    if (Live.on && !this.isOpen(S.doc.id)) return;
+    if (this.draft) this.keepDraft();
+    App.saveNow(true);
+    const id = S.doc.id;
+    const c = this.list.get(id);
+    if (!c || !c.shared || this.localSubs(S.doc, new Set([id])).length) {
+      if (!(await this.setShared(id, true))) return;
+    }
+    await this.status();
+    const draw = () => {
+      const box = $('ownShare');
+      if (!box) return;
+      const b = this.bases(),
+        on = !!(this.net && this.net.network),
+        q = encodeURIComponent(id);
+      const ip = x => /^https?:\/\/[\d.[]/.test(x);
+      const links = p => b.map(x => this.linkRow(x + p + q, t(ip(x) ? 'linkIp' : 'linkName'))).join('');
+      box.innerHTML =
+        `<p style="margin-top:0"><b>✓ ${Util.esc(t('shareIsShared', { n: S.doc.name }))}</b><br><span style="color:var(--muted)">${Util.esc(t('shareAuto'))}</span></p>` +
+        (on
+          ? b.length
+            ? `<h4 style="margin:14px 0 4px">${Util.esc(t('liveViewLink'))}</h4>${links('/?view=')}<h4 style="margin:16px 0 4px">${Util.esc(t('liveEditLink'))}</h4>${links('/?live=')}${b.some(x => !ip(x)) ? `<p class="note" style="margin-bottom:0">${Util.esc(t('linkIpNote'))}</p>` : ''}`
+            : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`
+          : `<div class="note">${Util.esc(t('shareClosed'))}<br><button class="btn primary" id="shareOpenNet" style="margin-top:10px"><svg class="i"><use href="#i-net"/></svg>${Util.esc(t('netDoOpen'))}</button></div>`);
+      const o = $('shareOpenNet');
+      if (o) o.onclick = async () => (await this.setNetwork(true), draw());
+    };
+    const go = await UI.dialog({
+      title: t('shareTitle'),
+      size: 'md',
+      html: '<div id="ownShare"></div>',
+      buttons: [
+        { label: t('makeLocal'), value: 'local' },
+        { label: t('liveStartNow'), value: 'live' },
+        { label: t('close'), value: null, primary: true }
+      ],
+      onOpen: draw
+    });
+    if (go === 'live') Live.start(id);
+    if (go === 'local') this.setShared(id, false);
+  },
+  /** Local | Shared for the open chart, in the header. */
+  drawFlag() {
+    const el = $('shareFlag');
+    if (!el || !S.owner || !S.doc) return;
+    const on = !!(this.list.get(S.doc.id) || {}).shared;
+    el.innerHTML = this.seg(S.doc.id, on);
+    this.drawWarn();
+  },
+  seg(id, on) {
+    return `<span class="seg" role="group"><button class="${on ? '' : 'on'}" data-share="0" data-id="${id}" aria-pressed="${!on}" title="${Util.esc(t('localHint'))}">${Util.esc(t('local'))}</button><button class="${on ? 'on net' : ''}" data-share="1" data-id="${id}" aria-pressed="${on}" title="${Util.esc(t('sharedHint'))}">${Util.esc(t('shared'))}</button></span>`;
+  },
+  segClick(ev) {
+    const b = ev.target.closest('[data-share]');
+    if (!b) return false;
+    const on = b.dataset.share === '1';
+    if (on !== !!(this.list.get(b.dataset.id) || {}).shared) this.setShared(b.dataset.id, on);
+    return true;
+  }
+};
+window.Owner = Owner;
+
+/* ------------------------- the owner's library window ------------------------- */
+const OwnerLib = {
+  view: 'all', // 'all' | 'shared' | 'f:' + folder path ('f:' = top folder)
+  filter: '',
+  open() {
+    const f = this.view.slice(0, 2) === 'f:' ? this.view.slice(2) : '';
+    if (f && !Owner.folders.includes(f)) this.view = 'all';
+    this.filter = '';
+    UI.dialog({
+      title: t('libTitle'),
+      size: 'xl',
+      html: `<div class="olib" id="libBody"><div class="olbar"><input class="inp" id="libSearch" placeholder="${Util.esc(t('libSearchAll'))}"><button class="btn primary" data-act="new"><svg class="i"><use href="#i-plus"/></svg>${Util.esc(t('newDoc'))}</button></div>
+        <div class="oltree" id="libTree"></div><div class="olmain" id="libMain"></div>
+        <div class="olfoot"><button class="btn sm" data-act="import"><svg class="i"><use href="#i-up"/></svg>${Util.esc(t('impBtn'))}</button><button class="btn sm" data-act="backup"><svg class="i"><use href="#i-down"/></svg>${Util.esc(t('backupAll'))}</button><span class="spacer"></span><span class="olroot" id="libRoot" title="${Util.esc(t('libRootHint'))}"></span></div></div>`,
+      onOpen: w => {
+        UI.libOpen = true;
+        const body = w.querySelector('#libBody'),
+          s = w.querySelector('#libSearch');
+        s.oninput = () => {
+          this.filter = s.value;
+          this.draw();
+        };
+        body.addEventListener('click', e => this.click(e));
+        this.drag(body);
+        this.draw();
+      }
+    }).then(() => (UI.libOpen = false));
+  },
+  label(path) {
+    return path ? path.split('/').join(' / ') : t('topFolder');
+  },
+  charts() {
+    const all = Docs.index(),
+      q = this.filter.trim().toLowerCase();
+    if (q) return all.filter(d => (d.name + ' ' + (d.folder || '')).toLowerCase().includes(q) || this.inText(d, q));
+    if (this.view === 'all') return all;
+    if (this.view === 'shared') return all.filter(d => d.shared);
+    return all.filter(d => (d.folder || '') === this.view.slice(2));
+  },
+  inText(d, q) {
+    const x = q.length > 2 && Docs.load(d.id);
+    return !!x && Model.editorText(x).toLowerCase().includes(q);
+  },
+  draw() {
+    const tree = $('libTree');
+    if (!tree) return;
+    if (Date.now() - this.dragging < 20000) {
+      this.late = true; // the list must not change under a chart that is being dragged
+      return;
+    }
+    const all = Docs.index(),
+      n = f => all.filter(f).length;
+    const item = (v, icon, text, count, depth = 0) =>
+      `<button class="olf ${!this.filter.trim() && this.view === v ? 'on' : ''}" data-view="${Util.esc(v)}" style="padding-inline-start:${8 + depth * 14}px"><svg class="i"><use href="#${icon}"/></svg><span><bdi>${Util.esc(text)}</bdi></span><small>${count}</small></button>`;
+    const html =
+      item('all', 'i-lib', t('libAll'), all.length) +
+      item(
+        'shared',
+        'i-users',
+        t('libShared'),
+        n(d => d.shared)
+      ) +
+      `<div class="olh">${Util.esc(t('libFolders'))}<button class="btn ghost sm icon" data-act="mkdir" title="${Util.esc(t('folderNew'))}"><svg class="i"><use href="#i-plus"/></svg></button></div>` +
+      item(
+        'f:',
+        'i-folder',
+        t('topFolder'),
+        n(d => !d.folder)
+      ) +
+      [...Owner.folders]
+        .sort((a, b) => {
+          const x = a.split('/'),
+            y = b.split('/');
+          for (let i = 0; i < Math.min(x.length, y.length); i++)
+            if (x[i] !== y[i]) return x[i].localeCompare(y[i], undefined, { numeric: true });
+          return x.length - y.length;
+        })
+        .map(f =>
+          item(
+            'f:' + f,
+            'i-folder',
+            f.split('/').pop(),
+            n(d => d.folder === f),
+            f.split('/').length
+          )
+        )
+        .join('');
+    if (tree._html !== html) tree.innerHTML = tree._html = html;
+    const items = this.charts(),
+      folder = this.view.startsWith('f:') && !this.filter.trim() ? this.view.slice(2) : null;
+    const title = this.filter.trim()
+      ? t('libFound', { n: items.length })
+      : folder != null
+        ? this.label(folder)
+        : t(this.view === 'shared' ? 'libShared' : 'libAll');
+    const ic = (act, icon, tip, cls = '') =>
+      `<button class="btn sm icon ${cls}" data-act="${act}" title="${Util.esc(tip)}"><svg class="i"><use href="#${icon}"/></svg></button>`;
+    const main =
+      (Owner.online ? '' : `<p class="note olwarn">${Util.esc(t('ownOfflineHint'))}</p>`) +
+      (Owner.problems.length
+        ? `<div class="note olwarn"><b>${Util.esc(t('libProblems'))}</b>${Owner.problems
+            .slice(0, 8)
+            .map(
+              p =>
+                `<div dir="auto"><code>${Util.esc(p.path)}</code> ${Util.esc(codeText(p.code, p.error, 'prob_'))}</div>`
+            )
+            .join('')}</div>`
+        : '') +
+      (Object.keys(Owner.saveErrors).length
+        ? `<div class="note olwarn">${Object.entries(Owner.saveErrors)
+            .map(
+              ([id, c]) =>
+                `<div><b><bdi>${Util.esc((Owner.list.get(id) || {}).name || id)}</bdi></b>: ${Util.esc(t('liveNotSaved', { e: codeText(c) }))}</div>`
+            )
+            .join('')}</div>`
+        : '') +
+      `<div class="olhead"><b><bdi>${Util.esc(title)}</bdi></b>${folder ? ic('rndir', 'i-edit', t('folderRename')) + ic('rmdir', 'i-trash', t('folderDelete'), 'danger') : ''}</div>` +
+      (items.length
+        ? `<div class="list">${items
+            .map(
+              d => `<div class="row ${Owner.isOpen(d.id) ? 'cur' : ''}" data-id="${d.id}" draggable="true">
+          <div class="nm"><b title="${Util.esc(d.name)}"><bdi>${Util.esc(d.name)}</bdi></b><span>${[
+            folder == null
+              ? `<svg class="i olmini"><use href="#i-folder"/></svg><bdi>${Util.esc(this.label(d.folder))}</bdi>`
+              : '',
+            Util.esc(Util.fmtTime(d.updated)),
+            d.mode === 'simple' ? '' : 'Mermaid'
+          ]
+            .filter(Boolean)
+            .join(
+              ' · '
+            )}${Owner.isOpen(d.id) ? `<span class="tag">${Util.esc(t('current'))}</span>` : ''}${d.live ? `<span class="tag net">${Util.esc(t('libLive', { n: d.live }))}</span>` : ''}${Owner.out.has(d.id) ? `<span class="tag warn">${Util.esc(t('libUnsent'))}</span>` : ''}</span></div>
+          ${Owner.seg(d.id, d.shared)}
+          <div class="acts"><button class="btn sm" data-act="open">${Util.esc(t('open'))}</button>${ic('rename', 'i-edit', t('rename'))}${ic('dup', 'i-dup', t('duplicate'))}${ic('move', 'i-move', t('move'))}${ic('hist', 'i-hist', t('history'))}${ic('del', 'i-trash', t('del'), 'danger')}</div></div>`
+            )
+            .join('')}</div>`
+        : `<p class="note">${Util.esc(t(this.filter.trim() ? 'libNoMatch' : all.length ? 'libEmptyFolder' : 'noDocs'))}</p>`);
+    const m = $('libMain');
+    if (m._html !== main) {
+      const y = m.scrollTop;
+      m.innerHTML = m._html = main;
+      m.scrollTop = y;
+    }
+    $('libRoot').textContent = Owner.root;
+  },
+  async click(ev) {
+    if (Owner.segClick(ev)) return;
+    const v = ev.target.closest('[data-view]');
+    if (v) {
+      this.view = v.dataset.view;
+      this.filter = $('libSearch').value = '';
+      return this.draw();
+    }
+    const b = ev.target.closest('[data-act]');
+    if (!b) return;
+    const row = b.closest('[data-id]'),
+      id = row && row.dataset.id,
+      folder = this.view.startsWith('f:') ? this.view.slice(2) : '';
+    const act = {
+      open: () => App.openById(id),
+      rename: () => App.renameDoc(id),
+      dup: () => App.duplicateDoc(id),
+      del: () => App.deleteDoc(id),
+      hist: () => UI.openHistory(id),
+      move: () => this.move(id),
+      new: () => App.newDoc(folder),
+      import: () => Owner.importDialog(false),
+      backup: () => Files.backupAll(),
+      mkdir: () => this.mkdir(folder),
+      rndir: () => this.renameDir(folder),
+      rmdir: () => this.removeDir(folder)
+    }[b.dataset.act];
+    if (act) act();
+  },
+  dragging: 0, // when the drag of a chart began
+  late: false,
+  drag(body) {
+    let id = null;
+    body.addEventListener('dragstart', e => {
+      const r = e.target.closest && e.target.closest('[data-id]');
+      id = r ? r.dataset.id : null;
+      if (!id) return;
+      e.dataTransfer.setData('text/plain', r.querySelector('b').textContent);
+      this.dragging = Date.now();
+    });
+    const end = () => {
+      this.dragging = 0;
+      if (this.late) this.draw();
+      this.late = false;
+    };
+    const spot = e => {
+      const f = id && e.target.closest('[data-view^="f:"]');
+      body.querySelectorAll('.olf.drop').forEach(x => x !== f && x.classList.remove('drop'));
+      if (f) f.classList.add('drop');
+      return f;
+    };
+    body.addEventListener('dragover', spot);
+    body.addEventListener('drop', e => {
+      const f = spot(e);
+      end();
+      if (!f) return;
+      f.classList.remove('drop');
+      this.moveTo(id, f.dataset.view.slice(2));
+    });
+    body.addEventListener('dragend', () => {
+      id = null;
+      end();
+      body.querySelectorAll('.olf.drop').forEach(x => x.classList.remove('drop'));
+    });
+  },
+  async move(id) {
+    const c = Owner.list.get(id);
+    if (!c) return;
+    const to = await UI.dialog({
+      title: t('moveTitle', { n: c.name }),
+      html: `<div class="field"><label>${Util.esc(t('moveTo'))}</label><select id="mvTo" style="width:100%">${[
+        '',
+        ...[...Owner.folders].sort()
+      ]
+        .map(
+          f =>
+            `<option value="${Util.esc(f)}" ${f === (c.folder || '') ? 'selected' : ''}>${Util.esc(this.label(f))}</option>`
+        )
+        .join('')}</select></div><p class="note" style="margin-bottom:0">${Util.esc(t('moveHint'))}</p>`,
+      buttons: [
+        { label: t('cancel'), value: null },
+        { label: t('move'), primary: true, value: w => w.querySelector('#mvTo').value }
+      ]
+    });
+    if (to != null) this.moveTo(id, to);
+  },
+  async moveTo(id, folder) {
+    const c = Owner.list.get(id);
+    if (!c || (c.folder || '') === folder) return;
+    if (await Owner.op('POST', Owner.path(id) + '/move', { folder }))
+      UI.toast(t('moved', { n: c.name, f: this.label(folder) }));
+  },
+  async askFolder(title, label, def) {
+    const v = await UI.prompt(title, label, def);
+    if (v == null) return null;
+    const nv = Valid.name(v);
+    if (!nv.ok || /^[._]/.test(nv.value)) {
+      UI.toast(nv.ok ? t('folderBad') : nv.msg, 'err', 5000);
+      return null;
+    }
+    return nv.value;
+  },
+  async mkdir(parent) {
+    const n = await this.askFolder(
+      t('folderNew'),
+      parent ? t('folderIn', { f: this.label(parent) }) : t('folderName'),
+      ''
+    );
+    if (!n) return;
+    const path = parent ? parent + '/' + n : n;
+    const r = await Owner.op('POST', 'library/folders', { path });
+    if (!r) return;
+    this.view = 'f:' + (typeof r.path === 'string' ? r.path : path);
+    this.draw();
+  },
+  async renameDir(path) {
+    const parts = path.split('/'),
+      n = await this.askFolder(t('folderRename'), t('folderName'), parts.pop());
+    if (!n) return;
+    const to = [...parts, n].join('/');
+    if (to === path) return;
+    const r = await Owner.op('POST', 'library/folders/rename', { from: path, to });
+    if (!r) return;
+    this.view = 'f:' + (typeof r.path === 'string' ? r.path : to);
+    this.draw();
+  },
+  async removeDir(path) {
+    const n = Docs.index().filter(d => d.folder === path || (d.folder || '').startsWith(path + '/')).length;
+    if (!(await UI.confirm(t('folderDelete'), t('folderDelQ', { f: this.label(path), n }), t('del'), true))) return;
+    Owner.deleting = true;
+    const r = await Owner.op('POST', 'library/folders/delete', { path }, e => {
+      if (e.status !== 409) return false;
+      UI.toast(t('folderUsed', { u: Owner.usedNames(e) || e.message }), 'err', 9000);
+      return true;
+    });
+    Owner.deleting = null;
+    if (!r) return;
+    this.view = 'all';
+    this.draw();
+  }
+};
+window.OwnerLib = OwnerLib;
 </script>
 </body>
 </html>
