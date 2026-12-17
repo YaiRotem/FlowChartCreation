@@ -585,7 +585,7 @@ const Files = {
    * The content is built and checked first: the native window creates the (empty) file by itself, so nothing may fail after it.
    * `verified` in the result is true only when the file was written and read back; a download cannot be checked.
    */
-  async saveAs({ title, suggested, ext, mime, desc, build, allowRename = false, place = 'none' }) {
+  async saveAs({ title, suggested, ext, mime, desc, build, named = false, place = 'none' }) {
     const base = Util.safeFileName(suggested),
       stripExt = n =>
         String(n)
@@ -655,13 +655,13 @@ const Files = {
         title,
         html: `<div class="field"><label>${t('fileNameLbl')}</label>
           <div style="display:flex;gap:6px;align-items:center;direction:ltr"><input class="inp" id="dlgInput" maxlength="80" value="${Util.esc(base)}" style="flex:1;unicode-bidi:plaintext;text-align:start"><code style="color:var(--muted)">${ext}</code></div></div>
-          ${allowRename ? `<label class="chk"><input type="checkbox" id="dlgRename" checked><span>${t('renameToo')}</span></label>` : ''}`,
+          ${named ? `<p class="note" style="margin-bottom:0">${Util.esc(t('saveAsNote'))}</p>` : ''}`,
         buttons: [
           { label: t('cancel'), value: null },
           {
             label: t('save'),
             primary: true,
-            value: w => ({ n: w.querySelector('#dlgInput').value, r: !!(w.querySelector('#dlgRename') || {}).checked })
+            value: w => ({ n: w.querySelector('#dlgInput').value })
           }
         ]
       });
@@ -670,11 +670,11 @@ const Files = {
         nv = Valid.name(raw);
       if (!nv.ok) {
         UI.toast(nv.msg, 'err', 5000);
-        return this.saveAs({ title, suggested: raw || suggested, ext, mime, desc, build, allowRename });
+        return this.saveAs({ title, suggested: raw || suggested, ext, mime, desc, build, named, place });
       }
       name = nv.value + ext;
-      if (res.r) renameTo = nv.value;
-    } else if (allowRename) renameTo = stripExt(name);
+    }
+    if (named) renameTo = stripExt(name); // the copy carries the name of its file
     if (renameTo) {
       try {
         blob = await this.buildChecked(build, renameTo);
@@ -789,7 +789,7 @@ const Files = {
     }
     return { ok: false, error };
   },
-  /** Save the current diagram as a .flowchart file; the chosen file name becomes the diagram name (optional in the in-app dialog). */
+  /** Save a copy of the open chart as a .flowchart file. The copy gets the chosen name; the chart in the library keeps its own. */
   async saveProject() {
     if (S.review) return null;
     App.saveNow(true);
@@ -808,19 +808,12 @@ const Files = {
       ext: '.flowchart',
       mime: 'text/plain',
       desc: 'FlowChartCreation diagram',
-      allowRename: true,
+      named: true,
       place: SaveDir.keyFor(S.doc),
       build: async renameTo => {
-        if (renameTo) {
-          const nv = Valid.name(renameTo);
-          if (nv.ok && nv.value !== S.doc.name) {
-            S.doc.name = nv.value;
-            $('docName').value = nv.value;
-            document.title = nv.value + ' – FlowChartCreation';
-            App.saveNow(true);
-          }
-        }
-        return new Blob([ChartFile.build(S.doc, this.linkedDocs(S.doc))], { type: 'text/plain;charset=utf-8' });
+        const nv = renameTo ? Valid.name(renameTo) : { ok: false },
+          d = nv.ok ? { ...S.doc, name: nv.value } : S.doc;
+        return new Blob([ChartFile.build(d, this.linkedDocs(S.doc))], { type: 'text/plain;charset=utf-8' });
       }
     }).catch(e => {
       UI.toast(t('saveFail', { e: e.message || e }), 'err', 8000);
@@ -938,6 +931,11 @@ const Files = {
     if (f) this.openFile(f);
   },
   /** "Open file": the native Open window where available, so the chart knows which folder it came from. */
+  /** ⋯ → Import: the import window of the library; elsewhere a backup or chart file is simply opened. */
+  importClick() {
+    if (S.owner) Owner.importDialog(false);
+    else $('fileInput').click();
+  },
   openClick(ev) {
     const can =
       typeof window.showOpenFilePicker === 'function' &&

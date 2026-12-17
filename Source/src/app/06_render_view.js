@@ -160,7 +160,7 @@ const Render = {
     const code = S.doc.code || '';
     App.updateMermaidPanel();
     if (simple ? comp.empty : !code.trim()) {
-      out.innerHTML = `<div class="empty">${Util.esc(t('emptyPreview'))}</div>`;
+      out.innerHTML = `<div class="empty">${Util.esc(t(simple ? 'emptySimple' : 'emptyPreview'))}</div>`;
       out.classList.remove('stale');
       out.classList.add('isEmpty');
       out.style.transform = '';

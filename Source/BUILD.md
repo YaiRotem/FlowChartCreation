@@ -1,4 +1,4 @@
-# FlowChartCreation – source and build (v3.1.0)
+# FlowChartCreation – source and build (v3.2.0)
 
 Everything needed to change, rebuild and test FlowChartCreation. The user package (`FlowChartCreation_vX.zip`) is built from it.
 How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -54,6 +54,7 @@ It runs:
 | self-tests ×4 | `st.py` | the in-app self-tests (the Self-test button), app in English and Hebrew, served and opened as a file |
 | bilingual layout | `bilingual.py` | every layout feature in English and Hebrew, 4 directions, both app languages: structure, server = browser, arrow rules, arrows on the real outline, labels, section text, editor path |
 | names for sub-flow blocks | `names_ui.py` | click a block, *Rename this block*, go-to lines follow; English and Hebrew |
+| main screen | `screen_test.py` | number of visible controls, every menu by mouse and keyboard, focus in windows, nothing cut off from 768 to 1920 pixels, tablets; English and Hebrew |
 | server, bilingual | `api_bilingual.py` | publish / read / agent create in both languages, the same mistakes give the same problem, sub-flows with Hebrew names |
 | sub-flow rules | `sub_api.py` | shared links, loops refused, depth limits, in-use protection |
 | agents | `api_test.py` | agent keys, permissions, history, revoke / disable |

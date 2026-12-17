@@ -308,9 +308,11 @@ const Subs = {
     const el = $('subBar');
     if (!el || !S.doc) return;
     const res = S.compiled && S.compiled.doc;
-    const hasSubs = !!res && (res.sectionList.length || res.uses.shared.length || (S.compiled.blocks || []).length);
-    const stack = S.navStack || [];
-    if (!Model.isSimple(S.doc) || (!hasSubs && !stack.length && !(S.usedBy && S.usedBy.length))) {
+    const stack = S.navStack || [],
+      inside = (S.viewPath || []).length || stack.length;
+    const usedBy = S.subCheck && S.subCheck.src === (S.doc.src || '') ? S.subCheck.usedBy || [] : S.usedBy || [];
+    // the path is needed inside a sub-flow; on the main chart the bar appears only when it has something to say
+    if (!Model.isSimple(S.doc) || (!inside && !usedBy.length && !S.checkMismatch)) {
       el.classList.add('hidden');
       return;
     }
@@ -325,12 +327,10 @@ const Subs = {
         `<button class="crumb${i === S.viewPath.length - 1 ? ' cur' : ''}" data-lvl="${i + 1}">${Util.esc(p)}</button>`
       )
     );
-    const usedBy = S.subCheck && S.subCheck.src === (S.doc.src || '') ? S.subCheck.usedBy || [] : S.usedBy || [];
     el.innerHTML = `${(S.viewPath || []).length || stack.length ? `<button class="btn sm" id="subBack"><svg class="i"><use href="#i-back"/></svg>${Util.esc(t('subBack'))}</button>` : ''}
       <div class="crumbs">${crumbs.join('<span class="sep">›</span>')}</div><span class="spacer"></span>
       ${usedBy.length ? `<span class="tag" title="${Util.esc(usedBy.map(u => u.name).join(', '))}">${Util.esc(t('subUsedBy', { n: usedBy.length }))}</span>` : ''}
-      ${S.checkMismatch ? `<span class="tag warn" title="${Util.esc(t('subMismatchHint'))}">⚠ ${Util.esc(t('subMismatch'))}</span>` : ''}
-      ${res ? `<button class="btn sm ghost" id="subDepth" title="${Util.esc(t('subDepthHint'))}">${Util.esc(t('subDepth', { d: res.depth, l: res.depthLimit }))}</button>` : ''}`;
+      ${S.checkMismatch ? `<span class="tag warn" title="${Util.esc(t('subMismatchHint'))}">⚠ ${Util.esc(t('subMismatch'))}</span>` : ''}`;
     el.querySelectorAll('[data-lvl]').forEach(b => (b.onclick = () => this.goLevel(+b.dataset.lvl)));
     el.querySelectorAll('[data-stack]').forEach(
       b =>
@@ -343,21 +343,27 @@ const Subs = {
     );
     const bk = $('subBack');
     if (bk) bk.onclick = () => ((S.viewPath || []).length ? this.goLevel(S.viewPath.length - 1) : this.back());
-    const dp = $('subDepth');
-    if (dp)
-      dp.onclick = async () => {
-        const v = await UI.prompt(
-          t('subDepthTitle'),
-          t('subDepthPrompt', { max: Simple.DEPTH_CEILING }),
-          String(res.depthLimit)
-        );
-        const n = parseInt(v, 10);
-        if (!(n >= 1 && n <= Simple.DEPTH_CEILING)) return;
-        S.doc.depthLimit = Math.max(n, res.depth);
-        App.saveNow(true);
-        Model.sync();
-        Render.run();
-      };
+  },
+  /** How many sub-flow levels the chart uses / its limit, as one left-to-right piece ("2/5" also in Hebrew). */
+  depthLabel() {
+    const res = S.compiled && S.compiled.doc;
+    $('subDepthVal').textContent = res ? `${res.depth}/${res.depthLimit}` : '';
+  },
+  async askDepth() {
+    Model.sync();
+    const res = S.compiled && S.compiled.doc;
+    if (!res || S.review) return;
+    const v = await UI.prompt(
+      t('subDepthTitle'),
+      t('subDepthPrompt', { max: Simple.DEPTH_CEILING }),
+      String(res.depthLimit)
+    );
+    const n = parseInt(v, 10);
+    if (!(n >= 1 && n <= Simple.DEPTH_CEILING)) return;
+    S.doc.depthLimit = Math.max(n, res.depth);
+    App.saveNow(true);
+    Model.sync();
+    Render.run();
   },
   /* ---------- block popover (Open / Expand here) ---------- */
   pop(blockId, x, y) {
@@ -637,23 +643,6 @@ const Subs = {
     Editor.set(nv);
     e.scrollTop = st;
     App.onCodeChanged();
-  },
-  menu(btn) {
-    const r = btn.getBoundingClientRect(),
-      m = $('subMenu');
-    m.classList.toggle('hidden');
-    if (m.classList.contains('hidden')) return;
-    const rtl = document.documentElement.dir === 'rtl',
-      w = m.offsetWidth;
-    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, rtl ? r.right - w : r.left)) + 'px';
-    m.style.top = r.bottom + 4 + 'px';
-    const close = e => {
-      if (!m.contains(e.target) && !btn.contains(e.target)) {
-        m.classList.add('hidden');
-        document.removeEventListener('pointerdown', close, true);
-      }
-    };
-    document.addEventListener('pointerdown', close, true);
   }
 };
 window.Subs = Subs;

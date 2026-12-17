@@ -79,10 +79,10 @@ const App = {
     $('backToSimple').classList.toggle('hidden', typeof S.doc.src !== 'string');
     this.applyEditorDir();
     this.applyPanels();
-    this.syncNotesBtn();
     $('themeSelect').value = S.doc.theme;
     $('bgSelect').value = S.doc.bg;
     $('canvasViewport').className = 'bg-' + S.doc.bg;
+    this.syncLook();
     if (!S.review) document.title = S.doc.name + ' – FlowChartCreation';
     S.fitOnNextRender = fit;
     Render.run();
@@ -106,12 +106,12 @@ const App = {
     this.updateSaveStatus();
   },
   /** Notes inside blocks on/off for this chart (saved with it; export follows). */
-  toggleNotes() {
-    if (!S.doc) return;
-    S.doc.showNotes = S.doc.showNotes === false;
+  setNotes(on) {
+    if (!S.doc || on === (S.doc.showNotes !== false)) return;
+    S.doc.showNotes = on;
     this.saveNow(true);
     if (window.Live && Live.on) Live.metaChanged();
-    this.syncNotesBtn();
+    this.syncLook();
     S.fitOnNextRender = true;
     Model.sync();
     Render.run();
@@ -143,9 +143,36 @@ const App = {
       UI.toast(t({ above: 'bandAbove', inside: 'bandInside', left: 'bandSide', right: 'bandSide' }[mode]));
     } else el.removeAttribute('transform'); // back to its place
   },
-  syncNotesBtn() {
-    const b = $('notesBtn');
-    if (b && S.doc) b.setAttribute('aria-pressed', String(S.doc.showNotes !== false));
+  /** The Appearance menu shows how the open chart looks now. */
+  syncLook() {
+    if (!S.doc) return;
+    const mark = (box, key, v) =>
+      $(box)
+        .querySelectorAll('button')
+        .forEach(b => {
+          b.classList.toggle('on', b.dataset[key] === v);
+          b.setAttribute('aria-pressed', String(b.dataset[key] === v));
+        });
+    mark('lookSeg', 'look', S.doc.bg);
+    mark('notesSeg', 'notes', S.doc.showNotes !== false ? '1' : '0');
+  },
+  /** Dark or white: the background and a theme that fits it (setBg pairs them). */
+  setLook(v) {
+    $('bgSelect').value = v;
+    this.setBg(v);
+  },
+  /** An action from the ⋯ menu on the open chart; the example of a first start becomes a real chart first. */
+  current(fn) {
+    if (!S.doc || S.review) return;
+    if (Live.on && !(S.owner && Owner.isOpen(Live.id))) return UI.toast(t('liveNoAct'), 'warn', 5000);
+    if (S.owner && Owner.draft === S.doc.id) Owner.keepDraft();
+    else if (!Live.on) this.saveNow();
+    return fn(S.doc.id);
+  },
+  /** Help: the short guide beside the text; where that panel cannot be shown, the help window. */
+  help() {
+    if (S.doc && Model.isSimple(S.doc)) this.togglePanel('guide');
+    else UI.openHelp();
   },
   openById(id) {
     this.saveNow();
@@ -160,17 +187,18 @@ const App = {
       UI.libOpen = false;
     }
   },
-  newDoc(folder) {
+  newDoc(folder, from) {
     this.saveNow();
     const n = Docs.index().length + 1;
     const d = Model.normalize({
       id: Util.newId(),
-      name: (S.lang === 'he' ? 'תהליך ' : 'Workflow ') + n,
+      name: (S.lang === 'he' ? 'תרשים ' : 'Chart ') + n,
       mode: 'simple',
       src: t('newStarterSimple'),
       dir: 'TD',
       theme: 'dark',
       bg: 'dark',
+      ...(from || {}),
       folder: typeof folder === 'string' ? folder : undefined
     });
     try {
@@ -185,6 +213,30 @@ const App = {
       $('docName').focus();
       $('docName').select();
     }, 50);
+  },
+  /** A new chart that starts from a template or a help example; the open chart stays as it is. */
+  newFrom({ mode, src, code, dir, name }) {
+    this.newDoc(null, {
+      ...(mode === 'simple' ? { mode, src, dir: dir || 'TD' } : { mode: 'mermaid', src: undefined, code }),
+      ...(name ? { name } : {})
+    });
+  },
+  async pickTemplate(kind) {
+    const list = kind === 'mermaid' ? PRESETS : WF_TEMPLATES;
+    const k = await UI.dialog({
+      title: t(kind === 'mermaid' ? 'mermaidTemplates' : 'tplPick'),
+      html: `<div class="pick">${list.map(p => `<button data-tpl="${p.key}">${Util.esc(p[S.lang])}</button>`).join('')}</div>`,
+      buttons: [{ label: t('cancel'), value: null }],
+      onOpen: w =>
+        w.querySelectorAll('[data-tpl]').forEach(
+          b =>
+            (b.onclick = () => {
+              w.querySelector('[data-x]').click();
+              this.loadPreset(b.dataset.tpl);
+            })
+        )
+    });
+    return k;
   },
   async renameDoc(id) {
     const d = id === S.doc.id ? S.doc : Docs.load(id);
@@ -208,7 +260,7 @@ const App = {
     }
     UI.renderLibrary();
   },
-  duplicateDoc(id) {
+  duplicateDoc(id, open) {
     const d = id === S.doc.id ? (this.saveNow(), S.doc) : Docs.load(id);
     if (!d) return;
     const nd = {
@@ -237,6 +289,10 @@ const App = {
     } catch (e) {
       UI.toast(e.message, 'err');
       return;
+    }
+    if (open) {
+      this.openById(nd.id);
+      UI.toast(t('duplicated', { n: nd.name }));
     }
     UI.renderLibrary();
   },
@@ -301,9 +357,11 @@ const App = {
   },
   loadPreset(key) {
     const w = WF_TEMPLATES.find(x => x.key === key);
-    if (w) return this.loadTemplate({ mode: 'simple', src: w.src, dir: w.dir });
+    const named = x =>
+      Valid.name(x[S.lang].replace(/ \/ /g, ' – ')).ok ? x[S.lang].replace(/ \/ /g, ' – ') : undefined;
+    if (w) return this.newFrom({ mode: 'simple', src: w.src, dir: w.dir, name: named(w) });
     const p = PRESETS.find(x => x.key === key);
-    if (p) this.loadTemplate({ mode: 'mermaid', code: p.code });
+    if (p) this.newFrom({ mode: 'mermaid', code: p.code, name: named(p) });
   },
   setDir(v) {
     if (!S.doc) return;
@@ -374,8 +432,8 @@ const App = {
   applyPanels() {
     $('mmdPanel').classList.toggle('hidden', !S.settings.showMermaid);
     $('guidePanel').classList.toggle('hidden', !S.settings.showGuide);
-    $('mmdToggle').classList.toggle('primary', !!S.settings.showMermaid);
-    $('guideToggle').classList.toggle('primary', !!S.settings.showGuide);
+    $('mmdToggle').setAttribute('aria-pressed', String(!!S.settings.showMermaid));
+    $('guideToggle').setAttribute('aria-pressed', String(!!S.settings.showGuide));
     this.updateMermaidPanel();
   },
   updateMermaidPanel() {
@@ -551,9 +609,11 @@ const App = {
       $('themeSelect').value = 'dark';
       this.setTheme('dark');
     }
+    this.syncLook();
   },
   setAutoRender(v) {
     S.autoRender = v;
+    document.body.classList.toggle('manual', !v);
     this.setSetting('autoRender', v);
     if (v) Render.run();
   },
@@ -562,6 +622,7 @@ const App = {
     this.setSetting('lang', S.lang);
     UI.applyI18n();
     Guides.langChanged();
+    Render.run(); // words the app itself writes into the chart ("4 steps") follow the language
   },
   async copyCode() {
     const ok = await Util.copyText(ed().value);
@@ -610,10 +671,21 @@ const App = {
       }
     });
     document.addEventListener('click', () => UI.closeMenus());
-    addEventListener('resize', () => UI.closeMenus());
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') UI.closeMenus();
+    // a choice closes its menu first, so that what it opens gets the focus
+    document.addEventListener(
+      'click',
+      e => {
+        const x = e.target.closest && e.target.closest('.menu .mi');
+        if (x && !('keep' in x.dataset)) UI.closeMenus(true);
+      },
+      true
+    );
+    let width = innerWidth;
+    addEventListener('resize', () => {
+      if (innerWidth !== width) UI.closeMenus(); // not for a tablet's keyboard, which changes the height only
+      width = innerWidth;
     });
+    document.addEventListener('keydown', e => UI.menuKey(e), true);
     $('docName').addEventListener('change', () => {
       const nv = Valid.name($('docName').value);
       if (!nv.ok) {
@@ -666,6 +738,7 @@ const App = {
     S.lang = S.settings.lang || ((navigator.language || '').startsWith('he') ? 'he' : 'en');
     S.autoRender = S.settings.autoRender !== false;
     $('autoRenderToggle').checked = S.autoRender;
+    document.body.classList.toggle('manual', !S.autoRender);
     UI.applyI18n();
     Editor.init();
     View.initPan();
@@ -700,7 +773,7 @@ const App = {
       Owner.openDraft();
       window.__fccAppReady = true;
       if (params.get('selftest') === '1') window.__selftest = await Tests.run();
-      else Owner.importDialog(true);
+      else Owner.welcome();
       return;
     }
     if (!doc) {

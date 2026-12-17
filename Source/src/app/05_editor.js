@@ -61,7 +61,9 @@ const Editor = {
     const v = ed().value;
     let n = 1;
     for (let i = v.indexOf('\n'); i !== -1; i = v.indexOf('\n', i + 1)) n++;
-    $('charCounter').textContent = `${n} ${t('lines')} · ${v.length.toLocaleString()} ${t('chars')}`;
+    $('charCounter').classList.toggle('hidden', v.length < LIMITS.codeChars * 0.8); // only when the limit is near
+    $('charCounter').textContent =
+      `${n} ${t('lines')} · ${v.length.toLocaleString()} / ${LIMITS.codeChars.toLocaleString()} ${t('chars')}`;
     const g = $('gutter');
     let html = '';
     const marks = S.lineMarks || {},

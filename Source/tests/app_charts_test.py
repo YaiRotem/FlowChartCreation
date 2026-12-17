@@ -81,13 +81,27 @@ def said(g, rx): return any(re.search(rx, m) for _, m in g.evaluate('window._t')
 
 
 def close(g):
-    while g.locator('.overlay').count(): g.keyboard.press('Escape'); g.wait_for_timeout(60)
+    while g.locator('.overlay, .menu:not(.hidden)').count(): g.keyboard.press('Escape'); g.wait_for_timeout(60)
 
 
 def settle(g): return until(lambda: g.evaluate("()=>S.saveState==='saved'&&!Owner.out.size"))
 
 
-def library(g): close(g); g.locator('button[onclick="UI.openLibrary()"]').click(); g.wait_for_selector('#libTree .olf')
+def library(g): close(g); g.locator('#libBtn').click(); g.wait_for_selector('#libTree .olf')
+
+
+def more(g, label):
+    """A choice of the ⋯ menu (works on the open chart)."""
+    close(g); g.locator('#moreBtn').click(); g.locator(f'#moreMenu [onclick*="{label}"]').click(); g.wait_for_timeout(150)
+
+
+def open_row(g, name): library(g); g.locator('[data-view=all]').click(); row(g, name).locator('[data-act=open]').click(); g.wait_for_timeout(250)
+
+
+def share_menu(g):
+    close(g)
+    if g.locator('#shareMenu').is_hidden(): g.locator('#shareBtn').click()
+    g.wait_for_selector('#shareMenu [data-share]')
 
 
 def row(g, name): return g.locator('#libMain .row', has=g.get_by_text(name, exact=True))
@@ -99,7 +113,8 @@ def shot(g, name):
 
 def empty_library(b, s):
     a = App(b, s); g = a.page()
-    K.ok(g.locator('.overlay').count() == 1 and 'Backup all' in g.locator('.modal').inner_text(), 'an empty library offers to import charts and says how')
+    K.ok(g.locator('.overlay').count() == 1 and all(x in g.locator('.modal').inner_text() for x in ('Start with an example', 'Blank chart')), 'an empty library starts with an example, a blank chart or older charts')
+    g.locator('[data-w=old]').click(); K.ok(until(lambda: 'Backup all' in g.locator('.modal').last.inner_text()), 'and says how to bring charts from the old version')
     shot(g, 'import_en')
     K.ok(s.lib()['charts'] == [], 'the example is not a file before it is edited')
     close(g); toasts(g)
@@ -170,29 +185,30 @@ def offline(s, g):
 
 
 def folders(b, s, g):
-    toasts(g); library(g); g.locator('[data-view="f:"]').click()
-    g.locator('[data-act=mkdir]').click(); g.fill('#dlgInput', 'Sales'); g.keyboard.press('Enter')
-    K.ok(until(lambda: s.lib()['folders'] == ['Sales']), 'new folder')
-    g.locator('[data-view="f:Sales"]').click(); g.locator('#libBody [data-act=new]').click(); g.wait_for_timeout(200)
-    nm = g.evaluate('()=>S.doc.name')
+    toasts(g); close(g); g.locator('#newBtn').click(); g.locator('#newMenu .mi').first.click(); g.wait_for_timeout(250); nm = g.evaluate('()=>S.doc.name'); settle(g)
+    def new_folder(name):
+        g.locator('.overlay .mf .btn', has_text='New folder').click(); g.wait_for_selector('#dlgInput'); g.fill('#dlgInput', name); g.keyboard.press('Enter'); g.wait_for_selector('#mvTo')
+    def move_now(): g.locator('.overlay').last.locator('.mf .primary').click()
+    more(g, 'OwnerLib.move'); new_folder('Sales')
+    K.ok(until(lambda: s.lib()['folders'] == ['Sales']) and g.input_value('#mvTo') == 'Sales', 'new folder, from the Move window'); move_now()
     K.ok(until(lambda: s.chart(nm)['folder'] == 'Sales' and f'Sales/{nm}.flowchart' in s.files()), f'a new chart in a folder {s.files()}')
     settle(g); library(g); g.locator('[data-view=all]').click()
-    row(g, 'Order handling').locator('[data-act=move]').click(); g.select_option('#mvTo', 'Sales'); g.locator('.overlay').last.locator('.mf .primary').click()
+    K.ok(g.evaluate("()=>[...document.querySelectorAll('#libMain .row')].every(r=>[...r.querySelectorAll('button')].map(b=>b.textContent).join()==='Local,Shared,Open')"), 'a chart in the library offers Local / Shared and Open, nothing else')
+    open_row(g, 'Order handling'); more(g, 'OwnerLib.move'); g.select_option('#mvTo', 'Sales'); move_now()
     K.ok(until(lambda: 'Sales/Order handling.flowchart' in s.files()), 'move a chart')
-    g.locator('[data-view="f:Sales"]').click(); g.locator('[data-act=mkdir]').click(); g.fill('#dlgInput', '2026'); g.keyboard.press('Enter')
-    K.ok(until(lambda: 'Sales/2026' in s.lib()['folders']), 'a folder in a folder')
+    more(g, 'OwnerLib.move'); new_folder('2026'); K.ok(until(lambda: 'Sales/2026' in s.lib()['folders']), 'a folder in a folder'); library(g)
     g.locator('[data-view="f:Sales"]').click(); row(g, 'Order handling').drag_to(g.locator('[data-view="f:Sales/2026"]'))
     K.ok(until(lambda: 'Sales/2026/Order handling.flowchart' in s.files()), f'drag a chart onto a folder {s.files()}')
     g.locator('[data-view="f:Sales"]').click(); g.locator('[data-act=rndir]').click(); g.fill('#dlgInput', 'מכירות'); g.keyboard.press('Enter')
     K.ok(until(lambda: 'מכירות/2026/Order handling.flowchart' in s.files()), 'rename a folder (to a Hebrew name)')
-    g.locator('[data-view=all]').click(); row(g, nm).locator('[data-act=rename]').click(); g.fill('#dlgInput', 'Invoice'); g.keyboard.press('Enter')
-    K.ok(until(lambda: 'מכירות/Invoice.flowchart' in s.files()), 'rename a chart')
+    open_row(g, nm); g.fill('#docName', 'Invoice'); g.keyboard.press('Enter')
+    K.ok(until(lambda: 'מכירות/Invoice.flowchart' in s.files()), 'rename a chart'); library(g)
     g.fill('#libSearch', 'closed while'); K.ok(g.locator('#libMain .row').count() == 1, 'search finds text inside charts, in all folders'); g.fill('#libSearch', '')
-    row(g, 'Invoice').locator('[data-act=dup]').click(); K.ok(until(lambda: 'מכירות/Invoice (copy).flowchart' in s.files()), 'duplicate')
-    row(g, 'Invoice (copy)').locator('[data-act=del]').click(); g.locator('.overlay').last.locator('.danger').last.click()
+    more(g, 'duplicateDoc'); K.ok(until(lambda: 'מכירות/Invoice (copy).flowchart' in s.files()) and g.evaluate('()=>S.doc.name') == 'Invoice (copy)', 'duplicate, and the copy is open')
+    more(g, 'deleteDoc'); g.locator('.overlay').last.locator('.danger').last.click()
     K.ok(until(lambda: 'מכירות/Invoice (copy).flowchart' not in s.files()) and any('Invoice (copy)' in p.name for p in (s.root / '_deleted').rglob('*')), 'delete a chart: the file moves to _deleted')
     s.api('POST', 'library/folders', {'path': 'Old'}); s.api('PUT', 'library/charts/d-old1', {'base_rev': None, 'name': 'Old one', 'folder': 'Old', 'mode': 'simple', 'src': 'A\nend: B'})
-    g.locator('[data-view="f:Old"]').click(timeout=8000); g.locator('[data-act=rmdir]').click(); g.locator('.overlay').last.locator('.danger').last.click()
+    library(g); g.locator('[data-view="f:Old"]').click(timeout=8000); g.locator('[data-act=rmdir]').click(); g.locator('.overlay').last.locator('.danger').last.click()
     K.ok(until(lambda: 'Old' not in s.lib()['folders'] and not s.chart('Old one')), 'delete a folder with its chart')
     close(g)
 
@@ -212,12 +228,12 @@ def sharing(b, s, g):
     until(lambda: g.evaluate("()=>!!Docs.load('d-sub1')")); typ(g, 'Receive\nsub: @Approval\nend: Done'); settle(g); g.wait_for_timeout(900)
     K.ok(g.evaluate('()=>S.lastRenderOk&&!S.checkMismatch&&S.compiled.ok'), 'a Local chart with a Local sub-flow is drawn without problems'); cid = s.chart('Order handling')['id']
     K.ok(s.api('GET', 'diagrams', guest=True)[1].get('items') == [], 'a guest sees nothing of Local charts'); K.ok(s.api('GET', 'diagrams/' + cid, guest=True)[0] == 404, 'nor by its id')
-    g.locator('#shareFlag [data-share="1"]').click()
-    K.ok(until(lambda: s.chart('Order handling')['shared'] and s.chart('Approval')['shared']), 'Shared from the header, with its sub-flow'); K.ok(until(lambda: said(g, 'sub-flows are Shared too: .*Approval')), 'the app says that the sub-flow is shared too')
+    share_menu(g); K.ok(s.chart('Order handling')['shared'] is False, 'opening the Share menu shares nothing'); g.locator('#shareMenu [data-share="1"]').click()
+    K.ok(until(lambda: s.chart('Order handling')['shared'] and s.chart('Approval')['shared']), 'Shared from the Share menu, with its sub-flow'); K.ok(until(lambda: said(g, 'sub-flows are Shared too: .*Approval')), 'the app says that the sub-flow is shared too')
     K.ok('yes' in next(s.root.rglob('Order handling.flowchart')).read_text('utf-8').split('\n')[1], 'the file says shared: yes')
     # the guest's app
     ga = App(b, s, guest=True); v = ga.page('/', 'window.__fccAppReady&&S.server&&S.doc')
-    K.ok(v.evaluate("()=>!S.owner&&!document.body.classList.contains('owner')&&getComputedStyle($('netBtn')).display==='none'&&getComputedStyle($('shareFlag')).display==='none'"), 'a guest has no owner controls')
+    K.ok(v.evaluate("()=>!S.owner&&!document.body.classList.contains('owner')&&getComputedStyle($('netBtn')).display==='none'&&!document.querySelector('#shareMenu [data-share]')"), 'a guest has no owner controls')
     v.evaluate("()=>{UI.libTab='net';UI.openLibrary()}"); v.wait_for_selector('#libBody .row')
     K.ok(sorted(v.locator('#libBody .row b').all_inner_texts()) == ['Approval', 'Order handling'], 'a guest sees the Shared charts')
     r = ga.page('/?view=' + cid, "S.review&&S.review.data"); K.ok(r.evaluate('()=>S.doc.name') == 'Order handling', 'the review link works for a guest')
@@ -232,19 +248,20 @@ def sharing(b, s, g):
     n = len(s.files()); lv.evaluate('()=>Live.leave(true)'); lv.close(); g.evaluate('()=>Live.leave()'); g.wait_for_function('!window.Live||!Live.on'); g.wait_for_function(READY)
     K.ok(until(lambda: 'Both' in s.chart('Order handling')['src'], 12000) and until(lambda: 'Both' in g.evaluate('()=>ed().value')) and len(s.files()) == n, f'after editing together the file has it, no copies {s.files()}')
     toasts(g); until(lambda: not s.chart('Order handling')['live'])
-    g.locator('#shareFlag [data-share="0"]').click(); K.ok(until(lambda: s.chart('Order handling')['shared'] is False) and s.api('GET', 'diagrams/' + cid, guest=True)[0] == 404, 'Local again: the guest gets nothing')
+    share_menu(g); g.locator('#shareMenu [data-share="0"]').click(); K.ok(until(lambda: s.chart('Order handling')['shared'] is False) and s.api('GET', 'diagrams/' + cid, guest=True)[0] == 404, 'Local again: the guest gets nothing')
     K.ok(not ga.errors, f'no script errors for the guest {ga.errors}'); ga.ctx.close()
 
 
 def network(s, g):
-    close(g); toasts(g); K.ok('This computer only' in g.locator('#netBtn').inner_text(), 'the network starts closed')
+    close(g); toasts(g); K.ok('Server on · Only me' in g.locator('#netBtn').inner_text(), 'the network starts closed')
     g.locator('#netBtn').click(); shot(g, 'netmenu_closed_en'); g.keyboard.press('Escape')
-    g.locator('#shareBtn').click(); g.wait_for_selector('#shareOpenNet'); K.ok(s.chart('Order handling')['shared'], 'Share makes the chart Shared'); shot(g, 'share_closed_en')
-    g.locator('#shareOpenNet').click(); K.ok(until(lambda: s.api('GET', 'status')[1]['network']), 'the share window opens the network')
+    share_menu(g); g.locator('#shareMenu [data-share="1"]').click(); K.ok(until(lambda: s.chart('Order handling')['shared']) and until(lambda: 'Share: Shared' in g.locator('#shareBtn').inner_text()), 'Shared, and the button says so'); g.wait_for_selector('[data-sh=net]'); shot(g, 'share_closed_en')
+    g.locator('[data-sh=net]').click(); K.ok(until(lambda: s.api('GET', 'status')[1]['network']), 'the Share menu opens the network')
     st = s.api('GET', 'status')[1]
     if st.get('lan_urls'):
+        g.locator('[data-sh=links]').click()
         K.ok(until(lambda: any('/?view=' in x for x in g.evaluate("()=>[...document.querySelectorAll('#ownShare input')].map(x=>x.value)"))), 'and shows the links'); shot(g, 'share_open_en')
-    close(g); K.ok(until(lambda: 'Open to the network' in g.locator('#netBtn').inner_text()), 'the header says that the network is open')
+    close(g); K.ok(until(lambda: 'Server on · Network open' in g.locator('#netBtn').inner_text()), 'the header says that the network is open')
     g.locator('#netBtn').click(); shot(g, 'netmenu_open_en'); g.locator('#netToggle').click(); K.ok(until(lambda: not s.api('GET', 'status')[1]['network']), 'and closes it from the menu'); g.keyboard.press('Escape')
 
 
@@ -256,10 +273,10 @@ def backup(b, s):
     g = a.page(); toasts(g); g.set_input_files('#impFile', f)
     K.ok(until(lambda: s2.files() == ['In/Deep/One.flowchart', 'Two.flowchart']), f'a backup is imported, folders included {s2.files()}')
     K.ok(until(lambda: g.evaluate('()=>S.doc.name') in ('One', 'Two')), 'an imported chart is opened instead of the example'); K.ok(not s2.chart('One')['shared'], 'imported charts are Local')
-    library(g); g.locator('[data-act=import]').click(); K.ok('this browser: 1' in re.sub('[⁦-⁩]', '', g.locator('.overlay').last.inner_text()), 'charts of an earlier version in this browser are offered')
+    more(g, 'importClick'); K.ok('this browser: 1' in re.sub('[⁦-⁩]', '', g.locator('.overlay').last.inner_text()), 'charts of an earlier version in this browser are offered')
     g.locator('#impOld').click(); K.ok(until(lambda: s2.chart('Old browser chart')), 'and imported')
     docs[0]['src'] = 'A\nC\nend: B'; json.dump({'app': 'FlowChartCreation', 'format': 2, 'kind': 'library', 'docs': docs}, open(f, 'w')); g.wait_for_timeout(400)
-    g.locator('[data-act=import]').click(); g.set_input_files('#impFile', f); K.ok(until(lambda: len(s2.files()) == 4), f'again: the changed one is added as a copy, nothing overwritten {s2.files()}'); K.ok(s2.api('GET', 'library')[1] and sum(c['src'] == 'A\nend: B' for c in s2.lib()['charts'] if c['src']) == 1, 'the first one is unchanged')
+    more(g, 'importClick'); g.set_input_files('#impFile', f); K.ok(until(lambda: len(s2.files()) == 4), f'again: the changed one is added as a copy, nothing overwritten {s2.files()}'); K.ok(s2.api('GET', 'library')[1] and sum(c['src'] == 'A\nend: B' for c in s2.lib()['charts'] if c['src']) == 1, 'the first one is unchanged')
     K.ok(until(lambda: said(g, r'Imported: 1\. Already here: 1')), f"the numbers are told {g.evaluate('()=>_t')}"); close(g)
     with g.expect_download() as d: g.evaluate("()=>{Files.noPicker=true;Files.backupAll().then(()=>{});setTimeout(()=>document.querySelector('.overlay .mf .primary').click(),300)}")
     o = json.load(open(d.value.path(), encoding='utf-8')); K.ok(len(o['docs']) == 4 and any(x['folder'] == 'In/Deep' for x in o['docs']) and all('shared' in x for x in o['docs']), 'Backup all holds every chart with folder and shared')
@@ -285,7 +302,7 @@ def save_fix(b, s, url, owner):
     g.evaluate("()=>{const d=S.doc;d.name='Saved chart';$('docName').value=d.name;App.saveNow()}")
     g.evaluate(HANDLE, 'ok'); g.evaluate('()=>Files.saveProject()'); txt = g.evaluate('()=>_h.data.text()')
     K.ok(txt.startswith('name:      Saved chart\n') and txt.endswith('-' * 40 + '\nAlpha\nend: Omega\n') and said(g, 'Saved and verified'), who + 'Save as writes the readable format')
-    g.evaluate(HANDLE, 'rename'); g.evaluate('()=>Files.saveProject()'); K.ok(g.evaluate('()=>_h.data.text()').startswith('name:      Chosen name\n') and g.evaluate('()=>S.doc.name') == 'Chosen name', who + 'a chosen file name becomes the chart name')
+    g.evaluate(HANDLE, 'rename'); g.evaluate('()=>Files.saveProject()'); K.ok(g.evaluate('()=>_h.data.text()').startswith('name:      Chosen name\n') and g.evaluate('()=>S.doc.name') != 'Chosen name' and g.input_value('#docName') != 'Chosen name', who + 'the copy gets the chosen name, the chart keeps its own')
     for kind in ['fail', 'hang', 'damaged']:
         g.evaluate(HANDLE, kind); g.evaluate('()=>{window._r=undefined;Files.saveProject().then(r=>window._r=r)}')
         K.ok(until(lambda: g.locator('.overlay .mf .primary').count() == 1, 12000) and 'not saved' in g.locator('.modal').inner_text(), f'{who}{kind}: a clear error')
@@ -367,19 +384,19 @@ def fixes(b):
     put('d-loc', 'Inner', 'In\nend: Out'); put('d-sh', 'Outer', 'Start\nend: Z'); s.api('POST', 'library/charts/d-sh/shared', {'shared': True}); until(lambda: g.evaluate("()=>!!Docs.load('d-sh')&&!!Docs.load('d-loc')")); g.evaluate("()=>App.openById('d-sh')")
     K.ok(g.locator('#ownWarn').is_hidden(), 'no warning without reason'); typ(g, 'Start\nsub: @Inner\nend: Z'); K.ok(until(lambda: g.locator('#ownWarn').is_visible() and 'Inner' in g.locator('#ownWarn').inner_text()), 'a Shared chart that uses a Local sub-flow: a warning on the chart'); shot(g, 'warn_local_subflow_en')
     g.locator('#ownWarn button').click(); K.ok(until(lambda: s.chart('Inner')['shared'] and g.locator('#ownWarn').is_hidden()), 'one click shares it too')
-    put('d-l2', 'Deep', 'In\nend: Out'); until(lambda: g.evaluate("()=>!!Docs.load('d-l2')")); typ(g, 'Start\nsub: @Inner\nsub: @Deep\nend: Z'); settle(g); g.locator('#shareBtn').click(); K.ok(until(lambda: s.chart('Deep')['shared']), 'Share on a Shared chart shares it as well'); until(lambda: g.locator('#ownShare').count()); close(g)
+    put('d-l2', 'Deep', 'In\nend: Out'); until(lambda: g.evaluate("()=>!!Docs.load('d-l2')")); typ(g, 'Start\nsub: @Inner\nsub: @Deep\nend: Z'); settle(g); share_menu(g); g.locator('#shareMenu [data-share="1"]').click(); K.ok(until(lambda: s.chart('Deep')['shared']), 'Shared again on a Shared chart shares it as well'); close(g)
     # dates of an import
     t0, t1 = 1700000000000, 1710000000000; f = os.path.join(s.tmp, 'b.json'); json.dump({'app': 'FlowChartCreation', 'format': 2, 'kind': 'library', 'docs': [{'id': 'd-date', 'name': 'Dated', 'mode': 'simple', 'src': 'A\nend: B', 'created': t0, 'updated': t1}]}, open(f, 'w'))
-    library(g); g.locator('[data-act=import]').click(); g.set_input_files('#impFile', f); K.ok(until(lambda: s.chart('Dated')) and (s.chart('Dated')['created'], s.chart('Dated')['updated']) == (t0, t1), f"an import keeps created and updated {s.chart('Dated')}"); close(g)
+    more(g, 'importClick'); g.set_input_files('#impFile', f); K.ok(until(lambda: s.chart('Dated')) and (s.chart('Dated')['created'], s.chart('Dated')['updated']) == (t0, t1), f"an import keeps created and updated {s.chart('Dated')}"); close(g)
     # the header is never cut off
     bad = []
     for lang in ['en', 'he']:
         g.evaluate('l=>{if(S.lang!==l)App.toggleLang()}', lang)
-        for w in (1100, 1180, 1181, 1280, 1340, 1341, 1400, 1480, 1481, 1920):
+        for w in (768, 820, 840, 900, 960, 1024, 1100, 1120, 1180, 1181, 1280, 1340, 1341, 1400, 1480, 1481, 1920):
             g.set_viewport_size({'width': w, 'height': 900})
             for k in ['ownOfflineKept', 'ownDraft', 'notSaved', 'unsaved', 'ownSaving', '']:
                 if not g.evaluate("""k=>{const x=$('saveStatus').querySelector('.lbl');x.textContent=k?t(k):t('savedAt',{t:'16.12.26, 18:33'});return x.scrollWidth<=x.clientWidth&&document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('header .btn')].filter(q=>q.offsetWidth).every(q=>{const r=q.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})}""", k): bad.append((lang, w, k))
-    K.ok(not bad, f'the header status is never cut off from 1100 pixels up {bad}'); g.set_viewport_size({'width': 1400, 'height': 900})
+    K.ok(not bad, f'the header status is never cut off from 768 pixels up {bad}'); g.set_viewport_size({'width': 1400, 'height': 900})
     # server messages by code
     head = (C.DIST / 'server.py').read_text('utf-8').split('APP = "FlowChartCreation"', 1)[1].split('VERSION =', 1)[0]; he = g.evaluate('()=>Object.keys(I18N.he)'); miss = []
     for ln in head.splitlines():
@@ -404,11 +421,11 @@ def hebrew(b, s):
     g = b.new_context(viewport={'width': 1400, 'height': 900}, locale='he-IL'); a = g
     st = s.lib()['settings']; s.api('PUT', 'library/settings', {'settings': {**st, 'lang': 'he'}})
     g = a.new_page(); g.goto(s.base + '/'); g.wait_for_function(READY)
-    K.ok(g.evaluate("()=>document.documentElement.dir") == 'rtl' and 'רק במחשב הזה' in g.locator('#netBtn').inner_text(), 'Hebrew: the header')
+    K.ok(g.evaluate("()=>document.documentElement.dir") == 'rtl' and 'השרת פועל · רק אני' in g.locator('#netBtn').inner_text(), 'Hebrew: the header')
     library(g); tx = g.locator('.modal').inner_text(); K.ok('כל התרשימים' in tx and 'משותף' in tx and not re.search(r'\b(Folders|Shared|Local|All charts)\b', tx), 'Hebrew: the library'); g.locator('[data-view="f:מכירות/2026"]').click(); shot(g, 'library_he')
     tr, mn = g.locator('#libTree').bounding_box(), g.locator('#libMain').bounding_box(); K.ok(tr['x'] > mn['x'], 'Hebrew: the folders are on the right')
     close(g); g.locator('#netBtn').click(); shot(g, 'netmenu_he'); bx = g.locator('#netMenu').bounding_box(); K.ok(bx['x'] >= 0 and bx['x'] + bx['width'] <= 1400, 'Hebrew: the network menu is inside the window'); g.keyboard.press('Escape')
-    g.locator('#shareBtn').click(); g.wait_for_selector('#ownShare p'); shot(g, 'share_he'); K.ok('משותף' in g.locator('#ownShare').inner_text(), 'Hebrew: the share window'); g.locator('#shareOpenNet').click(); g.wait_for_selector('#ownShare input, #ownShare .note'); shot(g, 'share_open_he'); close(g); s.api('POST', 'network', {'on': False})
+    share_menu(g); g.locator('#shareMenu [data-share="1"]').click(); g.wait_for_selector('[data-sh=net]'); shot(g, 'share_he'); K.ok('מי יכול לראות' in g.locator('#shareMenu').inner_text(), 'Hebrew: the Share menu'); g.locator('[data-sh=net]').click(); g.wait_for_selector('[data-sh=links]'); g.locator('[data-sh=links]').click(); g.wait_for_selector('#ownShare input, #ownShare .note'); shot(g, 'share_open_he'); close(g); s.api('POST', 'network', {'on': False})
     K.ok(g.evaluate("()=>{const a=Object.keys(I18N.en),b=I18N.he;return a.filter(k=>/^(own|lib|imp|net|folder|quit|share|save|link|move)/.test(k)&&!b[k]).join()}") == '', 'every new text exists in Hebrew')
     s.api('PUT', 'library/settings', {'settings': {**st, 'lang': 'en'}}); a.close()
 

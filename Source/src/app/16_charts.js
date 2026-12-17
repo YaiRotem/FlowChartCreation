@@ -1145,6 +1145,24 @@ const Owner = {
     } catch {}
     return out;
   },
+  /** First start, nothing saved yet: begin with the example, an empty chart, or the charts of an earlier version. */
+  async welcome() {
+    if (this.oldCharts().length) return this.importDialog(true); // charts of an earlier version are waiting in this browser
+    const v = await UI.dialog({
+      title: t('welcomeT'),
+      html: `<p style="margin-top:0">${Util.esc(t('welcomeHi'))}</p><div class="bigs"><button class="btn primary" data-w="ex">${Util.esc(t('startExample'))}</button><button class="btn" data-w="new">${Util.esc(t('blankChart'))}</button><button class="crumb" data-w="old">${Util.esc(t('bringOld'))}</button></div>`,
+      onOpen: w =>
+        w.querySelectorAll('[data-w]').forEach(
+          b =>
+            (b.onclick = () => {
+              w.querySelector('[data-x]').click();
+              if (b.dataset.w === 'new') App.newDoc();
+              if (b.dataset.w === 'old') this.importDialog(false);
+            })
+        )
+    });
+    return v;
+  },
   /** "Import my charts": offered on an empty library, and from the Library window. */
   async importDialog(welcome) {
     const old = this.oldCharts();
@@ -1287,8 +1305,9 @@ const Owner = {
     if (!b || !S.owner) return;
     const on = !!(this.net && this.net.network);
     b.className = 'btn owner-only net-' + (!this.online ? 'off' : on ? 'open' : 'own');
-    b.querySelector('.lbl').textContent = t(!this.online ? 'ownOffline' : on ? 'netOpen' : 'netClosed');
-    b.title = t(on ? 'netOpenHint' : 'netClosedHint');
+    b.querySelector('.lbl').textContent = t(!this.online ? 'ownOffline' : on ? 'srvOpen' : 'srvOnly');
+    b.title = t('srvHere') + ' ' + t(on ? 'netOpenHint' : 'netClosedHint');
+    if (!$('shareMenu').classList.contains('hidden')) this.drawShare();
     if (!$('netMenu').classList.contains('hidden')) this.drawMenu();
   },
   bases() {
@@ -1297,7 +1316,7 @@ const Owner = {
     return [...new Set(b)].map(x => x.replace(/\/$/, ''));
   },
   linkRow(url, label) {
-    const id = 'ln' + Math.random().toString(36).slice(2, 8);
+    const id = 'ln' + (label ? 'x' : 'a') + [...url].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
     return `${label ? `<div class="lnl">${Util.esc(label)}</div>` : ''}<div class="linkrow"><input class="inp" readonly value="${Util.esc(url)}" id="${id}"><button class="btn sm" onclick="UI.copyFrom('${id}')">${Util.esc(t('copy'))}</button></div>`;
   },
   menu(ev) {
@@ -1308,8 +1327,8 @@ const Owner = {
   drawMenu() {
     const s = this.net || {},
       on = !!s.network;
-    $('netMenu').innerHTML =
-      `<div class="netst net-${on ? 'open' : 'own'}"><span class="dot"></span><div><b>${Util.esc(t(on ? 'netOpen' : 'netClosed'))}</b><p>${Util.esc(t(on ? 'netOpenHint' : 'netClosedHint'))}</p></div></div>
+    const m = $('netMenu'),
+      html = `<div class="netst net-${on ? 'open' : 'own'}"><span class="dot"></span><div><b>${Util.esc(t(on ? 'netOpen' : 'netClosed'))}</b><p>${Util.esc(t('srvHere') + ' ' + t(on ? 'netOpenHint' : 'netClosedHint'))}</p></div></div>
       ${
         on
           ? `<div class="netlinks"><div class="lnl">${Util.esc(t('netAddr'))}</div>${this.bases()
@@ -1319,10 +1338,14 @@ const Owner = {
               )}${s.network_error ? `<p class="note" dir="auto">${Util.esc(codeText(s.network_error_code, s.network_error))}</p>` : this.bases().length ? '' : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`}</div>`
           : ''
       }
-      <div style="padding:4px 10px 8px"><button class="btn ${on ? '' : 'primary'}" id="netToggle" style="width:100%;justify-content:center">${Util.esc(t(on ? 'netClose' : 'netDoOpen'))}</button></div>
+      <div style="padding:4px 10px 8px"><button class="btn" id="netToggle" style="width:100%;justify-content:center">${Util.esc(t(on ? 'netClose' : 'netDoOpen'))}</button></div>
       ${s.can_quit === false ? '' : `<hr><button class="mi" id="netQuit"><svg class="i"><use href="#i-power"/></svg><span>${Util.esc(t('quit'))}</span></button>`}`;
+    if (m._html === html) return; // redrawn only when something changed, so the focus stays
+    const had = m.contains(document.activeElement);
+    m.innerHTML = m._html = html;
     $('netToggle').onclick = () => this.setNetwork(!on);
     if ($('netQuit')) $('netQuit').onclick = () => this.quit();
+    if (had) $('netToggle').focus();
   },
   async setNetwork(on) {
     const r = await this.op('POST', 'network', { on });
@@ -1351,55 +1374,82 @@ const Owner = {
     w.innerHTML = `<div class="modal sm"><div class="mh"><h3>${Util.esc(t('quitDoneT'))}</h3></div><div class="mb">${Util.esc(t('quitDone'))}</div></div>`;
     document.body.appendChild(w);
   },
-  /** Share: the chart becomes Shared; the window shows the links, or offers to open the network first. */
-  async share() {
-    if (Live.on && !this.isOpen(S.doc.id)) return;
-    if (this.draft) this.keepDraft();
-    App.saveNow(true);
-    const id = S.doc.id;
-    const c = this.list.get(id);
-    if (!c || !c.shared || this.localSubs(S.doc, new Set([id])).length) {
-      if (!(await this.setShared(id, true))) return;
-    }
-    await this.status();
-    const draw = () => {
-      const box = $('ownShare');
-      if (!box) return;
-      const b = this.bases(),
-        on = !!(this.net && this.net.network),
-        q = encodeURIComponent(id);
-      const ip = x => /^https?:\/\/[\d.[]/.test(x);
-      const links = p => b.map(x => this.linkRow(x + p + q, t(ip(x) ? 'linkIp' : 'linkName'))).join('');
-      box.innerHTML =
-        `<p style="margin-top:0"><b>✓ ${Util.esc(t('shareIsShared', { n: S.doc.name }))}</b><br><span style="color:var(--muted)">${Util.esc(t('shareAuto'))}</span></p>` +
-        (on
-          ? b.length
-            ? `<h4 style="margin:14px 0 4px">${Util.esc(t('liveViewLink'))}</h4>${links('/?view=')}<h4 style="margin:16px 0 4px">${Util.esc(t('liveEditLink'))}</h4>${links('/?live=')}${b.some(x => !ip(x)) ? `<p class="note" style="margin-bottom:0">${Util.esc(t('linkIpNote'))}</p>` : ''}`
-            : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`
-          : `<div class="note">${Util.esc(t('shareClosed'))}<br><button class="btn primary" id="shareOpenNet" style="margin-top:10px"><svg class="i"><use href="#i-net"/></svg>${Util.esc(t('netDoOpen'))}</button></div>`);
-      const o = $('shareOpenNet');
-      if (o) o.onclick = async () => (await this.setNetwork(true), draw());
+  /** The Share menu: who can see the open chart. Nothing changes until Local or Shared is chosen. */
+  shareMenu(ev) {
+    this.drawShare();
+    UI.toggleMenu('shareMenu', ev);
+    this.status().then(() => this.drawShare());
+  },
+  drawShare() {
+    const m = $('shareMenu');
+    if (!m || !S.owner || !S.doc) return;
+    const id = S.doc.id,
+      on = !!(this.list.get(id) || {}).shared,
+      net = !!(this.net && this.net.network),
+      item = (k, icon, label) =>
+        `<button class="mi" data-sh="${k}"><svg class="i"><use href="#i-${icon}"/></svg><span>${Util.esc(t(label))}</span></button>`;
+    const html =
+      `<div class="mh2">${Util.esc(t('whoSees'))}</div>${this.seg(id, on)}<p class="mnote">${Util.esc(t(!on ? 'seeLocal' : net ? 'seeShared' : 'seeClosed'))}</p>` +
+      (!on
+        ? ''
+        : net
+          ? '<hr>' +
+            item('view', 'eye', 'copyViewLink') +
+            item('edit', 'users', 'copyEditLink') +
+            item('links', 'help', 'allLinks') +
+            '<hr>' +
+            item('live', 'users', 'liveStartNow')
+          : `<div class="mwide"><button class="btn" data-sh="net">${Util.esc(t('netDoOpen'))}</button></div><hr>${item('live', 'users', 'liveStartNow')}`);
+    if (m._html === html) return;
+    const at = m.contains(document.activeElement) && document.activeElement.dataset,
+      again = at && (at.share != null ? `[data-share="${at.share}"]` : at.sh ? '[data-share="1"]' : '');
+    m.innerHTML = m._html = html;
+    if (again && m.querySelector(again)) m.querySelector(again).focus();
+    m.onclick = e => {
+      e.stopPropagation();
+      if (this.segClick(e)) return;
+      const b = e.target.closest('[data-sh]');
+      if (b) this.shareDo(b.dataset.sh, id);
     };
-    const go = await UI.dialog({
+  },
+  async shareDo(what, id) {
+    if (what === 'net') {
+      await this.setNetwork(true);
+      return this.drawShare();
+    }
+    if (what === 'live') return Live.start(id);
+    const b = this.bases();
+    if (what === 'links' || !b.length) return this.allLinks(id);
+    const ok = await Util.copyText(b[0] + (what === 'view' ? '/?view=' : '/?live=') + encodeURIComponent(id));
+    UI.toast(ok ? t(what === 'view' ? 'viewCopied' : 'editCopied') : t('copyFail'), ok ? 'ok' : 'err', 4000);
+  },
+  /** All links to a Shared chart: by the computer's name, and by number for a colleague whose computer does not find the name. */
+  async allLinks(id) {
+    const ip = x => /^https?:\/\/[\d.[]/.test(x),
+      b = this.bases(),
+      q = encodeURIComponent(id);
+    const links = p => b.map(x => this.linkRow(x + p + q, t(ip(x) ? 'linkIp' : 'linkName'))).join('');
+    await UI.dialog({
       title: t('shareTitle'),
       size: 'md',
-      html: '<div id="ownShare"></div>',
-      buttons: [
-        { label: t('makeLocal'), value: 'local' },
-        { label: t('liveStartNow'), value: 'live' },
-        { label: t('close'), value: null, primary: true }
-      ],
-      onOpen: draw
+      html: `<div id="ownShare">${
+        b.length
+          ? `<h4 style="margin:0 0 4px">${Util.esc(t('liveViewLink'))}</h4>${links('/?view=')}<h4 style="margin:16px 0 4px">${Util.esc(t('liveEditLink'))}</h4>${links('/?live=')}${b.some(x => !ip(x)) ? `<p class="note" style="margin-bottom:0">${Util.esc(t('linkIpNote'))}</p>` : ''}`
+          : `<p class="note">${Util.esc(t('netNoAddr'))}</p>`
+      }</div>`,
+      buttons: [{ label: t('close'), value: null, primary: true }]
     });
-    if (go === 'live') Live.start(id);
-    if (go === 'local') this.setShared(id, false);
   },
-  /** Local | Shared for the open chart, in the header. */
+  /** Local or Shared, on the Share button. */
   drawFlag() {
-    const el = $('shareFlag');
-    if (!el || !S.owner || !S.doc) return;
+    const b = $('shareBtn');
+    if (!b || !S.owner || !S.doc) return;
     const on = !!(this.list.get(S.doc.id) || {}).shared;
-    el.innerHTML = this.seg(S.doc.id, on);
+    b.classList.toggle('net-on', on);
+    b.querySelector('.lbl').innerHTML =
+      `<span class="hide-nar">${Util.esc(t('share'))}: </span>${Util.esc(t(on ? 'shared' : 'local'))}`;
+    b.title = t(on ? 'sharedHint' : 'localHint');
+    if (!$('shareMenu').classList.contains('hidden')) this.drawShare();
     this.drawWarn();
   },
   seg(id, on) {
@@ -1409,7 +1459,13 @@ const Owner = {
     const b = ev.target.closest('[data-share]');
     if (!b) return false;
     const on = b.dataset.share === '1';
-    if (on !== !!(this.list.get(b.dataset.id) || {}).shared) this.setShared(b.dataset.id, on);
+    const id = b.dataset.id,
+      was = !!(this.list.get(id) || {}).shared;
+    // "Shared" again on a Shared chart shares sub-flows of it that are still Local
+    if (on !== was || (on && this.isOpen(id) && this.localSubs(S.doc, new Set([id])).length)) {
+      if (this.isOpen(id) && !this.draft) App.saveNow(true);
+      this.setShared(id, on);
+    }
     return true;
   }
 };
@@ -1426,9 +1482,9 @@ const OwnerLib = {
     UI.dialog({
       title: t('libTitle'),
       size: 'xl',
-      html: `<div class="olib" id="libBody"><div class="olbar"><input class="inp" id="libSearch" placeholder="${Util.esc(t('libSearchAll'))}"><button class="btn primary" data-act="new"><svg class="i"><use href="#i-plus"/></svg>${Util.esc(t('newDoc'))}</button></div>
+      html: `<div class="olib" id="libBody"><div class="olbar"><input class="inp" id="libSearch" placeholder="${Util.esc(t('libSearchAll'))}"></div>
         <div class="oltree" id="libTree"></div><div class="olmain" id="libMain"></div>
-        <div class="olfoot"><button class="btn sm" data-act="import"><svg class="i"><use href="#i-up"/></svg>${Util.esc(t('impBtn'))}</button><button class="btn sm" data-act="backup"><svg class="i"><use href="#i-down"/></svg>${Util.esc(t('backupAll'))}</button><span class="spacer"></span><span class="olroot" id="libRoot" title="${Util.esc(t('libRootHint'))}"></span></div></div>`,
+        <div class="olfoot"><span class="olroot" id="libRoot" title="${Util.esc(t('libRootHint'))}"></span></div></div>`,
       onOpen: w => {
         UI.libOpen = true;
         const body = w.querySelector('#libBody'),
@@ -1477,7 +1533,7 @@ const OwnerLib = {
         t('libShared'),
         n(d => d.shared)
       ) +
-      `<div class="olh">${Util.esc(t('libFolders'))}<button class="btn ghost sm icon" data-act="mkdir" title="${Util.esc(t('folderNew'))}"><svg class="i"><use href="#i-plus"/></svg></button></div>` +
+      `<div class="olh">${Util.esc(t('libFolders'))}</div>` +
       item(
         'f:',
         'i-folder',
@@ -1548,7 +1604,7 @@ const OwnerLib = {
               ' · '
             )}${Owner.isOpen(d.id) ? `<span class="tag">${Util.esc(t('current'))}</span>` : ''}${d.live ? `<span class="tag net">${Util.esc(t('libLive', { n: d.live }))}</span>` : ''}${Owner.out.has(d.id) ? `<span class="tag warn">${Util.esc(t('libUnsent'))}</span>` : ''}</span></div>
           ${Owner.seg(d.id, d.shared)}
-          <div class="acts"><button class="btn sm" data-act="open">${Util.esc(t('open'))}</button>${ic('rename', 'i-edit', t('rename'))}${ic('dup', 'i-dup', t('duplicate'))}${ic('move', 'i-move', t('move'))}${ic('hist', 'i-hist', t('history'))}${ic('del', 'i-trash', t('del'), 'danger')}</div></div>`
+          <div class="acts"><button class="btn sm" data-act="open">${Util.esc(t('open'))}</button></div></div>`
             )
             .join('')}</div>`
         : `<p class="note">${Util.esc(t(this.filter.trim() ? 'libNoMatch' : all.length ? 'libEmptyFolder' : 'noDocs'))}</p>`);
@@ -1575,15 +1631,6 @@ const OwnerLib = {
       folder = this.view.startsWith('f:') ? this.view.slice(2) : '';
     const act = {
       open: () => App.openById(id),
-      rename: () => App.renameDoc(id),
-      dup: () => App.duplicateDoc(id),
-      del: () => App.deleteDoc(id),
-      hist: () => UI.openHistory(id),
-      move: () => this.move(id),
-      new: () => App.newDoc(folder),
-      import: () => Owner.importDialog(false),
-      backup: () => Files.backupAll(),
-      mkdir: () => this.mkdir(folder),
       rndir: () => this.renameDir(folder),
       rmdir: () => this.removeDir(folder)
     }[b.dataset.act];
@@ -1625,7 +1672,7 @@ const OwnerLib = {
       body.querySelectorAll('.olf.drop').forEach(x => x.classList.remove('drop'));
     });
   },
-  async move(id) {
+  async move(id, pre) {
     const c = Owner.list.get(id);
     if (!c) return;
     const to = await UI.dialog({
@@ -1636,14 +1683,16 @@ const OwnerLib = {
       ]
         .map(
           f =>
-            `<option value="${Util.esc(f)}" ${f === (c.folder || '') ? 'selected' : ''}>${Util.esc(this.label(f))}</option>`
+            `<option value="${Util.esc(f)}" ${f === (pre ?? (c.folder || '')) ? 'selected' : ''}>${Util.esc(this.label(f))}</option>`
         )
         .join('')}</select></div><p class="note" style="margin-bottom:0">${Util.esc(t('moveHint'))}</p>`,
       buttons: [
+        { label: t('folderNew') + '…', value: w => ({ under: w.querySelector('#mvTo').value }) },
         { label: t('cancel'), value: null },
         { label: t('move'), primary: true, value: w => w.querySelector('#mvTo').value }
       ]
     });
+    if (to && typeof to === 'object') return this.move(id, (await this.mkdir(to.under)) ?? to.under);
     if (to != null) this.moveTo(id, to);
   },
   async moveTo(id, folder) {
@@ -1674,6 +1723,7 @@ const OwnerLib = {
     if (!r) return;
     this.view = 'f:' + (typeof r.path === 'string' ? r.path : path);
     this.draw();
+    return this.view.slice(2);
   },
   async renameDir(path) {
     const parts = path.split('/'),

@@ -57,6 +57,7 @@ window.FCC_ABOUT = {
  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+ <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></symbol>
  <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
  <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
  <symbol id="i-net" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/></symbol>
@@ -70,35 +71,104 @@ window.FCC_ABOUT = {
 </svg>
 
 <header>
-  <div class="logo"><svg class="i"><use href="#i-logo"/></svg></div>
-  <div class="brand"><b>FlowChartCreation</b><span data-i18n="appSub"></span></div>
+  <div class="logo" title="FlowChartCreation"><svg class="i"><use href="#i-logo"/></svg></div>
   <input id="docName" class="inp edit-only" maxlength="80" spellcheck="false" data-i18n-title="renameHint">
   <span id="saveStatus" class="pill edit-only"><span class="dot"></span><span class="lbl"></span></span>
-  <span id="shareFlag" class="owner-only edit-only" onclick="Owner.segClick(event)"></span>
   <span id="netStatus" class="pill net hidden"><span class="dot"></span><span class="lbl"></span></span>
   <div class="spacer"></div>
   <div class="hdr-actions">
-    <button class="btn edit-only" onclick="UI.openLibrary()" data-i18n-title="libraryHint"><svg class="i"><use href="#i-lib"/></svg><span data-i18n="library" class="hide-sm"></span></button>
-    <button class="btn edit-only" onclick="App.newDoc()" data-i18n-title="newHint"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="newDoc" class="hide-sm"></span></button>
-    <button class="btn edit-only" id="shareBtn" onclick="Net.shareCurrent()" data-i18n-title="share"><svg class="i"><use href="#i-share"/></svg><span data-i18n="share" class="hide-sm"></span></button>
-    <button class="btn owner-only net-own" id="netBtn" data-menu="netMenu" onclick="Owner.menu(event)"><span class="dot"></span><span class="lbl"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
-    <div class="menu hidden" id="netMenu" onclick="event.stopPropagation()"></div>
+    <button class="btn edit-only" id="libBtn" onclick="UI.openLibrary()" data-i18n-title="libraryHint"><svg class="i"><use href="#i-lib"/></svg><span data-i18n="library" class="hide-sm"></span></button>
+    <button class="btn edit-only" data-menu="newMenu" aria-expanded="false" onclick="UI.toggleMenu('newMenu',event)" id="newBtn" data-i18n-title="newHint"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="newDoc" class="hide-sm"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+    <button class="btn edit-only" id="saveAsBtn" onclick="Files.saveProject()" data-i18n-title="saveAsHint"><svg class="i"><use href="#i-save"/></svg><span data-i18n="saveFile" class="hide-sm"></span></button>
+    <span class="sep edit-only"></span>
+    <button class="btn edit-only" data-menu="shareMenu" aria-expanded="false" onclick="Net.shareClick(event)" id="shareBtn"><svg class="i"><use href="#i-share"/></svg><span class="lbl"></span><svg class="i owner-only" style="width:12px"><use href="#i-chev"/></svg></button>
+    <button class="btn owner-only net-own" data-menu="netMenu" aria-expanded="false" onclick="Owner.menu(event)" id="netBtn"><span class="dot"></span><span class="lbl"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
     <span class="sep"></span>
-    <button class="btn" onclick="App.toggleLang()" id="langBtn"><svg class="i"><use href="#i-lang"/></svg><span data-i18n="langBtn"></span></button>
-    <button class="btn" onclick="Tests.open()" data-i18n-title="tests"><svg class="i" style="color:var(--ok)"><use href="#i-flask"/></svg><span data-i18n="tests" class="hide-sm"></span></button>
-    <button class="btn icon" onclick="UI.openHelp()" data-i18n-title="help"><svg class="i"><use href="#i-help"/></svg></button>
-    <button class="btn icon" onclick="Guides.open('readme')" data-i18n-title="guidesTitle" id="guidesBtn"><svg class="i"><use href="#i-book"/></svg></button>
-    <button class="btn icon" onclick="UI.openAbout()" data-i18n-title="about" id="aboutBtn"><svg class="i"><use href="#i-info"/></svg></button>
+    <button class="btn ghost" onclick="App.toggleLang()" id="langBtn"><svg class="i"><use href="#i-lang"/></svg><span data-i18n="langBtn"></span></button>
+    <button class="btn ghost icon" data-menu="moreMenu" aria-expanded="false" onclick="UI.toggleMenu('moreMenu',event)" id="moreBtn" data-i18n-title="more"><svg class="i"><use href="#i-more"/></svg></button>
   </div>
 </header>
 
+<!-- Menus (one place; UI.toggleMenu puts each one under its button) -->
+<div class="menu hidden" id="newMenu" onclick="event.stopPropagation()">
+  <button class="mi" onclick="App.newDoc()"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="blankChart"></span></button>
+  <button class="mi" onclick="App.pickTemplate('simple')"><svg class="i"><use href="#i-note"/></svg><span data-i18n="fromTemplate"></span></button>
+  <label class="mi" tabindex="0" onclick="return Files.openClick(event)"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="openFileDots"></span><input type="file" id="fileInput" class="hidden" accept=".flowchart,.json,.mmd,.txt,.mermaid" onchange="Files.openFromInput(this)"></label>
+</div>
+<div class="menu hidden" id="shareMenu" onclick="event.stopPropagation()">
+
+</div>
+<div class="menu hidden" id="netMenu" onclick="event.stopPropagation()">
+
+</div>
+<div class="menu hidden" id="moreMenu" onclick="event.stopPropagation()">
+  <button class="mi review-only" onclick="UI.openHelp()"><svg class="i"><use href="#i-help"/></svg><span data-i18n="help"></span></button>
+  <div class="mh2 edit-only" data-i18n="thisChart"></div>
+  <button class="mi edit-only" onclick="App.current(id => UI.openHistory(id))"><svg class="i"><use href="#i-hist"/></svg><span data-i18n="chartHistory"></span></button>
+  <button class="mi edit-only owner-only" onclick="App.current(id => OwnerLib.move(id))"><svg class="i"><use href="#i-move"/></svg><span data-i18n="moveDots"></span></button>
+  <button class="mi edit-only" onclick="App.current(id => App.duplicateDoc(id, true))"><svg class="i"><use href="#i-dup"/></svg><span data-i18n="duplicate"></span></button>
+  <button class="mi edit-only" onclick="App.copyCode()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copyText"></span></button>
+  <button class="mi edit-only danger" onclick="App.current(id => App.deleteDoc(id))"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="deleteDots"></span></button>
+  <hr class="edit-only">
+  <div class="mh2 edit-only" data-i18n="libAll"></div>
+  <button class="mi edit-only" onclick="Files.importClick()"><svg class="i"><use href="#i-up"/></svg><span data-i18n="importDots"></span></button>
+  <button class="mi edit-only" onclick="Files.backupAll()"><svg class="i"><use href="#i-down"/></svg><span data-i18n="backupAll"></span></button>
+  <hr class="edit-only">
+  <label class="mi edit-only" data-keep><input type="checkbox" id="autoRenderToggle" checked onchange="App.setAutoRender(this.checked)"><span data-i18n="autoRender"></span></label>
+  <button class="mi" id="aboutBtn" onclick="UI.openAbout()"><svg class="i"><use href="#i-info"/></svg><span data-i18n="about"></span></button>
+  <hr>
+  <button class="mi" data-keep data-fold="moreAdv" aria-expanded="false" onclick="UI.fold(this)"><span data-i18n="advanced"></span><svg class="i" style="width:12px;margin-inline-start:auto"><use href="#i-chev"/></svg></button>
+  <div class="fold hidden" id="moreAdv">
+  <button class="mi simple-only edit-only" id="mmdToggle" onclick="App.togglePanel('mmd')"><svg class="i"><use href="#i-code"/></svg><span data-i18n="exportMmd"></span></button>
+  <button class="mi edit-only" onclick="App.pickTemplate('mermaid')"><svg class="i"><use href="#i-note"/></svg><span data-i18n="mermaidTemplates"></span></button>
+  <button class="mi" onclick="Guides.open('agents')"><svg class="i"><use href="#i-robot"/></svg><span data-i18n="guideAgents"></span></button>
+  <button class="mi" onclick="Tests.open()"><svg class="i"><use href="#i-flask"/></svg><span data-i18n="tests"></span></button>
+  </div>
+</div>
+<div class="menu hidden" id="blocksMenu" onclick="event.stopPropagation()">
+  <button class="mi" data-i18n-title="insNoteHint" onclick="Editor.insert('note')"><span data-i18n="insNote"></span></button>
+  <button class="mi" data-i18n-title="insBranchHint" onclick="Editor.insert('branch')"><span data-i18n="insBranch"></span></button>
+  <button class="mi" data-i18n-title="insDataHint" onclick="Editor.insert('data')"><span data-i18n="insData"></span></button>
+  <button class="mi" data-i18n-title="insGroupHint" onclick="Editor.insert('group')"><span data-i18n="insGroup"></span></button>
+  <hr>
+  <div class="mh2" data-i18n="insSub" data-i18n-title="insSubHint"></div>
+  <button class="mi" onclick="Subs.newSub()"><span data-i18n="subNew"></span></button>
+  <button class="mi" onclick="Subs.extract()"><span data-i18n="subExtract"></span></button>
+  <button class="mi" onclick="Subs.link()"><span data-i18n="subLink"></span></button>
+  <button class="mi" id="subDepth" data-i18n-title="subDepthHint" onclick="Subs.askDepth()"><span data-i18n="subDepthMenu"></span><small id="subDepthVal"></small></button>
+</div>
+<div class="menu hidden" id="lookMenu" onclick="event.stopPropagation()">
+  <div class="mh2" data-i18n="chartLook"></div>
+  <div class="seg wide" id="lookSeg"><button data-look="dark" onclick="App.setLook('dark')" data-i18n="lookDark"></button><button data-look="light" onclick="App.setLook('light')" data-i18n="lookWhite"></button></div>
+  <div class="mh2" data-i18n="notesLbl" data-i18n-title="notesHint"></div>
+  <div class="seg wide" id="notesSeg"><button data-notes="1" onclick="App.setNotes(true)" data-i18n="showIt"></button><button data-notes="0" onclick="App.setNotes(false)" data-i18n="hideIt"></button></div>
+  <div class="opt simple-only edit-only"><label for="dirSelect" data-i18n="dirHint"></label><select id="dirSelect" onchange="App.setDir(this.value)"></select></div>
+  <div class="opt simple-only edit-only" data-i18n-title="textDirHint"><label for="textDirSelect" data-i18n="textDirLbl"></label><select id="textDirSelect" onchange="App.setTextDir(this.value)"></select></div>
+  <button class="mi" id="colorsBtn" onclick="Colors.open()" data-i18n-title="colHint"><svg class="i"><use href="#i-palette"/></svg><span data-i18n="colDots"></span></button>
+  <button class="mi" data-keep data-fold="lookMore" aria-expanded="false" onclick="UI.fold(this)"><span data-i18n="moreLooks"></span><svg class="i" style="width:12px;margin-inline-start:auto"><use href="#i-chev"/></svg></button>
+  <div class="fold hidden" id="lookMore">
+    <div class="opt"><label for="themeSelect" data-i18n="theme"></label><select id="themeSelect" onchange="App.setTheme(this.value)"></select></div>
+    <div class="opt"><label for="bgSelect" data-i18n="canvas"></label><select id="bgSelect" onchange="App.setBg(this.value)"></select></div>
+  </div>
+</div>
+<div class="menu hidden" id="exportMenu" onclick="event.stopPropagation()">
+  <button class="mi" onclick="Export.png()"><svg class="i"><use href="#i-img"/></svg><span data-i18n="exportPng"></span><small>.png</small></button>
+  <button class="mi" onclick="Export.pdf()"><svg class="i"><use href="#i-pdf"/></svg><span data-i18n="exportPdf"></span><small>.pdf</small></button>
+  <hr>
+  <button class="mi" data-keep data-fold="exportMore" aria-expanded="false" onclick="UI.fold(this)"><span data-i18n="moreOptions"></span><svg class="i" style="width:12px;margin-inline-start:auto"><use href="#i-chev"/></svg></button>
+  <div class="fold hidden" id="exportMore">
+    <button class="mi" onclick="Export.svg()"><svg class="i"><use href="#i-vec"/></svg><span data-i18n="exportSvg"></span><small>.svg</small></button>
+    <button class="mi" onclick="Export.mmd()"><svg class="i"><use href="#i-code"/></svg><span data-i18n="exportMmd"></span><small>.mmd</small></button>
+    <div class="opt"><label for="optScale" data-i18n="quality"></label><select id="optScale" onchange="App.setSetting('exportScale',+this.value)"><option value="2">2× </option><option value="3">3× </option><option value="4">4× </option></select></div>
+    <div class="opt"><label for="optPdf" data-i18n="pdfPage"></label><select id="optPdf" onchange="App.setSetting('pdfMode',this.value)"></select></div>
+    <div class="opt" id="optSubRow"><label for="optSub" data-i18n="subExportLbl"></label><select id="optSub" onchange="App.setSetting('subExport',this.value)"></select></div>
+    <div class="opt"><label class="chk"><input type="checkbox" id="optTitle" onchange="App.setSetting('includeTitle',this.checked)"><span data-i18n="includeTitle"></span></label></div>
+  </div>
+</div>
+
+
 <div id="bannerFatal" class="banner err hidden"><svg class="i"><use href="#i-warn"/></svg><span class="lbl"></span></div>
 <div id="bannerStorage" class="banner warn hidden"><svg class="i"><use href="#i-warn"/></svg><span data-i18n="storageUnavailable"></span></div>
-<div id="subMenu" class="popmenu hidden" style="position:fixed;z-index:60">
-  <button class="mi" onclick="$('subMenu').classList.add('hidden');Subs.newSub()" data-i18n="subNew"></button>
-  <button class="mi" onclick="$('subMenu').classList.add('hidden');Subs.extract()" data-i18n="subExtract"></button>
-  <button class="mi" onclick="$('subMenu').classList.add('hidden');Subs.link()" data-i18n="subLink"></button>
-</div>
 <div id="bannerLive" class="banner live hidden"><svg class="i"><use href="#i-users"/></svg><b id="liveCount"></b><span id="liveState" class="lbl"></span><span id="livePeople"></span><span class="spacer"></span>
   <button class="btn sm" onclick="Audit.open(Live.id, S.doc && S.doc.name)"><svg class="i"><use href="#i-hist"/></svg><span data-i18n="auditBtn"></span></button>
   <button class="btn sm" onclick="Live.copyLink()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="liveCopyLink"></span></button>
@@ -114,27 +184,16 @@ window.FCC_ABOUT = {
 <main>
   <section id="editorPanel">
     <div class="bar">
-      <span class="ttl"><svg class="i"><use href="#i-edit"/></svg><span class="simple-only" data-i18n="wfTitle"></span><span class="mermaid-only" data-i18n="code"></span></span>
-      <span class="modebadge mermaid-only" data-i18n="advancedBadge"></span>
-      <select id="presetSelect" class="edit-only" style="flex:1;min-width:120px" onchange="App.loadPreset(this.value);this.value=''"></select>
-      <label class="chk edit-only"><input type="checkbox" id="autoRenderToggle" checked onchange="App.setAutoRender(this.checked)"><span data-i18n="autoRender"></span></label>
-      <button class="btn primary sm" onclick="Render.run()" data-i18n-title="renderHint"><svg class="i"><use href="#i-play"/></svg><span data-i18n="render"></span></button>
-      <button class="btn sm icon simple-only" id="mmdToggle" onclick="App.togglePanel('mmd')" data-i18n-title="showMermaid"><svg class="i"><use href="#i-code"/></svg></button>
-    </div>
-    <div class="toolrow simple-only edit-only" id="toolRow">
-      <button class="btn" onclick="Editor.insert('step')" data-i18n-title="insStepHint"><b>+</b><span data-i18n="insStep"></span></button>
-      <button class="btn" onclick="Editor.insert('question')" data-i18n-title="insQHint"><b>◇</b><span data-i18n="insQ"></span></button>
-<button class="btn" onclick="Editor.insert('note')" data-i18n-title="insNoteHint"><b>✎</b><span data-i18n="insNote"></span></button>
-      <button class="btn" onclick="Editor.insert('branch')" data-i18n-title="insBranchHint"><b>⑂</b><span data-i18n="insBranch"></span></button>
-      <button class="btn" onclick="Editor.insert('goto')" data-i18n-title="insGotoHint"><b>↩</b><span data-i18n="insGoto"></span></button>
-      <button class="btn" onclick="Editor.insert('data')" data-i18n-title="insDataHint"><b>⛁</b><span data-i18n="insData"></span></button>
-      <button class="btn" onclick="Editor.insert('end')" data-i18n-title="insEndHint"><b>■</b><span data-i18n="insEnd"></span></button>
-      <button class="btn" onclick="Editor.insert('group')" data-i18n-title="insGroupHint"><b>#</b><span data-i18n="insGroup"></span></button>
-      <button class="btn" onclick="Subs.menu(this)" data-i18n-title="insSubHint" id="subMenuBtn"><b>⊕</b><span data-i18n="insSub"></span> ▾</button>
+      <span class="ttl mermaid-only" data-i18n="code"></span>
+      <div class="blocks simple-only edit-only" id="toolRow">
+        <button class="btn" onclick="Editor.insert('step')" data-i18n-title="insStepHint"><b>+</b><span data-i18n="insStep"></span></button>
+        <button class="btn" onclick="Editor.insert('question')" data-i18n-title="insQHint"><b>◇</b><span data-i18n="insQ"></span></button>
+        <button class="btn" onclick="Editor.insert('goto')" data-i18n-title="insGotoHint"><b>↩</b><span data-i18n="insGoto"></span></button>
+        <button class="btn" onclick="Editor.insert('end')" data-i18n-title="insEndHint"><b>■</b><span data-i18n="insEnd"></span></button>
+        <button class="btn ghost" data-menu="blocksMenu" aria-expanded="false" onclick="UI.toggleMenu('blocksMenu',event)" id="blocksBtn" data-i18n-title="moreBlocks"><span data-i18n="moreBlocks"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+      </div>
       <div class="spacer"></div>
-      <select id="dirSelect" onchange="App.setDir(this.value)" data-i18n-title="dirHint"></select>
-      <select id="textDirSelect" onchange="App.setTextDir(this.value)" data-i18n-title="textDirHint"></select>
-      <button class="btn" id="guideToggle" onclick="App.togglePanel('guide')"><svg class="i"><use href="#i-help"/></svg><span data-i18n="guide"></span></button>
+      <button class="btn ghost icon" id="guideToggle" onclick="App.help()" data-i18n-title="help"><svg class="i"><use href="#i-help"/></svg></button>
     </div>
     <div class="toolrow mermaid-only edit-only" id="advRow">
       <span style="font-size:11.5px;color:var(--muted);flex:1" data-i18n="advancedNote"></span>
@@ -147,7 +206,7 @@ window.FCC_ABOUT = {
     <div id="errorPanel" class="hidden"></div>
     <div class="sidepanel hidden simple-only" id="guidePanel">
       <div class="sph"><svg class="i"><use href="#i-help"/></svg><span data-i18n="guideTitle" style="flex:1"></span><button class="btn ghost sm icon" onclick="App.togglePanel('guide')"><svg class="i"><use href="#i-x"/></svg></button></div>
-      <div class="spb" id="guideBody"></div>
+      <div class="spb"><div class="glinks"><button class="crumb" onclick="Guides.open('readme')" data-i18n="fullGuide"></button><button class="crumb" onclick="UI.openHelp()" data-i18n="moreHelp"></button></div><div id="guideBody"></div></div>
     </div>
     <div class="sidepanel hidden simple-only" id="mmdPanel">
       <div class="sph"><svg class="i"><use href="#i-code"/></svg><span data-i18n="mmdPanelTitle" style="flex:1"></span>
@@ -156,20 +215,13 @@ window.FCC_ABOUT = {
         <button class="btn ghost sm icon" onclick="App.togglePanel('mmd')"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div class="spb"><pre class="code" id="mmdOut"></pre></div>
     </div>
-    <div class="foot">
-      <button class="btn ghost sm" onclick="App.copyCode()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copyCode"></span></button>
-      <button class="btn ghost sm edit-only" onclick="Files.saveProject()" data-i18n-title="saveAsHint"><svg class="i"><use href="#i-save"/></svg><span data-i18n="saveFile"></span></button>
-      <label class="btn ghost sm edit-only" onclick="return Files.openClick(event)"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="openFile"></span>
-        <input type="file" id="fileInput" class="hidden" accept=".flowchart,.json,.mmd,.txt,.mermaid" onchange="Files.openFromInput(this)"></label>
-      <div class="spacer"></div>
-      <span id="charCounter" style="font-family:var(--mono)"></span>
-    </div>
+    <div class="foot hidden" id="charCounter"></div>
   </section>
   <div id="splitter" title=""></div>
   <section id="previewPanel">
     <div class="bar">
-      <span class="ttl"><svg class="i"><use href="#i-eye"/></svg><span data-i18n="preview"></span></span>
       <span id="renderStatus" class="pill"><span class="dot"></span><span class="lbl"></span></span>
+      <button class="btn edit-only" id="renderBtn" onclick="Render.run()" data-i18n-title="renderHint"><svg class="i"><use href="#i-play"/></svg><span data-i18n="render"></span></button>
       <div class="spacer"></div>
       <div class="zoomgrp">
         <button onclick="View.zoomBy(1/1.2)" data-i18n-title="zoomOut"><svg class="i"><use href="#i-zout"/></svg></button>
@@ -177,24 +229,8 @@ window.FCC_ABOUT = {
         <button onclick="View.zoomBy(1.2)" data-i18n-title="zoomIn"><svg class="i"><use href="#i-zin"/></svg></button>
         <button onclick="View.fit()" data-i18n-title="zoomFit"><svg class="i"><use href="#i-fit"/></svg></button>
       </div>
-      <select id="themeSelect" onchange="App.setTheme(this.value)" data-i18n-title="theme"></select>
-      <select id="bgSelect" onchange="App.setBg(this.value)" data-i18n-title="canvas"></select>
-      <button class="btn icon" id="colorsBtn" onclick="Colors.open()" data-i18n-title="colHint"><svg class="i"><use href="#i-palette"/></svg></button>
-      <button class="btn icon" id="notesBtn" onclick="App.toggleNotes()" data-i18n-title="notesHint" aria-pressed="true"><svg class="i"><use href="#i-note"/></svg></button>
-      <div class="dd">
-        <button class="btn primary" data-menu="exportMenu" onclick="UI.toggleMenu('exportMenu',event)"><svg class="i"><use href="#i-down"/></svg><span data-i18n="export"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
-        <div class="menu hidden" id="exportMenu" onclick="event.stopPropagation()">
-          <button class="mi" onclick="Export.png()"><svg class="i"><use href="#i-img"/></svg><span data-i18n="exportPng"></span><small>.png</small></button>
-          <button class="mi" onclick="Export.pdf()"><svg class="i"><use href="#i-pdf"/></svg><span data-i18n="exportPdf"></span><small>.pdf</small></button>
-          <button class="mi" onclick="Export.svg()"><svg class="i"><use href="#i-vec"/></svg><span data-i18n="exportSvg"></span><small>.svg</small></button>
-          <button class="mi" onclick="Export.mmd()"><svg class="i"><use href="#i-code"/></svg><span data-i18n="exportMmd"></span><small>.mmd</small></button>
-          <hr>
-          <div class="opt"><span data-i18n="quality"></span><select id="optScale" onchange="App.setSetting('exportScale',+this.value)"><option value="2">2× </option><option value="3">3× </option><option value="4">4× </option></select></div>
-          <div class="opt"><span data-i18n="pdfPage"></span><select id="optPdf" onchange="App.setSetting('pdfMode',this.value)"></select></div>
-          <div class="opt" id="optSubRow"><span data-i18n="subExportLbl"></span><select id="optSub" onchange="App.setSetting('subExport',this.value)"></select></div>
-          <div class="opt"><label class="chk"><input type="checkbox" id="optTitle" onchange="App.setSetting('includeTitle',this.checked)"><span data-i18n="includeTitle"></span></label></div>
-        </div>
-      </div>
+      <button class="btn" data-menu="lookMenu" aria-expanded="false" onclick="UI.toggleMenu('lookMenu',event)" id="lookBtn" data-i18n-title="appearance"><svg class="i"><use href="#i-palette"/></svg><span data-i18n="appearance" class="hide-nar"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+      <button class="btn primary" data-menu="exportMenu" aria-expanded="false" onclick="UI.toggleMenu('exportMenu',event)" data-i18n-title="export"><svg class="i"><use href="#i-down"/></svg><span data-i18n="export" class="hide-nar"></span><svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
     </div>
     <div id="ownWarn" class="subupd ownwarn hidden"></div>
     <div id="subUpdate" class="subupd hidden"></div>

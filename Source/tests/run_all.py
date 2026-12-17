@@ -73,6 +73,7 @@ def main():
     step('charts folder, owner and guests, network', [PY, os.path.join(HERE, 'storage_test.py')])
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])
     step('the owner\'s app: library, folders, sharing, saving', [PY, os.path.join(HERE, 'app_charts_test.py')])
+    step('the main screen: menus, keyboard, widths, tablets (EN/HE)', [PY, os.path.join(HERE, 'screen_test.py')])
     step('MCP connector', [PY, os.path.join(HERE, 'mcp_test.py')])
     step('start-up: tray (mocked Windows), mDNS name, start scripts', [PY, os.path.join(HERE, 'startup_test.py')])
     if '--compare' in args:

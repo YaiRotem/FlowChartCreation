@@ -17,7 +17,15 @@ const Net = {
     }
     return null;
   },
+  /** Share: on the computer that runs the server a menu (who can see this chart); elsewhere the publish window. */
+  shareClick(ev) {
+    if (S.owner) return Owner.shareMenu(ev);
+    ev.stopPropagation();
+    UI.closeMenus();
+    this.shareCurrent();
+  },
   showStatus() {
+    if (!S.owner) $('shareBtn').querySelector('.lbl').textContent = $('shareBtn').title = t('share');
     const el = $('netStatus');
     if (S.owner) Owner.showNet();
     if (!S.server || S.owner) {
@@ -71,7 +79,7 @@ const Net = {
     return bases.map(b => b.replace(/\/$/, '') + '/?view=' + encodeURIComponent(id));
   },
   async shareCurrent() {
-    if (S.owner) return Owner.share();
+    if (S.owner) return Owner.setShared(S.doc.id, true);
     if (!S.server) {
       await Net.detect();
     }
@@ -688,6 +696,7 @@ const Live = {
       d.bg = Valid.bg(m.bg);
       $('bgSelect').value = d.bg;
       $('canvasViewport').className = 'bg-' + d.bg;
+      App.syncLook();
       themeChanged = true;
     }
     if (m.dir && m.dir !== d.dir) {
