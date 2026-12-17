@@ -1386,6 +1386,7 @@ const Owner = {
     const id = S.doc.id,
       on = !!(this.list.get(id) || {}).shared,
       net = !!(this.net && this.net.network),
+      live = Live.on && Live.id === id, // already editing together
       item = (k, icon, label) =>
         `<button class="mi" data-sh="${k}"><svg class="i"><use href="#i-${icon}"/></svg><span>${Util.esc(t(label))}</span></button>`;
     const html =
@@ -1397,9 +1398,9 @@ const Owner = {
             item('view', 'eye', 'copyViewLink') +
             item('edit', 'users', 'copyEditLink') +
             item('links', 'help', 'allLinks') +
-            '<hr>' +
-            item('live', 'users', 'liveStartNow')
-          : `<div class="mwide"><button class="btn" data-sh="net">${Util.esc(t('netDoOpen'))}</button></div><hr>${item('live', 'users', 'liveStartNow')}`);
+            (live ? '' : '<hr>' + item('live', 'users', 'liveStartNow'))
+          : `<div class="mwide"><button class="btn" data-sh="net">${Util.esc(t('netDoOpen'))}</button></div>` +
+            (live ? '' : '<hr>' + item('live', 'users', 'liveStartNow')));
     if (m._html === html) return;
     const at = m.contains(document.activeElement) && document.activeElement.dataset,
       again = at && (at.share != null ? `[data-share="${at.share}"]` : at.sh ? '[data-share="1"]' : '');

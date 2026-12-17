@@ -1,8 +1,6 @@
 /* ----------------------------- i18n ----------------------------- */
 const I18N = {
   en: {
-    wfTitle: 'Workflow',
-    advancedBadge: 'Advanced: Mermaid code',
     advancedNote: 'You are editing the Mermaid code directly.',
     backToSimple: 'Back to simple text',
     mmdPanelTitle: 'Generated Mermaid code (read-only)',
@@ -392,7 +390,6 @@ const I18N = {
     current: 'current',
     sharedTag: 'shared',
     confirmDelete: 'Delete “{n}” permanently? Its history is deleted too.',
-    renamePrompt: 'New name:',
     copySuffix: ' (copy)',
     histTitle: 'Version history – {n}',
     histEmpty: 'No earlier versions yet. Snapshots are taken automatically while you work.',
@@ -590,8 +587,6 @@ const I18N = {
     unsavedLeave: 'Changes could not be saved to browser storage. Leave anyway?'
   },
   he: {
-    wfTitle: 'תהליך',
-    advancedBadge: 'מתקדם: קוד Mermaid',
     advancedNote: 'אתם עורכים את קוד ה-Mermaid ישירות.',
     backToSimple: 'חזרה לטקסט הפשוט',
     mmdPanelTitle: 'קוד Mermaid שנוצר (לקריאה בלבד)',
@@ -972,7 +967,6 @@ const I18N = {
     current: 'נוכחי',
     sharedTag: 'משותף',
     confirmDelete: 'למחוק את „{n}” לצמיתות? גם ההיסטוריה שלו תימחק.',
-    renamePrompt: 'שם חדש:',
     copySuffix: ' (עותק)',
     histTitle: 'היסטוריית גרסאות – {n}',
     histEmpty: 'אין עדיין גרסאות קודמות. גרסאות נשמרות אוטומטית בזמן העבודה.',

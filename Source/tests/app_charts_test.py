@@ -205,7 +205,7 @@ def folders(b, s, g):
     K.ok(until(lambda: 'מכירות/Invoice.flowchart' in s.files()), 'rename a chart'); library(g)
     g.fill('#libSearch', 'closed while'); K.ok(g.locator('#libMain .row').count() == 1, 'search finds text inside charts, in all folders'); g.fill('#libSearch', '')
     more(g, 'duplicateDoc'); K.ok(until(lambda: 'מכירות/Invoice (copy).flowchart' in s.files()) and g.evaluate('()=>S.doc.name') == 'Invoice (copy)', 'duplicate, and the copy is open')
-    more(g, 'deleteDoc'); g.locator('.overlay').last.locator('.danger').last.click()
+    more(g, 'deleteOpen'); g.locator('.overlay').last.locator('.danger').last.click()
     K.ok(until(lambda: 'מכירות/Invoice (copy).flowchart' not in s.files()) and any('Invoice (copy)' in p.name for p in (s.root / '_deleted').rglob('*')), 'delete a chart: the file moves to _deleted')
     s.api('POST', 'library/folders', {'path': 'Old'}); s.api('PUT', 'library/charts/d-old1', {'base_rev': None, 'name': 'Old one', 'folder': 'Old', 'mode': 'simple', 'src': 'A\nend: B'})
     library(g); g.locator('[data-view="f:Old"]').click(timeout=8000); g.locator('[data-act=rmdir]').click(); g.locator('.overlay').last.locator('.danger').last.click()

@@ -93,7 +93,8 @@ window.FCC_ABOUT = {
 <div class="menu hidden" id="newMenu" onclick="event.stopPropagation()">
   <button class="mi" onclick="App.newDoc()"><svg class="i"><use href="#i-plus"/></svg><span data-i18n="blankChart"></span></button>
   <button class="mi" onclick="App.pickTemplate('simple')"><svg class="i"><use href="#i-note"/></svg><span data-i18n="fromTemplate"></span></button>
-  <label class="mi" tabindex="0" onclick="return Files.openClick(event)"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="openFileDots"></span><input type="file" id="fileInput" class="hidden" accept=".flowchart,.json,.mmd,.txt,.mermaid" onchange="Files.openFromInput(this)"></label>
+  <button class="mi" onclick="if (Files.openClick(event)) $('fileInput').click()"><svg class="i"><use href="#i-folder"/></svg><span data-i18n="openFileDots"></span></button>
+  <input type="file" id="fileInput" class="hidden" accept=".flowchart,.json,.mmd,.txt,.mermaid" onchange="Files.openFromInput(this)">
 </div>
 <div class="menu hidden" id="shareMenu" onclick="event.stopPropagation()">
 
@@ -106,9 +107,9 @@ window.FCC_ABOUT = {
   <div class="mh2 edit-only" data-i18n="thisChart"></div>
   <button class="mi edit-only" onclick="App.current(id => UI.openHistory(id))"><svg class="i"><use href="#i-hist"/></svg><span data-i18n="chartHistory"></span></button>
   <button class="mi edit-only owner-only" onclick="App.current(id => OwnerLib.move(id))"><svg class="i"><use href="#i-move"/></svg><span data-i18n="moveDots"></span></button>
-  <button class="mi edit-only" onclick="App.current(id => App.duplicateDoc(id, true))"><svg class="i"><use href="#i-dup"/></svg><span data-i18n="duplicate"></span></button>
-  <button class="mi edit-only" onclick="App.copyCode()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copyText"></span></button>
-  <button class="mi edit-only danger" onclick="App.current(id => App.deleteDoc(id))"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="deleteDots"></span></button>
+  <button class="mi edit-only" onclick="App.current(id => App.duplicateDoc(id, true), true)"><svg class="i"><use href="#i-dup"/></svg><span data-i18n="duplicate"></span></button>
+  <button class="mi" onclick="App.copyCode()"><svg class="i"><use href="#i-copy"/></svg><span data-i18n="copyText"></span></button>
+  <button class="mi edit-only danger" onclick="App.deleteOpen()"><svg class="i"><use href="#i-trash"/></svg><span data-i18n="deleteDots"></span></button>
   <hr class="edit-only">
   <div class="mh2 edit-only" data-i18n="libAll"></div>
   <button class="mi edit-only" onclick="Files.importClick()"><svg class="i"><use href="#i-up"/></svg><span data-i18n="importDots"></span></button>
@@ -119,7 +120,7 @@ window.FCC_ABOUT = {
   <hr>
   <button class="mi" data-keep data-fold="moreAdv" aria-expanded="false" onclick="UI.fold(this)"><span data-i18n="advanced"></span><svg class="i" style="width:12px;margin-inline-start:auto"><use href="#i-chev"/></svg></button>
   <div class="fold hidden" id="moreAdv">
-  <button class="mi simple-only edit-only" id="mmdToggle" onclick="App.togglePanel('mmd')"><svg class="i"><use href="#i-code"/></svg><span data-i18n="exportMmd"></span></button>
+  <button class="mi simple-only" id="mmdToggle" onclick="App.togglePanel('mmd')"><svg class="i"><use href="#i-code"/></svg><span data-i18n="exportMmd"></span></button>
   <button class="mi edit-only" onclick="App.pickTemplate('mermaid')"><svg class="i"><use href="#i-note"/></svg><span data-i18n="mermaidTemplates"></span></button>
   <button class="mi" onclick="Guides.open('agents')"><svg class="i"><use href="#i-robot"/></svg><span data-i18n="guideAgents"></span></button>
   <button class="mi" onclick="Tests.open()"><svg class="i"><use href="#i-flask"/></svg><span data-i18n="tests"></span></button>

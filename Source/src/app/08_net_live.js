@@ -714,6 +714,7 @@ const Live = {
     }
     if (typeof m.showNotes === 'boolean' && m.showNotes !== (d.showNotes !== false)) {
       d.showNotes = m.showNotes;
+      App.syncLook();
       themeChanged = true;
     }
     if (['inside', 'above', 'left', 'right'].includes(m.sectionText) && m.sectionText !== (d.sectionText || 'inside')) {

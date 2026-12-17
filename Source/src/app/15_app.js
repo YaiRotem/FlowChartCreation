@@ -162,9 +162,10 @@ const App = {
     this.setBg(v);
   },
   /** An action from the ⋯ menu on the open chart; the example of a first start becomes a real chart first. */
-  current(fn) {
+  current(fn, any) {
     if (!S.doc || S.review) return;
     if (Live.on && !(S.owner && Owner.isOpen(Live.id))) return UI.toast(t('liveNoAct'), 'warn', 5000);
+    if (S.owner && Owner.isOpen(Owner.orphan) && !any) return UI.toast(t('ownOrphan', { n: S.doc.name }), 'warn', 6000);
     if (S.owner && Owner.draft === S.doc.id) Owner.keepDraft();
     else if (!Live.on) this.saveNow();
     return fn(S.doc.id);
@@ -188,6 +189,7 @@ const App = {
     }
   },
   newDoc(folder, from) {
+    if (S.review) return; // a reviewer looks at one chart
     this.saveNow();
     const n = Docs.index().length + 1;
     const d = Model.normalize({
@@ -238,28 +240,6 @@ const App = {
     });
     return k;
   },
-  async renameDoc(id) {
-    const d = id === S.doc.id ? S.doc : Docs.load(id);
-    if (!d) return;
-    const v = await UI.prompt(t('rename'), t('renamePrompt'), d.name);
-    if (v == null) return;
-    const nv = Valid.name(v);
-    if (!nv.ok) {
-      UI.toast(nv.msg, 'err');
-      return;
-    }
-    d.name = nv.value;
-    try {
-      Docs.save(d);
-    } catch (e) {
-      UI.toast(e.message, 'err');
-    }
-    if (d === S.doc) {
-      $('docName').value = d.name;
-      this.updateSaveStatus();
-    }
-    UI.renderLibrary();
-  },
   duplicateDoc(id, open) {
     const d = id === S.doc.id ? (this.saveNow(), S.doc) : Docs.load(id);
     if (!d) return;
@@ -272,17 +252,13 @@ const App = {
       dir: d.dir,
       theme: d.theme,
       bg: d.bg,
-      ...(S.owner
-        ? {
-            textDir: d.textDir,
-            colors: d.colors,
-            showNotes: d.showNotes,
-            sectionText: d.sectionText,
-            depthLimit: d.depthLimit,
-            subLinks: d.subLinks,
-            folder: d.folder
-          }
-        : {})
+      textDir: d.textDir,
+      colors: d.colors,
+      showNotes: d.showNotes,
+      sectionText: d.sectionText,
+      depthLimit: d.depthLimit,
+      subLinks: d.subLinks,
+      ...(S.owner ? { folder: d.folder } : {})
     };
     try {
       Docs.save(nd);
@@ -296,6 +272,11 @@ const App = {
     }
     UI.renderLibrary();
   },
+  /** Delete, from the ⋯ menu: the example of a first start is not a file, so there is nothing to delete. */
+  deleteOpen() {
+    if (S.owner && Owner.draft === S.doc.id) return UI.toast(t('ownDraft'));
+    return this.current(id => this.deleteDoc(id));
+  },
   async deleteDoc(id) {
     if (S.owner) return Owner.del(id);
     const d = Docs.load(id) || (S.doc.id === id ? S.doc : null);
@@ -305,7 +286,10 @@ const App = {
     if (S.doc.id === id) {
       const next = Docs.index()[0];
       if (next) this.openDoc(Docs.load(next.id));
-      else this.newDoc();
+      else {
+        S.doc = null; // nothing of the deleted chart is saved again
+        this.newDoc();
+      }
     }
     UI.renderLibrary();
   },
@@ -428,6 +412,7 @@ const App = {
     this.setSetting(key, on);
     if (on) this.setSetting(other, false); // one panel at a time keeps the editor usable
     this.applyPanels();
+    if (on && which === 'mmd' && S.review && !document.body.classList.contains('showcode')) Review.toggleCode(); // the panel is beside the text
   },
   applyPanels() {
     $('mmdPanel').classList.toggle('hidden', !S.settings.showMermaid);

@@ -60,14 +60,32 @@ def work(g):
     g.evaluate('b=>Subs.open(b)', b); g.wait_for_timeout(900); K.ok(g.locator('#subBar').is_visible() and 'Pick' in g.locator('#subBar').inner_text(), 'the path is shown inside a sub-flow'); g.locator('#subBack').click(); g.wait_for_timeout(600); K.ok(g.locator('#subBar').is_hidden(), 'and gone on the way back')
 
 
+def odd(b, base, d, g):
+    """States that are easy to forget: review, a file deleted outside, the example of a first start, no server."""
+    typ(g, TEXT); g.wait_for_timeout(900); cid = g.evaluate('()=>S.doc.id'); g.evaluate('i=>Owner.setShared(i,true)', cid); g.wait_for_timeout(700)
+    r = b.new_page(); r.goto(base + '/?view=' + cid); r.wait_for_function('S.review&&S.review.data'); r.wait_for_timeout(700); n = g.evaluate('()=>Docs.index().length')
+    r.locator('#moreBtn').click(); r.locator('#moreMenu .review-only').click(); K.ok(r.locator('.overlay [onclick*=useHelp]').count() == 0, 'review: the help offers no new charts'); r.evaluate("()=>{App.loadPreset('wf_order_en');App.newDoc()}"); r.wait_for_timeout(500)
+    K.ok(r.evaluate("()=>S.doc.id==='review'") and g.evaluate('()=>Docs.index().length') == n, 'review: the chart cannot be replaced'); r.keyboard.press('Escape')
+    r.locator('#moreBtn').click(); K.ok(r.locator('[onclick="App.copyCode()"]').is_visible() and r.locator('[onclick*=deleteOpen]').is_hidden(), 'review: copy the text yes, delete no'); r.locator('[data-fold=moreAdv]').click(); r.locator('#mmdToggle').click(); K.ok(r.locator('#mmdPanel').is_visible() and 'flowchart' in r.locator('#mmdOut').inner_text(), 'review: the Mermaid code can be seen'); r.close()
+    g.locator('#newBtn').click(); g.keyboard.press('ArrowDown'); g.keyboard.press('ArrowDown'); g.keyboard.press('ArrowDown'); K.ok('openClick' in g.evaluate("()=>document.activeElement.getAttribute('onclick')"), 'Open file can be reached with the keyboard'); g.keyboard.press('Escape')
+    import pathlib
+    name = g.evaluate('()=>S.doc.name'); [f.unlink() for f in pathlib.Path(d, 'data').rglob(name + '.flowchart')]; g.wait_for_function('Owner.isOpen(Owner.orphan)', timeout=15000); g.evaluate("()=>{window._m=[];const k=UI.toast;UI.toast=(m,...a)=>{_m.push(m);return k.call(UI,m,...a)}}")
+    g.locator('#moreBtn').click(); g.locator('[onclick*="OwnerLib.move"]').click(); K.ok(g.evaluate("()=>_m.some(m=>m.includes('deleted'))"), 'a file deleted outside: the ⋯ menu says so'); g.evaluate('()=>Owner.saveOrphan()'); g.wait_for_timeout(700)
+    f = b.new_context().new_page(); f.goto(C.APP.as_uri()); f.wait_for_function(READY); f.evaluate("()=>{S.doc.colors={step:{fill:'#112233'}};S.doc.showNotes=false;S.doc.textDir='ltr';S.doc.depthLimit=7;App.saveNow()}")
+    same = f.evaluate("()=>{const a=S.doc;App.current(i=>App.duplicateDoc(i,true));const b=S.doc;return a.id!==b.id&&['src','dir','textDir','showNotes','depthLimit'].every(k=>a[k]===b[k])&&JSON.stringify(a.colors)===JSON.stringify(b.colors)}"); K.ok(same, 'without the server: the copy keeps colours, notes, directions and limit')
+    for _ in range(f.evaluate('()=>Docs.index().length')): last = f.evaluate('()=>S.doc.id'); f.evaluate('()=>{App.deleteOpen()}'); f.locator('.overlay .mf .danger').click(); f.wait_for_timeout(250)
+    K.ok(f.evaluate('i=>Docs.index().length===1&&!Docs.load(i)', last), 'without the server: the only chart can be deleted'); f.close()
+
+
 def main():
     d = C.temp_dir('screen'); _p, base = C.start_server(os.path.join(d, 'data'), os.path.join(d, 'server.log'))
     with sync_playwright() as p:
         b = p.chromium.launch(); g = b.new_page(viewport={'width': 1440, 'height': 860}); errs = []; g.on('pageerror', lambda e: errs.append(str(e)))
-        g.goto(base + '/'); g.wait_for_function(READY); g.locator('[data-w=new]').click(); g.wait_for_timeout(500); K.ok(g.evaluate('()=>S.doc.id!==Owner.draft&&Docs.index().length===1'), 'first start: a blank chart')
+        g.goto(base + '/'); g.wait_for_function(READY); g.keyboard.press('Escape'); g.wait_for_timeout(200); g.locator('#moreBtn').click(); g.locator('[onclick*=deleteOpen]').click(); K.ok(g.evaluate('()=>!!Owner.draft') and g.locator('.overlay').count() == 0, 'the example is not a file: nothing to delete')
+        g.locator('#newBtn').click(); g.locator('#newMenu .mi').first.click(); g.wait_for_timeout(500); K.ok(g.evaluate('()=>S.doc.id!==Owner.draft&&Docs.index().length===1'), 'first start: a blank chart')
         g.evaluate("()=>{if(S.settings.showGuide)App.togglePanel('guide')}")
         for lang in ('en', 'he'): screen(g, lang)
-        work(g); g.wait_for_timeout(900)
+        work(g); g.wait_for_timeout(900); odd(b, base, d, g)
         # a tablet
         for lang in ('en', 'he'):
             C.set_language(base, lang)

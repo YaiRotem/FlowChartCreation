@@ -369,13 +369,13 @@ const UI = {
   },
   openHelp() {
     const ex = id =>
-      `<pre class="code" id="hx-${id}">${Util.esc(HELP_EX[id])}</pre><button class="btn sm primary" onclick="UI.useHelp('${id}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button>`;
+      `<pre class="code" id="hx-${id}">${Util.esc(HELP_EX[id])}</pre>${S.review ? '' : `<button class="btn sm primary" onclick="UI.useHelp('${id}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button>`}`;
     const he = S.lang === 'he';
     const html = `<div class="hp">
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn sm" onclick="document.querySelectorAll('.overlay').forEach(o=>o.remove());Guides.open('readme')"><svg class="i"><use href="#i-book"/></svg>${t('guideUser')}</button><button class="btn sm" onclick="document.querySelectorAll('.overlay').forEach(o=>o.remove());Guides.open('agents')"><svg class="i"><use href="#i-robot"/></svg>${t('guideAgents')}</button></div>
       <div class="card" style="margin-bottom:14px;border-color:var(--accent)"><h4>${t('wfHelpTitle')}</h4><p style="margin:0 0 8px;font-size:12px;color:var(--muted)">${t('wfHelpIntro')}</p>
         <div class="grid2"><div>${App.guideHtml()}</div><div><pre class="code">${Util.esc(WF_TEMPLATES[he ? 0 : 1].src)}</pre>
-        <button class="btn sm primary" onclick="App.loadPreset('${WF_TEMPLATES[he ? 0 : 1].key}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button></div></div></div>
+        ${S.review ? '' : `<button class="btn sm primary" onclick="App.loadPreset('${WF_TEMPLATES[he ? 0 : 1].key}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button>`}</div></div></div>
       <h4 style="margin:4px 0 10px;color:var(--muted)">${t('tplAdvanced')}</h4>
       <div class="grid2">
         <div class="card"><h4>Flowchart / ${he ? 'תרשים זרימה' : 'process flow'}</h4><ul>
