@@ -6,7 +6,8 @@ For each scenario pair, in all 4 directions and with the app UI in English and i
   3. drawing: level layout applied; arrows down a level go bottom -> top; no arrow runs on
      top of another; no arrow crosses a block; blocks and labels never overlap;
      two-way arrows have two heads; section text in the right corner (Hebrew right,
-     English left) and in the chosen place (inside / above / left / right)
+     English left) and in the chosen place (inside / above / left / right); sections along branches: their own
+     blocks inside the outline, every other block outside, no arrow label across a border
   4. arrows touch every block's real outline; top / bottom arrows of a question block use its tip
   5. real editor path: typed into the editor, the chart shows with no problems listed
 Usage: python tests/bilingual.py URL     (the app served by server.py; run_all.py starts one)
@@ -333,6 +334,66 @@ Cloud
 ענן
 ''')
 
+pair('sections along branches', '''
+Start
+Order type?
+  Online:
+    section: Web
+    Check cart
+    Payment?
+      Card:
+        Charge card
+      Voucher:
+        section: no Web
+        section: Office
+        Call office
+        Approve
+      PayPal:
+        Redirect
+    Save order
+    section: end
+  Phone:
+    Take details
+    section: Web
+    Create invoice
+    section: end
+  Store:
+    section all: Counter
+    Counter sale
+    section: end
+Pack order
+end: Done
+''', '''
+התחלה
+סוג הזמנה?
+  אתר:
+    קטע: אינטרנט
+    בדיקת עגלה
+    תשלום?
+      כרטיס:
+        חיוב כרטיס
+      שובר:
+        קטע: ללא אינטרנט
+        קטע: משרד
+        התקשרות למשרד
+        אישור
+      פייפאל:
+        הפניה
+    שמירת הזמנה
+    קטע: סוף
+  טלפון:
+    קבלת פרטים
+    קטע: אינטרנט
+    הפקת חשבונית
+    קטע: סוף
+  חנות:
+    קטע לרוחב: דלפק
+    מכירה בדלפק
+    קטע: סוף
+אריזה
+סוף: הסתיים
+''')
+
 PAGE_JS = r"""
 async ({scen, dirs, places}) => {
   const out = [];
@@ -356,6 +417,7 @@ async ({scen, dirs, places}) => {
     if (!el.querySelector('.fc-levels-back')) return ['level layout not applied'];
     prob.push(...Tests.edgeCheck(el, dir).prob);   // arrows on the real outline, question tips
     prob.push(...Tests.labelCheck(el, dir).prob);  // labels: clear, unambiguous, answers next to their destination
+    prob.push(...Tests.sectionCheck(el, c).prob);  // sections along branches: own blocks inside, others outside, no label across a border
     const nodes = [...el.querySelectorAll('g.node')].map(g => ({ id: (/^flowchart-(.+)-\d+$/.exec(g.id) || [])[1], b: box(el, g), dia: !!g.querySelector(':scope > polygon'), text: strip(g.textContent) }));
     const nb = (id) => (nodes.find(n => n.id === id) || {});
     // block text: every block text from the checker is drawn
@@ -400,11 +462,13 @@ async ({scen, dirs, places}) => {
     for (const w of wantLabs) if (!labs.some(l => l.t === w)) prob.push('arrow text not drawn: ' + w);
     // section text
     for (const g of el.querySelectorAll('g.fc-band')) {
-      const R = box(el, g.querySelector('rect')), T = box(el, g.querySelector('text'));
+      const R = box(el, g.querySelector('.fc-band-shape')), T = box(el, g.querySelector('text'));
       if (!place || place === 'inside') {
         const inside = T.x1 >= R.x1 - 1 && T.x2 <= R.x2 + 1 && T.y1 >= R.y1 - 1 && T.y2 <= R.y2 + 1;
+        const outl = g.classList.contains('fc-band-outline'), W3 = (R.x2 - R.x1) / 3, nearL = T.x1 - R.x1 <= W3, nearR = R.x2 - T.x2 <= W3;
         if (!inside) prob.push('section text not inside its band');
-        else if (he ? R.x2 - T.x2 > (R.x2 - R.x1) / 3 : T.x1 - R.x1 > (R.x2 - R.x1) / 3) prob.push('section text not in the ' + (he ? 'right' : 'left') + ' corner');
+        // a section along branches may use its other top corner when an arrow comes in at the first one
+        else if (outl ? !(nearL || nearR) : he ? !nearR : !nearL) prob.push('section text not in the ' + (he ? 'right' : 'left') + ' corner');
         for (const n of nodes) if (inter(T, n.b, 0)) prob.push('section text over block ' + n.text);
       } else if (place === 'left' && !(T.x2 <= R.x1 + 1)) prob.push('section text not left of the band');
       else if (place === 'right' && !(T.x1 >= R.x2 - 1)) prob.push('section text not right of the band');
