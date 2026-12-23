@@ -1383,6 +1383,21 @@ const Tests = {
           }).issues;
         if (!w1.some(i => i.code === 'sectionNoOpen'))
           throw new Error('"section: no" with nothing open is not pointed out');
+        // a section called "No …" / "ללא …" stays a section (closed sections and finished branches never count)
+        const r1 = Simple.compile('התחלה\nקטע: רשת\nחיבור\nקטע: סוף\nקטע: ללא רשת\nעבודה מקומית\nקטע: סוף\nסיום', {
+          dir: 'TD',
+          rtl: true
+        });
+        if (r1.issues.length || r1.levels.bands.length !== 2 || r1.levels.bands[1][0] !== 'ללא רשת')
+          throw new Error('a section called "ללא …" is not kept as a section');
+        const l1 = Simple.compile(
+          'Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no\n    B\nC\nend: Done',
+          {
+            dir: 'TD'
+          }
+        );
+        if (!l1.issues.some(i => i.code === 'sectionNoOpen'))
+          throw new Error('"section: no" finds a section whose branch has ended');
         if (!w2.some(i => i.code === 'sectionNoNotFound' && i.s === 'Web'))
           throw new Error('a misspelt "section: no" gets no "did you mean"');
         if (!t('iss_sectionNoOpen') || /iss_/.test(t('iss_sectionNoNotFound')))

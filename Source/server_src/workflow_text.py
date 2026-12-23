@@ -95,7 +95,7 @@ MESSAGES = {
     "sectionEndNotFound": "Line {n}: there is no open comment called “{x}” to end here.",
     "sectionOverlap": "Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.",
     "sectionNoOpen": "Line {n}: “section: no” leaves this branch out of nothing – there is no open section above it.",
-    "sectionNoNotFound": "Line {n}: there is no open section called “{x}” to leave this branch out of.",
+    "sectionNoNotFound": "Line {n}: there is no open section called “{x}”, so this line starts a section of its own.",
 }
 NO_SUGGEST = {"sectionOverlap", "subOwnTaken", "jumpAmbiguous", "subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
 
@@ -269,21 +269,24 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             by_name = re.match(r"^(?:end|סוף|סיום)" + S + r"+(.+)$", body, re.I)
             by_no = None if all_ else BAND_NO.match(body)
             if by_no:
-                # "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in Name
+                # "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
+                # Name. Only a section that is open and whose branch is still running counts, and only by its exact name;
+                # otherwise the line opens a section with that whole text, as before 3.3 ("No signal", "ללא רשת")
+                live = [b for b in open_bands if b["all"] or b["scope"] is None]
                 name = jtrim(by_no.group(1) or "")
-                keys = [norm(b["text"]) for b in open_bands]
-                k = (len(keys) - 1 - keys[::-1].index(norm(name)) if norm(name) in keys else -1) if name else len(open_bands) - 1
+                keys = [norm(b["text"]) for b in live]
+                k = (len(keys) - 1 - keys[::-1].index(norm(name)) if norm(name) in keys else -1) if name else len(live) - 1
                 if k >= 0:
-                    ex = {"band": open_bands[k], "a": no, "ind": ind, "z": None}
-                    open_bands[k]["ex"].append(ex); excls.append(ex); last_no = ex
+                    ex = {"band": live[k], "a": no, "ind": ind, "z": None}
+                    live[k]["ex"].append(ex); excls.append(ex); last_no = ex
                     continue
                 if not name:
                     issues.append({"level": "warn", "code": "sectionNoOpen", "line": no})
                     continue
-                sug = best_name(name, [b["text"] for b in open_bands])
-                if sug or any(norm(b["text"]) == norm(name) for b in bands):
+                sug = best_name(name, [b["text"] for b in live])
+                # a near miss of an open section's name: a section of its own, with a "did you mean section: no ..."
+                if sug:
                     issues.append({"level": "warn", "code": "sectionNoNotFound", "line": no, "x": name, "s": sug})
-                    continue
             if norm(body) in BAND_END:
                 # "section: end" closes the comment opened last
                 if open_bands:

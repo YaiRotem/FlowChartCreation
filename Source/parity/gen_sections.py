@@ -34,6 +34,12 @@ FIXED = [
     "Start\nsection: no Web\nA\nsection: no\nB\nsection: Web\nC\nsection: no Wbe\nD\nsection: end",
     "Start\nX?\n  A:\n    section all: Wide\n    A1\n    section: end\n  B:\n    B1\nend: Done",
     "Start\nsection: Outer\nX?\n  A:\n    section: Inner\n    A1\n  B:\n    section: Other\n    B1\n    section: end\nY\nsection: end\nend: Done",
+    # 3.3 review: an old section called "No ..." / "ללא ..." stays a section; only an open section in a running branch counts
+    "התחלה\nקטע: רשת\nחיבור\nקטע: סוף\nקטע: ללא רשת\nעבודה מקומית\nקטע: סוף\nסיום",
+    "Start\nsection: Signal\nConnect\nsection: end\nsection: No signal\nWork offline\nsection: end\nend: Done",
+    "התחלה\nקטע: חיבור לרשת\nחיבור\nקטע: ללא חיבור\nעבודה\nקטע: סוף\nקטע: סוף\nסיום",
+    "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no\n    B\nC\nend: Done",
+    "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no Web\n    B\n    section: end\nC\nend: Done",
 ]
 for src in FIXED:
     for d in ['TD', 'LR', 'RL', 'BT']:

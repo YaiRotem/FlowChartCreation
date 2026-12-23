@@ -59,6 +59,8 @@ bad = [
     ('empty parallel', 'parallel:\nStart\nend: Done', 'במקביל:\nהתחלה\nסוף: הסתיים', 'parallelEmpty'),
     ('empty section', 'Start\nsection: Link\nsection: end\nend: Done', 'התחלה\nקטע: קישור\nקטע: סוף\nסוף: הסתיים', 'sectionEmpty'),
     ('"section: no" with no open section', 'Start\nsection: no\nCheck\nend: Done', 'התחלה\nקטע: ללא\nבדיקה\nסוף: הסתיים', 'sectionNoOpen'),
+    ('"section: no" after its branch ended', 'Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no\n    B\nC\nend: Done',
+     'התחלה\nתקין?\n  כן:\n    קטע: אתר\n    א\n  לא:\n    קטע: ללא\n    ב\nג\nסוף: הסתיים', 'sectionNoOpen'),
     ('"section: no" with a misspelt name', 'Start\nsection: Web\nType?\n  A:\n    section: no Webb\n    Check\nsection: end\nend: Done',
      'התחלה\nקטע: אתר\nסוג?\n  א:\n    קטע: ללא אתרר\n    בדיקה\nקטע: סוף\nסוף: הסתיים', 'sectionNoNotFound'),
 ]

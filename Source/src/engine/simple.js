@@ -206,12 +206,15 @@ const Simple = (() => {
           const byName = /^(?:end|סוף|סיום)\s+(.+)$/i.exec(body);
           const byNo = !all && BAND_NO.exec(body);
           if (byNo) {
-            // "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in Name
-            const name = (byNo[1] || '').trim(),
-              k = name ? openBands.map(b => norm(b.text)).lastIndexOf(norm(name)) : openBands.length - 1;
+            // "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
+            // Name. Only a section that is open and whose branch is still running counts, and only by its exact name;
+            // otherwise the line opens a section with that whole text, as before 3.3 ("No signal", "ללא רשת")
+            const live = openBands.filter(b => b.all || b.scope == null),
+              name = (byNo[1] || '').trim(),
+              k = name ? live.map(b => norm(b.text)).lastIndexOf(norm(name)) : live.length - 1;
             if (k >= 0) {
-              const ex = { band: openBands[k], a: no, ind, z: null };
-              openBands[k].ex.push(ex);
+              const ex = { band: live[k], a: no, ind, z: null };
+              live[k].ex.push(ex);
               excls.push(ex);
               lastNo = ex;
               return;
@@ -222,12 +225,10 @@ const Simple = (() => {
             }
             const sug = bestName(
               name,
-              openBands.map(b => b.text)
+              live.map(b => b.text)
             );
-            if (sug || bands.some(b => norm(b.text) === norm(name))) {
-              issues.push({ level: 'warn', code: 'sectionNoNotFound', line: no, x: name, s: sug });
-              return;
-            }
+            // a near miss of an open section's name: a section of its own, with a "did you mean section: no …"
+            if (sug) issues.push({ level: 'warn', code: 'sectionNoNotFound', line: no, x: name, s: sug });
           }
           if (BAND_END.includes(norm(body))) {
             // "section: end" closes the comment opened last
