@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-NAME, VERSION = "flowchartcreation", "3.2.1"
+NAME, VERSION = "flowchartcreation", "3.3.0"
 PROTOCOL = "2025-06-18"
 
 GUIDE = """FlowChartCreation workflow text – one step per line, the diagram draws itself.
@@ -63,7 +63,10 @@ Layout: blocks are arranged by level (longest route from a start); blocks on one
     Sensor B reads
   Fuse data                       ← the paths join here
   section: Ethernet from here     ← a comment band over the levels of the blocks below, until "section: end" (ends the
-                                    last opened one) or "section: end Ethernet from here" (by name); sections may overlap or nest
+                                    last opened one) or "section: end Ethernet from here" (by name); sections may overlap or nest.
+                                    Written inside a branch, a section covers that branch only ("section all: X" = across the
+                                    chart); "section: no X" leaves the sub-branch it is in out of X, and a "section: Y" right
+                                    after it puts that sub-branch in Y instead; sections with one name are one section
   Data valid?
     Yes:
       Check range
@@ -76,7 +79,7 @@ Layout: blocks are arranged by level (longest route from a start); blocks on one
     Ethernet: <-> Sensor unit     ← a two-way arrow (head at each end) to another step; optional text in front;
                                     never to or from a question or an end (the check refuses it)
   Compute                         ← the flow goes on from Controller as usual; "↔ step" works too
-  Groups (# Department) are lanes across the flow, one after another. Hebrew: "במקביל:", "קטע:", "קטע: סוף",
+  Groups (# Department) are lanes across the flow, one after another. Hebrew: "במקביל:", "קטע:", "קטע: סוף", "קטע לרוחב:", "קטע: ללא",
   two-way "הלוך ושוב ל…". Arrows down a level run bottom → top; loops go side to side, never on top of another arrow.
 
 Sub-flows (a block with its own inner flow):

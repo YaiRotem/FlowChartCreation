@@ -1,6 +1,6 @@
 """Run every test with one command, on any machine:   python tests/run_all.py [--no-build] [--compare OLD.html]
 
- 1. build (stops if the browser and Python twins disagree: 7006 checker cases, 4000 live-editing cases) and package
+ 1. build (stops if the browser and Python twins disagree: 8438 checker cases, 4000 live-editing cases) and package
  2. file check: every packaged file against CHECKSUMS.sha256
  3. in-app self-tests, app language English and Hebrew, served by server.py and opened as a file
  4. bilingual layout test: every layout feature in English and Hebrew, 4 directions, both app languages

@@ -1,4 +1,4 @@
-# FlowChartCreation – source and build (v3.2.1)
+# FlowChartCreation – source and build (v3.3.0)
 
 Everything needed to change, rebuild and test FlowChartCreation. The user package (`FlowChartCreation_vX.zip`) is built from it.
 How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -16,7 +16,7 @@ How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 | `src/engine/arrows.js` | Arrow drawing for charts written in Mermaid code, and the fallback. |
 | `src/engine/live.js` | Editing together (operational transform client). |
 | `server_src/` | Everything that ships next to the HTML: `server.py`, `workflow_text.py`, `fcc_mcp.py`, guides (README / AGENT_GUIDE, en + he), scripts, `docs/` pictures. |
-| `parity/` | The twin guards: `cases.json` (7006 checker cases, made by `gen_*.py`) compared by `run_js.js` + `compare.py`; `ot_parity.py` + `ot_run.js` compare the live-editing rules. |
+| `parity/` | The twin guards: `cases.json` (8438 checker cases, made by `gen_*.py`) compared by `run_js.js` + `compare.py`; `ot_parity.py` + `ot_run.js` compare the live-editing rules. |
 | `tests/` | The test set (`run_all.py` runs it all); `tests/dev/` keeps one-off development scripts for reference. |
 | `video/` | Scripts for the Hebrew tutorial video. |
 | `.prettierrc.json` | Code formatting (Prettier) for `src/`. |
@@ -30,7 +30,7 @@ python package.py      # dist/FlowChartCreation/ + CHECKSUMS.sha256 + dist/FlowC
 ```
 
 The build stops when the browser and Python twins disagree: the workflow checker (`simple.js` / `workflow_text.py`,
-7006 cases) and the live-editing rules (`live.js` / `server.py`, 4000 random cases). Change both sides together and
+8438 cases) and the live-editing rules (`live.js` / `server.py`, 4000 random cases). Change both sides together and
 add parity cases for new syntax (`parity/gen_levels.py` and friends).
 
 Formatting: `npx prettier --write "src/**/*.{js,css}"` (the build does not reformat).
@@ -49,7 +49,7 @@ It runs:
 
 | Test set | File | What it checks |
 |---|---|---|
-| build + twins | `build.py` | checker 7006/7006 and live editing 4000/4000 identical in browser and server |
+| build + twins | `build.py` | checker 8438/8438 and live editing 4000/4000 identical in browser and server |
 | file check | (built in) | every packaged file against `CHECKSUMS.sha256` |
 | self-tests ×4 | `st.py` | the in-app self-tests (the Self-test button), app in English and Hebrew, served and opened as a file |
 | bilingual layout | `bilingual.py` | every layout feature in English and Hebrew, 4 directions, both app languages: structure, server = browser, arrow rules, arrows on the real outline, labels, section text, editor path |

@@ -1,4 +1,4 @@
-# FlowChartCreation 3.2.1 – user guide
+# FlowChartCreation 3.3.0 – user guide
 
 Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file** and works without internet. A small local server (Python, see below) keeps your charts as files.
 
@@ -148,6 +148,10 @@ end: Order completed
 | `parallel:` with paths indented under it | parallel starts: the paths start side by side and join at the next less-indented line |
 | `...` (or `... 2`) | leave one (or two) empty levels at this spot |
 | `section: text` … `section: end` (or `section: end text`) | a comment band over the levels of the blocks between them; sections may overlap or nest |
+| `section: text` written **inside a branch** | the section covers only that branch (and what is nested in it), drawn as an outline around its blocks |
+| `section all: text` | across the whole chart over those levels, as before 3.3, also when written inside a branch |
+| `section: no text` (or `section: no` = the one opened last) | the sub-branch this line is in (from here to its end) is left out of that section – a notch or a hole in its outline |
+| `section: no Web` then `section: Office` | this sub-branch is in *Office* instead of *Web*; *Office* ends by itself at the end of the sub-branch |
 | `→ step`, `go to step`, `חזור ל…` | dashed arrow back (or forward) to an existing step |
 | `Retry: → step` (in a sequence or as an answer) | the same arrow with the text "Retry" on it |
 | `<-> step`, `↔ step`, `הלוך ושוב ל…` (optionally `Link: <-> step`) | two-way arrow (a head at each end) to another step; the path goes on below |
@@ -253,6 +257,32 @@ section: end                      ← ends "Encrypted" (the one opened last)
 ```
 
 A chart written before 3.0 that started a new section without ending the previous one now shows a warning, because the two sections overlap; add `section: end` above the new section if they should follow each other. **Drag the text** to move every section text in the chart at once: just above its section, beside it (left or right), or back into the corner. The choice is saved with the chart, and export follows it.
+
+**Sections along branches (3.3):** a `section:` written inside a branch (indented under an answer) covers that branch only – never blocks of the other branches – and is drawn as an outline that follows its blocks, with room kept around it so that no other block sits inside it. A section opened before a question and ended after the join still covers every branch. `section all: Name` (`קטע לרוחב:`) keeps the band across the whole chart. Inside a section, `section: no Name` (`קטע: ללא שם`; without a name: the section opened last) leaves the sub-branch it is written in – from that line to the end of that sub-branch – out of the section: the outline gets a notch, or a hole when the section goes on after the branches join. Written right after it, `section: Office` puts that sub-branch in *Office* instead; *Office* ends by itself where the sub-branch ends. Sections with the same name are **one section**: the blocks written between their parts are left out, and parts that do not touch are drawn as separate shapes. If no open section has the name written after `no` (or a similar one), the line simply opens a section with that name, as before.
+
+```
+Order type?
+  Online:
+    section: Web                  ← only the Online branch
+    Check cart
+    Payment?
+      Card:
+        Charge card
+      Voucher:
+        section: no Web           ← this sub-branch is not in Web …
+        section: Office           ← … but in Office (ends by itself with the sub-branch)
+        Call office
+      PayPal:
+        Redirect
+    Save order
+    section: end                  ← Web goes on after the join: the Voucher branch is a hole
+  Phone:
+    Take details
+```
+
+Colours follow the background: sections are blue, a section inside another one amber; on a transparent background the name sits on a solid chip. Arrow texts sit on an opaque rounded background in regular type, section names are bold, so the two never look alike.
+
+![Sections along branches: Web around the Online branch, the Voucher sub-branch in Office instead](docs/10_sections.png)
 
 ![Layout by levels: parallel starts, lanes, an empty level, side arrows and a section comment](docs/08_levels.png)
 
@@ -384,6 +414,14 @@ Count
 | Ctrl+O | Library |
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
+
+## What's new in 3.3
+
+- **Sections along branches:** a section written inside a branch covers that branch only and is drawn as an outline around its blocks; no block of another branch is ever inside it, and arrow texts never cross its border. `section all:` keeps the band across the chart.
+- **Leave a sub-branch out:** `section: no Name` (`קטע: ללא שם`) – a notch or a hole in the outline; `section: Office` right after it puts that sub-branch in another section.
+- **Sections with one name are one section**, also when written in different branches.
+- **Clearer colours:** section colours follow the background (blue, amber inside), names bold; arrow texts on an opaque rounded background; on a dark background lighter lines, on a transparent one a casing under every line – in the app and in PNG / SVG / PDF exports.
+- Charts written before 3.3: a section written inside a branch now covers only that branch; everything else is drawn as before (section names are now bold, so a name beside its section takes a little more room).
 
 ## What's new in 3.2
 
