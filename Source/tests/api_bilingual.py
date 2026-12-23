@@ -58,6 +58,9 @@ bad = [
     ('go-to a missing step', 'Start\nOK?\n  Yes: Go\n  No: → Strat', 'התחלה\nתקין?\n  כן: המשך\n  לא: חזור להתחלא', None),
     ('empty parallel', 'parallel:\nStart\nend: Done', 'במקביל:\nהתחלה\nסוף: הסתיים', 'parallelEmpty'),
     ('empty section', 'Start\nsection: Link\nsection: end\nend: Done', 'התחלה\nקטע: קישור\nקטע: סוף\nסוף: הסתיים', 'sectionEmpty'),
+    ('"section: no" with no open section', 'Start\nsection: no\nCheck\nend: Done', 'התחלה\nקטע: ללא\nבדיקה\nסוף: הסתיים', 'sectionNoOpen'),
+    ('"section: no" with a misspelt name', 'Start\nsection: Web\nType?\n  A:\n    section: no Webb\n    Check\nsection: end\nend: Done',
+     'התחלה\nקטע: אתר\nסוג?\n  א:\n    קטע: ללא אתרר\n    בדיקה\nקטע: סוף\nסוף: הסתיים', 'sectionNoNotFound'),
 ]
 for name, en, he, code in bad:
     got = {}
@@ -65,7 +68,7 @@ for name, en, he, code in bad:
         s, c = req('POST', '/api/check', {'src': src, 'dir': 'TD'}); got[lg] = sorted(set(i['code'] for i in c['issues']))
         s, a = req('POST', '/api/agent/check', {'text': src}, key=K)
         msg = (a.get('problems') or [{}])[0].get('message', '')
-        ok(s == 200 and len(msg) > 10 and a['ok'] == (code in ('parallelEmpty', 'sectionEmpty', 'bidiNoSource')), f"agent check explains | {name} | {lg}: {msg[:110]}")
+        ok(s == 200 and len(msg) > 10 and a['ok'] == (code in ('parallelEmpty', 'sectionEmpty', 'bidiNoSource', 'sectionNoOpen', 'sectionNoNotFound')), f"agent check explains | {name} | {lg}: {msg[:110]}")
     ok(got['en'] == got['he'] and got['en'] and (code is None or code in got['en']), f"same problem EN/HE | {name}: {got['en']} / {got['he']}")
 
 # 4. sub-flows with Hebrew names (mirror of the English sub-flow tests)
