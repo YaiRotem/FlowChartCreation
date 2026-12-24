@@ -41,6 +41,8 @@ const I18N = {
     iss_sectionEndNotFound: 'Line {n}: there is no open comment called “{x}” to end here.',
     iss_sectionOverlap:
       'Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.',
+    iss_sectionNoOpen: 'Line {n}: “section: no” leaves this branch out of nothing – there is no open section above it.',
+    iss_sectionNoNotFound: 'Line {n}: there is no open section called “{x}”, so this line starts a section of its own.',
     iss_noteNoBlock: 'Line {n}: this note is not under a block – indent it under the step it describes.',
     iss_entryNoStep: 'Line {n}: the entry “{x}” must be followed by a step at the same indentation.',
     iss_entryDuplicate: 'Line {n}: there is already an entry called “{x}” in this flow.',
@@ -628,6 +630,8 @@ const I18N = {
     iss_sectionEndNotFound: 'שורה {n}: אין הערה פתוחה בשם „{x}” לסיים כאן.',
     iss_sectionOverlap:
       'שורה {n}: ההערה „{x}” עדיין פתוחה, ולכן „{s}” חופפת לה. אם „{x}” צריכה להסתיים כאן, כתבו „קטע: סוף” מעל השורה הזו.',
+    iss_sectionNoOpen: 'שורה {n}: „קטע: ללא” לא מוציא את הענף הזה מאף קטע – אין קטע פתוח מעליו.',
+    iss_sectionNoNotFound: 'שורה {n}: אין קטע פתוח בשם „{x}”, ולכן השורה הזו פותחת קטע משלה.',
     iss_noteNoBlock: 'שורה {n}: ההערה לא נמצאת מתחת לבלוק – הזיחו אותה מתחת לשלב שהיא מתארת.',
     iss_entryNoStep: 'שורה {n}: אחרי הכניסה „{x}” צריך לבוא שלב באותה הזחה.',
     iss_entryDuplicate: 'שורה {n}: כבר יש כניסה בשם „{x}” בתהליך הזה.',

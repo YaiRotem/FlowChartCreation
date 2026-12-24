@@ -164,6 +164,89 @@ const Tests = {
         if (hit(labs[i].R, labs[j].R, 1)) prob.push('labels "' + labs[i].text + '" and "' + labs[j].text + '" overlap');
     return { prob, n: labs.length };
   },
+  /** Sections along branches (3.0.1): every block of the section inside its outline, every other block (with a margin)
+   *  outside it, no arrow label across its border, its name clear of arrow lines. comp = the checker result. Returns
+   *  { prob: [...], n }. Also used by tests/bilingual.py. */
+  sectionCheck(el, comp) {
+    const prob = [];
+    const abs = e => {
+      let m = el.createSVGMatrix();
+      for (let x = e; x && x !== el; x = x.parentNode) {
+        const tl = x.transform && x.transform.baseVal;
+        if (tl && tl.numberOfItems) m = tl.consolidate().matrix.multiply(m);
+      }
+      return m;
+    };
+    const box = g => {
+      const b = g.getBBox(),
+        m = abs(g);
+      return { x1: m.e + b.x, x2: m.e + b.x + b.width, y1: m.f + b.y, y2: m.f + b.y + b.height };
+    };
+    const strip = t => t.replace(/[\u200e\u200f\u202a-\u202e\u2063]/g, '').trim();
+    const nodes = new Map();
+    for (const g of el.querySelectorAll('g.node')) {
+      const id = (/^flowchart-(.+)-\d+$/.exec(g.id) || [])[1];
+      if (id) nodes.set(id, { b: box(g), name: strip(g.textContent) });
+    }
+    const top = new Set(((comp.levels || {}).nodes || []).map(n => n[0]));
+    let n = 0;
+    for (const g of el.querySelectorAll('g.fc-band-outline')) {
+      const shape = g.querySelector('.fc-band-shape'),
+        inv = abs(shape).inverse();
+      const inFill = (x, y) => {
+        const q = new DOMPoint(x, y).matrixTransform(inv);
+        return shape.isPointInFill(q);
+      };
+      const mem = new Set();
+      for (const b of comp.levels.bands || []) if (b[2] && b[0] === g.dataset.band) b[1].forEach(id => mem.add(id));
+      for (const [id, N] of nodes) {
+        if (!top.has(id)) continue;
+        const B = N.b,
+          cx = (B.x1 + B.x2) / 2,
+          cy = (B.y1 + B.y2) / 2;
+        if (mem.has(id)) {
+          // a section split in parts by the blocks left out may show only some of them in one shape: all of its own
+          // blocks must be in some outline of its name
+          const shapes = [...el.querySelectorAll('g.fc-band-outline')].filter(o => o.dataset.band === g.dataset.band);
+          if (
+            !shapes.some(o => {
+              const sh = o.querySelector('.fc-band-shape');
+              return sh.isPointInFill(new DOMPoint(cx, cy).matrixTransform(abs(sh).inverse()));
+            })
+          )
+            prob.push('block "' + N.name + '" is not inside its section "' + g.dataset.band + '"');
+          n++;
+        } else {
+          const M = 8,
+            pts = [
+              [cx, cy],
+              [B.x1 - M, B.y1 - M],
+              [B.x2 + M, B.y1 - M],
+              [B.x1 - M, B.y2 + M],
+              [B.x2 + M, B.y2 + M]
+            ];
+          if (pts.some(([x, y]) => inFill(x, y)))
+            prob.push('block "' + N.name + '" lies inside the section "' + g.dataset.band + '"');
+          n++;
+        }
+      }
+      for (const L of el.querySelectorAll('g.edgeLabel')) {
+        if (!strip(L.textContent)) continue;
+        const R = box(L),
+          c = [
+            [R.x1, R.y1],
+            [R.x2, R.y1],
+            [R.x1, R.y2],
+            [R.x2, R.y2]
+          ].map(([x, y]) => inFill(x, y));
+        if (c.some(Boolean) && !c.every(Boolean))
+          prob.push(
+            'label "' + strip(L.textContent) + '" lies across the border of the section "' + g.dataset.band + '"'
+          );
+      }
+    }
+    return { prob, n };
+  },
   /** Every arrow touches its blocks' real outline (start on the edge, arrowhead tip on it); arrows on the top / bottom
    *  of a question block use its tip. Returns { prob: [...], n }. Also used by tests/bilingual.py. */
   edgeCheck(el, dir) {
@@ -290,7 +373,17 @@ const Tests = {
     Render.finalize(
       el,
       o
-        ? { code, loops: o.loops, edges: o.edges, rtl: o.rtl, notesOf: o.notesOf, levels: o.levels, bandAt: o.bandAt }
+        ? {
+            code,
+            loops: o.loops,
+            edges: o.edges,
+            rtl: o.rtl,
+            notesOf: o.notesOf,
+            levels: o.levels,
+            bandAt: o.bandAt,
+            bg: o.bg,
+            theme
+          }
         : { code }
     );
     Render.configured = null;
@@ -742,7 +835,7 @@ const Tests = {
       // comment text: on its own line on the left (English), clear of arrows; border BP clear of blocks; dragged above → outside the band
       const bandText = svg => {
         const g = svg.querySelector('g.fc-band'),
-          r = g.querySelector('rect').getBBox(),
+          r = g.querySelector('.fc-band-shape').getBBox(),
           tx = g.querySelector('text').getBBox();
         return { r, tx };
       };
@@ -1174,7 +1267,7 @@ const Tests = {
             for (const at of ['inside', 'above', 'left', 'right']) {
               const c2 = Simple.compile(src, { dir, rtl }),
                 el = await this.renderInto(c2.code, 'default', Object.assign({}, c2, { bandAt: at }));
-              const rects = [...el.querySelectorAll('g.fc-band rect')].map(r => r.getBBox()),
+              const rects = [...el.querySelectorAll('g.fc-band .fc-band-shape')].map(r => r.getBBox()),
                 texts = [...el.querySelectorAll('g.fc-band text')].map(t => t.getBBox());
               if (rects.length !== want.length) throw new Error(dir + ' ' + at + ': ' + rects.length + ' bands drawn');
               for (let i = 0; i < rects.length; i++)
@@ -1224,6 +1317,109 @@ const Tests = {
         )
           throw new Error('a two-way arrow to an end is not refused');
         return n + ' drawings checked; warnings and "did you mean" in place';
+      }
+    );
+    add(
+      'Sections along branches: never the other branches, "no Name" + a section in its place, same name = one section, "section all:" (English and Hebrew)',
+      async () => {
+        const en =
+          'Start\nOrder type?\n  Online:\n    section: Web\n    Check cart\n    Payment?\n      Card:\n        Charge card\n      Voucher:\n        section: no Web\n        section: Office\n        Call office\n        Approve\n      PayPal:\n        Redirect\n    Save order\n    section: end\n  Phone:\n    Take details\n    section: Web\n    Create invoice\n    section: end\nPack order\nend: Done';
+        const he =
+          'התחלה\nסוג הזמנה?\n  אתר:\n    קטע: אינטרנט\n    בדיקת עגלה\n    תשלום?\n      כרטיס:\n        חיוב\n      שובר:\n        קטע: ללא אינטרנט\n        קטע: משרד\n        התקשרות\n        אישור\n      פייפאל:\n        הפניה\n    שמירה\n    קטע: סוף\n  טלפון:\n    פרטים\n    קטע: אינטרנט\n    חשבונית\n    קטע: סוף\nאריזה\nסוף: הסתיים';
+        let n = 0;
+        for (const [src, rtl] of [
+          [en, false],
+          [he, true]
+        ]) {
+          const c = Simple.compile(src, { dir: 'TD', rtl });
+          if (c.issues.length) throw new Error('unexpected issues: ' + c.issues.map(i => i.code).join(','));
+          const txt = Object.fromEntries(c.nodes.map(x => [x.id, x.text]));
+          const got = c.levels.bands.map(b => [
+            b[0],
+            b[1]
+              .map(id => txt[id])
+              .sort()
+              .join('|'),
+            (b[2] || []).length
+          ]);
+          const want = rtl
+            ? [
+                ['אינטרנט', ['בדיקת עגלה', 'תשלום?', 'חיוב', 'הפניה', 'שמירה', 'חשבונית'].sort().join('|'), 3],
+                ['משרד', ['התקשרות', 'אישור'].sort().join('|'), 0]
+              ]
+            : [
+                [
+                  'Web',
+                  ['Check cart', 'Payment?', 'Charge card', 'Redirect', 'Save order', 'Create invoice']
+                    .sort()
+                    .join('|'),
+                  3
+                ],
+                ['Office', ['Call office', 'Approve'].sort().join('|'), 0]
+              ];
+          if (JSON.stringify(got) !== JSON.stringify(want))
+            throw new Error('sections understood as ' + JSON.stringify(got));
+          for (const dir of ['TD', 'LR', 'BT', 'RL'])
+            for (const at of ['inside', 'above', 'left', 'right']) {
+              const c2 = Simple.compile(src, { dir, rtl }),
+                el = await this.renderInto(c2.code, 'default', Object.assign({}, c2, { bandAt: at }));
+              const shapes = el.querySelectorAll('g.fc-band-outline path.fc-band-shape');
+              if (shapes.length !== 3) throw new Error(dir + ' ' + at + ': ' + shapes.length + ' outlines drawn');
+              const r = this.sectionCheck(el, c2);
+              if (r.prob.length) throw new Error(dir + ' ' + at + ': ' + r.prob[0]);
+              n++;
+            }
+        }
+        // a section opened in a branch runs to its end (here: the end of the chart) but never takes the other branch;
+        // "section all:" goes across as before
+        const one = Simple.compile('Start\nX?\n  A:\n    section: S\n    A1\n  B:\n    B1\nend: Done', { dir: 'TD' }),
+          all = Simple.compile('Start\nX?\n  A:\n    section all: S\n    A1\n  B:\n    B1\nend: Done', { dir: 'TD' });
+        const txt1 = Object.fromEntries(one.nodes.map(x => [x.id, x.text]));
+        if (one.levels.bands[0].length !== 3 || one.levels.bands[0][1].map(id => txt1[id]).join('|') !== 'A1|Done')
+          throw new Error('a section in a branch takes the other branch, or stops at the join');
+        const d1 = Simple.compile(
+            'Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    B\nC\nsection: end\nend: Done',
+            {
+              dir: 'TD'
+            }
+          ),
+          txt2 = Object.fromEntries(d1.nodes.map(x => [x.id, x.text]));
+        if (
+          d1.levels.bands[0][1].map(id => txt2[id]).join('|') !== 'A|C' ||
+          d1.levels.bands[0][2].map(id => txt2[id]).join('|') !== 'B'
+        )
+          throw new Error('a section from a branch to after the join is not "A and C, B left out"');
+        const d1el = await this.renderInto(d1.code, 'default', d1),
+          d1r = this.sectionCheck(d1el, d1);
+        if (d1r.prob.length) throw new Error('branch to after the join: ' + d1r.prob[0]);
+        if (all.levels.bands[0].length !== 2 || all.levels.bands[0][1].length !== 3)
+          throw new Error('"section all:" is not across the chart');
+        const w1 = Simple.compile('Start\nsection: no\nA\nend: Done', { dir: 'TD' }).issues,
+          w2 = Simple.compile('Start\nsection: Web\nX?\n  Y:\n    section: no Webb\n    A\nsection: end\nend: Done', {
+            dir: 'TD'
+          }).issues;
+        if (!w1.some(i => i.code === 'sectionNoOpen'))
+          throw new Error('"section: no" with nothing open is not pointed out');
+        // a section called "No …" / "ללא …" stays a section (closed sections and finished branches never count)
+        const r1 = Simple.compile('התחלה\nקטע: רשת\nחיבור\nקטע: סוף\nקטע: ללא רשת\nעבודה מקומית\nקטע: סוף\nסיום', {
+          dir: 'TD',
+          rtl: true
+        });
+        if (r1.issues.length || r1.levels.bands.length !== 2 || r1.levels.bands[1][0] !== 'ללא רשת')
+          throw new Error('a section called "ללא …" is not kept as a section');
+        const l1 = Simple.compile(
+          'Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no\n    B\nC\nend: Done',
+          {
+            dir: 'TD'
+          }
+        );
+        if (!l1.issues.some(i => i.code === 'sectionNoOpen'))
+          throw new Error('"section: no" finds a section whose branch has ended');
+        if (!w2.some(i => i.code === 'sectionNoNotFound' && i.s === 'Web'))
+          throw new Error('a misspelt "section: no" gets no "did you mean"');
+        if (!t('iss_sectionNoOpen') || /iss_/.test(t('iss_sectionNoNotFound')))
+          throw new Error('warning texts missing');
+        return n + ' drawings checked (4 directions × 4 text places, English and Hebrew); warnings in place';
       }
     );
     add('A new chart starts with no sub-flow expanded from the previous chart', async () => {

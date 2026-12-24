@@ -117,6 +117,8 @@ Controller
 Compute                         ← the flow goes on from Controller
 ```
 
+**Sections along branches:** a `section:` written inside a branch (indented under an answer) never takes blocks of the other branches of that question – it runs until its `section: end` (or the end of the chart), also past the join – and is drawn around its blocks; `section all: Name` goes across the whole chart. `section: no Name` (`קטע: ללא שם`) leaves the sub-branch it is written in out of Name (only when Name is the exact name of an open section that is not from another branch of the same question – otherwise it is an ordinary section called "no Name", or a warning when that section is open in another branch); a `section: Other` right after it puts that sub-branch in *Other* instead (it ends by itself with the sub-branch). Sections with the same name are one section.
+
 **Layout:** blocks are arranged by level (their longest route from a start) and sit side by side on each level; groups (`# Department`) are lanes across the flow, one after another. Arrows going down a level run from the bottom of a block to the top of the next; loops go side to side and never run on top of another arrow. Agents only write the text – the app draws it.
 
 Hebrew works the same (`כן:`, `לא:`, `חזור ל…`, `נסה שוב: -> שלב`, `הלוך ושוב ל…`, `סוף:`, `נתונים:`), and Hebrew text is drawn right-to-left. After the answers, the next line with **less** indentation joins all branches again.

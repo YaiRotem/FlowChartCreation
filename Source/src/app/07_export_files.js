@@ -228,7 +228,7 @@ const Export = {
   },
   async svgOf(d, path, expandAll) {
     const v = this.viewOf(d, path, expandAll);
-    return { el: await Tests.renderInto(v.code, d.theme, v), v };
+    return { el: await Tests.renderInto(v.code, d.theme, { ...v, bg: d.bg }), v };
   },
   /** Every page of a multi-page export: the chart, each local sub-flow, then each shared one (printed once, with "used in"). */
   async pages() {
