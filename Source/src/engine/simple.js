@@ -14,7 +14,10 @@
      # Warehouse                   "#"                 = group (swim lane) until next "#"
      parallel:                     "parallel:"         = indented paths below start side by side (במקביל:)
      ...                           "..." / "... 2"     = leave one (or N) level(s) empty here
-     section: Ethernet from here   "section:"          = comment band over the levels below (קטע:), "section: end" closes it
+     section: Ethernet from here   "section:"          = comment band over the levels below (קטע:), "section: end" closes it;
+                                                       inside a branch it covers that branch only; "section all:" (קטע לרוחב:)
+                                                       = across the whole chart; "section: no Name" (קטע: ללא Name) leaves the
+                                                       sub-branch it is written in out of Name; sections with one name are one
      // note                       "//"                = comment
      sub: First check = Check stock                    = a sub-flow block with its own name (the go-to uses that name)
    Branches re-join at the next line with smaller indentation.
@@ -36,8 +39,9 @@ const Simple = (() => {
   const BIDI_RE = /^(?:<->|<=>|↔|⟷|both\s*ways\s+(?:to\s+)?|הלוך\s+ושוב\s+ל-?|הלוך\s+ושוב\s+אל\s+)\s*(.+)$/i; // "<-> step" = a two-way arrow
   const SKIP_RE = /^(?:\.\.\.|…)(?:\s*(\d{1,2}))?$/; // "..." = one empty level, "... 3" = three
   const PAR_RE = /^(?:parallel|במקביל)\s*:\s*$/i; // "parallel:" = the indented paths below run side by side
-  const BAND_RE = /^(?:section|קטע)\s*:\s*(.*)$/i; // "section: text" = comment over the levels below
+  const BAND_RE = /^(?:section|קטע)(\s+(?:all|לרוחב))?\s*:\s*(.*)$/i; // "section: text" = comment over the levels below
   const BAND_END = ['', 'end', 'סוף', 'סיום'];
+  const BAND_NO = /^(?:no|ללא)(?:\s+(.+))?$/i; // "section: no Name" = this sub-branch is not in Name
 
   const norm = s =>
     String(s)
@@ -168,7 +172,9 @@ const Simple = (() => {
       groups = [],
       bands = [];
     let groupOfLine = null,
-      openBands = []; // comment bands still open (several may overlap)
+      openBands = [], // comment bands still open (several may overlap)
+      lastNo = null; // the "section: no …" line just above (a section opened right after it replaces that one there)
+    const excls = []; // "section: no …": { band, a: its line, ind: its indentation, z: the line that ends the sub-branch }
 
     // ---- 1. tokenize ----
     const lines = [];
@@ -190,10 +196,40 @@ const Simple = (() => {
         }
         if (section !== only) return;
         if (!text || text.startsWith('//')) return;
+        const ind = expanded.length - expanded.trimStart().length;
         const bm = text.match(BAND_RE);
         if (bm) {
-          const body = bm[1].trim();
+          const body = bm[2].trim(),
+            all = !!bm[1],
+            no1 = lastNo;
+          lastNo = null;
           const byName = /^(?:end|סוף|סיום)\s+(.+)$/i.exec(body);
+          const byNo = !all && BAND_NO.exec(body);
+          if (byNo) {
+            // "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
+            // Name. Only a section that is open and whose branch is still running counts, and only by its exact name;
+            // otherwise the line opens a section with that whole text, as before 3.3 ("No signal", "ללא רשת")
+            const live = openBands.filter(b => b.all || b.scope == null),
+              name = (byNo[1] || '').trim(),
+              k = name ? live.map(b => norm(b.text)).lastIndexOf(norm(name)) : live.length - 1;
+            if (k >= 0) {
+              const ex = { band: live[k], a: no, ind, z: null };
+              live[k].ex.push(ex);
+              excls.push(ex);
+              lastNo = ex;
+              return;
+            }
+            if (!name) {
+              issues.push({ level: 'warn', code: 'sectionNoOpen', line: no });
+              return;
+            }
+            const sug = bestName(
+              name,
+              live.map(b => b.text)
+            );
+            // a near miss of an open section's name: a section of its own, with a "did you mean section: no …"
+            if (sug) issues.push({ level: 'warn', code: 'sectionNoNotFound', line: no, x: name, s: sug });
+          }
           if (BAND_END.includes(norm(body))) {
             // "section: end" closes the comment opened last
             if (openBands.length) openBands.pop().end = no;
@@ -218,8 +254,19 @@ const Simple = (() => {
               return;
             }
           }
-          // a new comment; those already open stay open, so comments can overlap or sit one inside another
-          const band = { text: body, line: no, end: null, inside: openBands.slice() };
+          // a new comment; those already open stay open, so comments can overlap or sit one inside another. Right after
+          // "section: no X" it takes X's place in that sub-branch and ends by itself where the sub-branch ends.
+          const band = {
+            text: body,
+            line: no,
+            end: null,
+            inside: openBands.slice(),
+            ind,
+            all,
+            ex: [],
+            scope: null,
+            auto: no1 ? no1.ind : null
+          };
           openBands.push(band);
           bands.push(band);
           return;
@@ -232,7 +279,17 @@ const Simple = (() => {
           } else groupOfLine = null;
           return;
         }
-        lines.push({ no, indent: expanded.length - expanded.trimStart().length, text, group: groupOfLine });
+        // a line with less indentation ends the sub-branch of a "section: no", of a section opened in a branch, and
+        // of a section that took another one's place
+        lastNo = null;
+        for (const ex of excls) if (ex.z == null && ind < ex.ind) ex.z = no;
+        for (const b of bands) if (b.scope == null && ind < b.ind) b.scope = no;
+        for (let k = openBands.length - 1; k >= 0; k--)
+          if (openBands[k].auto != null && ind < openBands[k].auto) {
+            openBands[k].end = no;
+            openBands.splice(k, 1);
+          }
+        lines.push({ no, indent: ind, text, group: groupOfLine });
       });
     // notes belong to the nearest line above with less indentation; entries to the next line at the same indentation
     {
@@ -872,14 +929,50 @@ const Simple = (() => {
       bands: [],
       frames: {}
     };
+    // a section written inside a branch (indented more than the chart's first level) covers that branch only; one written
+    // with "section all:" covers everything up to its end, as before. Sections with the same name are one section.
+    const minInd = Math.min(...lines.map(L => L.indent)),
+      exOut = (b, n) => b.ex.some(e => n.line > e.a && (e.z == null || n.line < e.z)),
+      parts = new Map();
     for (const b of bands) {
       // started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
-      // ended a comment with the next "section:" – point that out)
-      const outer = b.inside.find(o => o.end == null);
+      // ended a comment with the next "section:" – point that out). Not when this line lies outside that comment: in a
+      // sub-branch left out of it, or past the end of the branch it was opened in.
+      const outer = b.inside.find(
+        o =>
+          o.end == null &&
+          !(o.ind > minInd && !o.all && o.scope != null && o.scope <= b.line) &&
+          !o.ex.some(e => b.line > e.a && (e.z == null || b.line < e.z))
+      );
       if (outer) issues.push({ level: 'warn', code: 'sectionOverlap', line: b.line, x: outer.text, s: b.text });
-      const ids = nodes.filter(n => n.line > b.line && (b.end == null || n.line < b.end)).map(n => n.id);
-      if (!ids.length) issues.push({ level: 'warn', code: 'sectionEmpty', line: b.line, x: b.text });
-      else levels.bands.push([b.text, ids]);
+      b.branch = b.ind > minInd && !b.all;
+      const stop = b.branch && b.scope != null && (b.end == null || b.scope < b.end) ? b.scope : b.end;
+      const ids = nodes.filter(n => n.line > b.line && (stop == null || n.line < stop) && !exOut(b, n)).map(n => n.id);
+      if (!ids.length) {
+        issues.push({ level: 'warn', code: 'sectionEmpty', line: b.line, x: b.text });
+        continue;
+      }
+      const k = norm(b.text);
+      if (!parts.has(k)) parts.set(k, []);
+      parts.get(k).push({ b, ids });
+    }
+    for (const ps of parts.values()) {
+      const have = new Set(ps.flatMap(p => p.ids)),
+        ids = nodes.filter(n => have.has(n.id)).map(n => n.id);
+      // across the whole chart (as before 3.3): a section outside the branches, or "section all:", with nothing left out
+      if (ps.every(p => !p.b.ex.length && (p.b.all || (ps.length === 1 && !p.b.branch))))
+        levels.bands.push([ps[0].b.text, ids]);
+      else {
+        // around its own blocks; the blocks written between them that are not in it are left out (holes, notches)
+        const ls = nodes.filter(n => have.has(n.id)).map(n => n.line),
+          lo = Math.min(...ls),
+          hi = Math.max(...ls);
+        levels.bands.push([
+          ps[0].b.text,
+          ids,
+          nodes.filter(n => !have.has(n.id) && n.line > lo && n.line < hi).map(n => n.id)
+        ]);
+      }
     }
     for (const id of Object.keys(expand)) {
       const sub = expand[id];

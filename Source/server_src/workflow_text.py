@@ -55,8 +55,9 @@ ENTRY_RE = re.compile(r"^(?:in|entry|כניסה)" + S + r"*:" + S + r"*(.+)$", r
 ENTRY_JUMP_RE = re.compile(r"^(.+?)" + S + r"*:" + S + r"*(.+)$")
 SKIP_RE = re.compile(r"^(?:\.\.\.|…)(?:" + S + r"*([0-9]{1,2}))?$")                      # "..." = one empty level, "... 3" = three
 PAR_RE = re.compile(r"^(?:parallel|במקביל)" + S + r"*:" + S + r"*$", re.I)                    # "parallel:" = the indented paths below run side by side
-BAND_RE = re.compile(r"^(?:section|קטע)" + S + r"*:" + S + r"*(.*)$", re.I)                  # "section: text" = comment over the levels below
+BAND_RE = re.compile(r"^(?:section|קטע)(" + S + r"+(?:all|לרוחב))?" + S + r"*:" + S + r"*(.*)$", re.I)   # "section: text" = comment over the levels below
 BAND_END = ["", "end", "סוף", "סיום"]
+BAND_NO = re.compile(r"^(?:no|ללא)(?:" + S + r"+(.+))?$", re.I)                                      # "section: no Name" = this sub-branch is not in Name
 NOTE_MARK = "\u2063"
 # "sub: First check = Check stock": this use of the sub-flow has its own name (see subRef() in simple.js – same rules)
 OWN_RE = re.compile(r"^([^@=][^=]*?)" + S + r"*=" + S + r"*((?![=>]|" + S + r").*)$")
@@ -93,6 +94,8 @@ MESSAGES = {
     "sectionNoStart": "Line {n}: “section: end” closes nothing – there is no open comment above it.",
     "sectionEndNotFound": "Line {n}: there is no open comment called “{x}” to end here.",
     "sectionOverlap": "Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.",
+    "sectionNoOpen": "Line {n}: “section: no” leaves this branch out of nothing – there is no open section above it.",
+    "sectionNoNotFound": "Line {n}: there is no open section called “{x}”, so this line starts a section of its own.",
 }
 NO_SUGGEST = {"sectionOverlap", "subOwnTaken", "jumpAmbiguous", "subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
 
@@ -238,6 +241,8 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     bands: list[dict] = []
     group_of_line = None
     open_bands: list[dict] = []   # comment bands still open (several may overlap)
+    last_no = None                # the "section: no ..." line just above (a section opened right after it replaces that one there)
+    excls: list[dict] = []        # "section: no ...": {band, a: its line, ind: its indentation, z: the line that ends the sub-branch}
 
     # ---- 1. tokenize ----
     lines: list[dict] = []
@@ -254,10 +259,34 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             continue
         if not text or text.startswith("//"):
             continue
+        ind = _u16len(expanded) - _u16len(jtrim_start(expanded))
         bm = BAND_RE.match(text)
         if bm:
-            body = jtrim(bm.group(1))
+            body = jtrim(bm.group(2))
+            all_ = bool(bm.group(1))
+            no1 = last_no
+            last_no = None
             by_name = re.match(r"^(?:end|סוף|סיום)" + S + r"+(.+)$", body, re.I)
+            by_no = None if all_ else BAND_NO.match(body)
+            if by_no:
+                # "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
+                # Name. Only a section that is open and whose branch is still running counts, and only by its exact name;
+                # otherwise the line opens a section with that whole text, as before 3.3 ("No signal", "ללא רשת")
+                live = [b for b in open_bands if b["all"] or b["scope"] is None]
+                name = jtrim(by_no.group(1) or "")
+                keys = [norm(b["text"]) for b in live]
+                k = (len(keys) - 1 - keys[::-1].index(norm(name)) if norm(name) in keys else -1) if name else len(live) - 1
+                if k >= 0:
+                    ex = {"band": live[k], "a": no, "ind": ind, "z": None}
+                    live[k]["ex"].append(ex); excls.append(ex); last_no = ex
+                    continue
+                if not name:
+                    issues.append({"level": "warn", "code": "sectionNoOpen", "line": no})
+                    continue
+                sug = best_name(name, [b["text"] for b in live])
+                # a near miss of an open section's name: a section of its own, with a "did you mean section: no ..."
+                if sug:
+                    issues.append({"level": "warn", "code": "sectionNoNotFound", "line": no, "x": name, "s": sug})
             if norm(body) in BAND_END:
                 # "section: end" closes the comment opened last
                 if open_bands:
@@ -278,7 +307,9 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                     issues.append({"level": "warn", "code": "sectionEndNotFound", "line": no, "x": name, "s": sug})
                     continue
             # a new comment; those already open stay open, so comments can overlap or sit one inside another
-            band = {"text": body, "line": no, "end": None, "inside": list(open_bands)}
+            # Right after "section: no X" it takes X's place in that sub-branch and ends by itself where the sub-branch ends.
+            band = {"text": body, "line": no, "end": None, "inside": list(open_bands), "ind": ind, "all": all_, "ex": [], "scope": None,
+                    "auto": no1["ind"] if no1 else None}
             open_bands.append(band); bands.append(band)
             continue
         if text.startswith("#"):
@@ -289,7 +320,20 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             else:
                 group_of_line = None
             continue
-        lines.append({"no": no, "indent": _u16len(expanded) - _u16len(jtrim_start(expanded)), "text": text, "group": group_of_line})
+        # a line with less indentation ends the sub-branch of a "section: no", of a section opened in a branch, and
+        # of a section that took another one's place
+        last_no = None
+        for ex in excls:
+            if ex["z"] is None and ind < ex["ind"]:
+                ex["z"] = no
+        for b in bands:
+            if b["scope"] is None and ind < b["ind"]:
+                b["scope"] = no
+        for k in range(len(open_bands) - 1, -1, -1):
+            if open_bands[k]["auto"] is not None and ind < open_bands[k]["auto"]:
+                open_bands[k]["end"] = no
+                del open_bands[k]
+        lines.append({"no": no, "indent": ind, "text": text, "group": group_of_line})
     # notes belong to the nearest line above with less indentation; entries to the next line at the same indentation
     kept: list[dict] = []
     pend: list[dict] = []
@@ -696,17 +740,40 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     # what the level layout needs: blocks (group, empty levels before), arrows, groups (lanes), comment bands
     levels = {"nodes": [[n["id"], (id_prefix + n["group"]["id"]) if n["group"] else "", n.get("minLevel") or 0] for n in nodes], "edges": lv_edges,
               "groups": [[id_prefix + g["id"], g["name"]] for g in groups if any(n["group"] is g for n in nodes)], "bands": [], "frames": {}}
+    # a section written inside a branch (indented more than the chart's first level) covers that branch only; one written
+    # with "section all:" covers everything up to its end, as before. Sections with the same name are one section.
+    min_ind = min(L["indent"] for L in lines)
+
+    def ex_out(b, n):
+        return any(n["line"] > e["a"] and (e["z"] is None or n["line"] < e["z"]) for e in b["ex"])
+    parts: dict = {}
     for b in bands:
         # started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
-        # ended a comment with the next "section:" - point that out)
-        outer = next((o for o in b["inside"] if o["end"] is None), None)
+        # ended a comment with the next "section:" - point that out). Not when this line lies outside that comment: in a
+        # sub-branch left out of it, or past the end of the branch it was opened in.
+        outer = next((o for o in b["inside"] if o["end"] is None
+                      and not (o["ind"] > min_ind and not o["all"] and o["scope"] is not None and o["scope"] <= b["line"])
+                      and not any(b["line"] > e["a"] and (e["z"] is None or b["line"] < e["z"]) for e in o["ex"])), None)
         if outer:
             issues.append({"level": "warn", "code": "sectionOverlap", "line": b["line"], "x": outer["text"], "s": b["text"]})
-        ids = [n["id"] for n in nodes if n["line"] > b["line"] and (b["end"] is None or n["line"] < b["end"])]
+        b["branch"] = b["ind"] > min_ind and not b["all"]
+        stop = b["scope"] if b["branch"] and b["scope"] is not None and (b["end"] is None or b["scope"] < b["end"]) else b["end"]
+        ids = [n["id"] for n in nodes if n["line"] > b["line"] and (stop is None or n["line"] < stop) and not ex_out(b, n)]
         if not ids:
             issues.append({"level": "warn", "code": "sectionEmpty", "line": b["line"], "x": b["text"]})
+            continue
+        parts.setdefault(norm(b["text"]), []).append({"b": b, "ids": ids})
+    for ps in parts.values():
+        have = {i for p in ps for i in p["ids"]}
+        ids = [n["id"] for n in nodes if n["id"] in have]
+        # across the whole chart (as before 3.3): a section outside the branches, or "section all:", with nothing left out
+        if all(not p["b"]["ex"] and (p["b"]["all"] or (len(ps) == 1 and not p["b"]["branch"])) for p in ps):
+            levels["bands"].append([ps[0]["b"]["text"], ids])
         else:
-            levels["bands"].append([b["text"], ids])
+            # around its own blocks; the blocks written between them that are not in it are left out (holes, notches)
+            ls = [n["line"] for n in nodes if n["id"] in have]
+            lo, hi = min(ls), max(ls)
+            levels["bands"].append([ps[0]["b"]["text"], ids, [n["id"] for n in nodes if n["id"] not in have and lo < n["line"] < hi]])
     return {"ok": not any(i["level"] == "error" for i in issues), "code": "\n".join(out), "layoutCode": "\n".join(layout), "loops": loops, "levels": levels,
             "rtl": bool(rtl), "issues": issues, "nodes": nodes, "edges": edges, "blocks": blocks, "ends": ends, "entries": entry_list, "linked": linked,
             "lineOf": {n["id"]: n["line"] for n in nodes}, "notesOf": {n["id"]: n["notes"] for n in nodes if n["notes"]},
