@@ -55,12 +55,14 @@ ENTRY_RE = re.compile(r"^(?:in|entry|כניסה)" + S + r"*:" + S + r"*(.+)$", r
 ENTRY_JUMP_RE = re.compile(r"^(.+?)" + S + r"*:" + S + r"*(.+)$")
 SKIP_RE = re.compile(r"^(?:\.\.\.|…)(?:" + S + r"*([0-9]{1,2}))?$")                      # "..." = one empty level, "... 3" = three
 PAR_RE = re.compile(r"^(?:parallel|במקביל)" + S + r"*:" + S + r"*$", re.I)                    # "parallel:" = the indented paths below run side by side
-BAND_RE = re.compile(r"^(?:section|קטע)" + S + r"*:" + S + r"*(.*)$", re.I)                  # "section: text" = comment over the levels below
+BAND_RE = re.compile(r"^(?:section|קטע)(" + S + r"+(?:all|לרוחב))?" + S + r"*:" + S + r"*(.*)$", re.I)   # "section: text" = comment over the levels below
 BAND_END = ["", "end", "סוף", "סיום"]
+BAND_NO = re.compile(r"^(?:no|ללא)(?:" + S + r"+(.+))?$", re.I)                                      # "section: no Name" = this sub-branch is not in Name
 NOTE_MARK = "\u2063"
 # "sub: First check = Check stock": this use of the sub-flow has its own name (see subRef() in simple.js – same rules)
 OWN_RE = re.compile(r"^([^@=][^=]*?)" + S + r"*=" + S + r"*((?![=>]|" + S + r").*)$")
 DEPTH_DEFAULT, DEPTH_CEILING = 5, 20
+INF = float("inf")
 
 MESSAGES = {
     "jumpNotFound": "Line {n}: there is no step called “{x}” to go back to.",
@@ -93,6 +95,8 @@ MESSAGES = {
     "sectionNoStart": "Line {n}: “section: end” closes nothing – there is no open comment above it.",
     "sectionEndNotFound": "Line {n}: there is no open comment called “{x}” to end here.",
     "sectionOverlap": "Line {n}: the comment “{x}” is still open, so “{s}” overlaps it. If “{x}” should end here, write “section: end” above this line.",
+    "sectionNoOpen": "Line {n}: “section: no” leaves this branch out of nothing – there is no open section above it.",
+    "sectionNoNotFound": "Line {n}: there is no open section called “{x}”, so this line starts a section of its own.",
 }
 NO_SUGGEST = {"sectionOverlap", "subOwnTaken", "jumpAmbiguous", "subNeedsAnswers", "subExitMissing", "subSingleExit", "subCycle", "subTooDeep", "subDepthRaised"}
 
@@ -237,27 +241,63 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     groups: list[dict] = []
     bands: list[dict] = []
     group_of_line = None
-    open_bands: list[dict] = []   # comment bands still open (several may overlap)
+    events: list[dict] = []   # section lines and block lines in writing order (sections are read after the blocks are built)
+    spans: list[dict] = []    # the branches of every question / tree / parallel: {d: its key, a: first line, z: line after it}
 
-    # ---- 1. tokenize ----
-    lines: list[dict] = []
-    section = None
-    for i, raw in enumerate(re.sub(r"\r\n?", "\n", str(src or "")).split("\n")):
-        no = i + 1
-        expanded = raw.replace("\t", "    ")
-        text = jtrim(expanded)
-        sh = SECTION_RE.match(text)
-        if sh:
-            section = jtrim(sh.group(1)); group_of_line = None
-            continue
-        if section != only:
-            continue
-        if not text or text.startswith("//"):
-            continue
-        bm = BAND_RE.match(text)
-        if bm:
-            body = jtrim(bm.group(1))
+    def sibling(x, y) -> bool:
+        """two lines in different branches of one question (or tree, parallel): a section opened in one branch never
+        takes blocks of the other"""
+        return any(s["a"] <= x < s["z"] and not (s["a"] <= y < s["z"]) and any(t["d"] == s["d"] and t["a"] <= y < t["z"] for t in spans) for s in spans)
+
+    def read_bands() -> list[dict]:
+        """Read the section lines: bands (opened / ended), "section: no ..." exclusions, warnings (put first, where they
+        were found before 3.0.1)."""
+        issues: list[dict] = []
+        open_bands: list[dict] = []   # comment bands still open (several may overlap)
+        excls: list[dict] = []        # "section: no ...": {band, a: its line, ind: its indentation, z: the line that ends the sub-branch}
+        last_no = None                # the "section: no ..." line just above (a section opened right after it replaces that one there)
+        for ev in events:
+            no, ind = ev["no"], ev["ind"]
+            at = INF if ev.get("at") is None else ev["at"]
+            if ev.get("line"):
+                # a line with less indentation ends the sub-branch of a "section: no", and a section that took another
+                # one's place
+                last_no = None
+                for ex in excls:
+                    if ex["z"] is None and ind < ex["ind"]:
+                        ex["z"] = no
+                for k in range(len(open_bands) - 1, -1, -1):
+                    if open_bands[k]["auto"] is not None and ind < open_bands[k]["auto"]:
+                        open_bands[k]["end"] = no
+                        del open_bands[k]
+                continue
+            body = ev["body"]
+            all_ = ev["all"]
+            no1 = last_no
+            last_no = None
             by_name = re.match(r"^(?:end|סוף|סיום)" + S + r"+(.+)$", body, re.I)
+            by_no = None if all_ else BAND_NO.match(body)
+            if by_no:
+                # "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
+                # Name. Only a section that is still open (and not one of another branch) counts, and only by its exact name;
+                # otherwise the line opens a section with that whole text, as before 3.0.1 ("No signal", "ללא רשת")
+                live = [b for b in open_bands if b["all"] or not sibling(b["at"], at)]
+                name = jtrim(by_no.group(1) or "")
+                keys = [norm(b["text"]) for b in live]
+                k = (len(keys) - 1 - keys[::-1].index(norm(name)) if norm(name) in keys else -1) if name else len(live) - 1
+                if k >= 0:
+                    ex = {"band": live[k], "a": no, "ind": ind, "z": None}
+                    live[k]["ex"].append(ex); excls.append(ex); last_no = ex
+                    continue
+                # nothing open here - or the section named is open but was opened in another branch of this question, so
+                # this branch is not in it anyway
+                if not name or any(norm(b["text"]) == norm(name) for b in open_bands):
+                    issues.append({"level": "warn", "code": "sectionNoOpen", "line": no})
+                    continue
+                sug = best_name(name, [b["text"] for b in live])
+                # a near miss of an open section's name: a section of its own, with a "did you mean section: no ..."
+                if sug:
+                    issues.append({"level": "warn", "code": "sectionNoNotFound", "line": no, "x": name, "s": sug})
             if norm(body) in BAND_END:
                 # "section: end" closes the comment opened last
                 if open_bands:
@@ -278,8 +318,32 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                     issues.append({"level": "warn", "code": "sectionEndNotFound", "line": no, "x": name, "s": sug})
                     continue
             # a new comment; those already open stay open, so comments can overlap or sit one inside another
-            band = {"text": body, "line": no, "end": None, "inside": list(open_bands)}
+            # Right after "section: no X" it takes X's place in that sub-branch and ends by itself where the sub-branch ends.
+            band = {"text": body, "line": no, "at": at, "end": None, "inside": list(open_bands), "ind": ind, "all": all_, "ex": [],
+                    "auto": no1["ind"] if no1 else None}
             open_bands.append(band); bands.append(band)
+        return issues
+
+    # ---- 1. tokenize ----
+    lines: list[dict] = []
+    section = None
+    for i, raw in enumerate(re.sub(r"\r\n?", "\n", str(src or "")).split("\n")):
+        no = i + 1
+        expanded = raw.replace("\t", "    ")
+        text = jtrim(expanded)
+        sh = SECTION_RE.match(text)
+        if sh:
+            section = jtrim(sh.group(1)); group_of_line = None
+            continue
+        if section != only:
+            continue
+        if not text or text.startswith("//"):
+            continue
+        ind = _u16len(expanded) - _u16len(jtrim_start(expanded))
+        bm = BAND_RE.match(text)
+        if bm:
+            # section lines are read after the blocks are built (see read_bands): which branch a line is in decides
+            events.append({"no": no, "ind": ind, "body": jtrim(bm.group(2)), "all": bool(bm.group(1))})
             continue
         if text.startswith("#"):
             name = jtrim(re.sub(r"^#+" + S + "*", "", text, count=1))
@@ -289,7 +353,13 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             else:
                 group_of_line = None
             continue
-        lines.append({"no": no, "indent": _u16len(expanded) - _u16len(jtrim_start(expanded)), "text": text, "group": group_of_line})
+        # a section line counts as part of the branch of the block line that follows it
+        for ev in reversed(events):
+            if ev.get("line") or ev.get("at") is not None:
+                break
+            ev["at"] = no
+        events.append({"no": no, "ind": ind, "line": True})
+        lines.append({"no": no, "indent": ind, "text": text, "group": group_of_line})
     # notes belong to the nearest line above with less indentation; entries to the next line at the same indentation
     kept: list[dict] = []
     pend: list[dict] = []
@@ -319,6 +389,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
         issues.append({"level": "warn", "code": "entryNoStep", "line": pe["line"], "x": pe["name"]})
     lines = kept
     if not lines:
+        issues[:0] = read_bands()
         return {"ok": False, "empty": True, "entries": [], "notesOf": {}, "code": "", "layoutCode": "", "loops": [], "levels": {"nodes": [], "edges": [], "groups": [], "bands": [], "frames": {}}, "issues": issues + [{"level": "info", "code": "empty", "line": 0}],
                 "nodes": nodes, "edges": edges, "blocks": [], "ends": [], "lineOf": {}, "stepNames": []}
 
@@ -349,15 +420,18 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 return [{**item, "tree": True, "branches": parse_tree(c_from, c_to)}]
         return [item, *parse_seq(c_from, c_to)] if c_from < c_to else [item]
 
+    def line_at(k: int):   # the lines a branch takes: from its first line to the next branch (or the line after them)
+        return lines[k]["no"] if k < len(lines) else INF
+
     def parse_tree(frm: int, to: int) -> list[dict]:
         out, i = [], frm
         while i < to:
             L, j = lines[i], child_end(i, to)
             b = branch_label(L["text"])
             if b:
-                out.append({"label": b["label"], "line": L["no"], "items": make_items(b["rest"], L, i + 1, j, False) if b["rest"] else parse_seq(i + 1, j)})
+                out.append({"label": b["label"], "line": L["no"], "a": L["no"], "z": line_at(j), "items": make_items(b["rest"], L, i + 1, j, False) if b["rest"] else parse_seq(i + 1, j)})
             else:
-                out.append({"label": "", "line": L["no"], "items": make_items(L["text"], L, i + 1, j)})
+                out.append({"label": "", "line": L["no"], "a": L["no"], "z": line_at(j), "items": make_items(L["text"], L, i + 1, j)})
             i = j
         return out
 
@@ -375,14 +449,15 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
             L, j = lines[i], child_end(i, to)
             b = branch_label(L["text"])
             if b:
-                out.append({"label": b["label"], "line": L["no"], "items": make_items(b["rest"], L, i + 1, j, False) if b["rest"] else parse_seq(i + 1, j)})
+                out.append({"label": b["label"], "line": L["no"], "a": L["no"], "z": line_at(j), "items": make_items(b["rest"], L, i + 1, j, False) if b["rest"] else parse_seq(i + 1, j)})
             else:
                 items = make_items(L["text"], L, i + 1, j)
                 last = out[-1] if out else None
                 if last and last.get("unlabeled"):
                     last["items"].extend(items)
+                    last["z"] = line_at(j)
                 else:
-                    out.append({"label": "", "unlabeled": True, "line": L["no"], "items": items})
+                    out.append({"label": "", "unlabeled": True, "line": L["no"], "a": L["no"], "z": line_at(j), "items": items})
             i = j
         if not out:
             issues.append({"level": "warn", "code": "noBranches", "line": dec_line["no"], "x": dec_line["text"]})
@@ -435,6 +510,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 it["_gap"] = gap0; it["_par"] = bool(par); it["_first"] = bool(it.get("_first")) or bool(par); gap0 = 0; par = False
             if it["type"] == "parallel":
                 exits: list[dict] = []
+                spans.extend({"d": "p" + str(it["line"]), "a": br["a"], "z": br["z"]} for br in it["branches"])
                 for br in (list(reversed(it["branches"])) if rtl else it["branches"]):
                     ins = [{**e, "label": br["label"] or e.get("label") or ""} for e in entries]
                     if not br["items"]:
@@ -457,6 +533,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
                 if not it["branches"]:
                     exits.append({"from": dn["id"]})
                 side_only = False
+                spans.extend({"d": dn["id"], "a": br["a"], "z": br["z"]} for br in it["branches"])
                 for br in (list(reversed(it["branches"])) if rtl else it["branches"]):
                     if br["items"] and all(x["type"] == "bidi" for x in br["items"]):   # two-way lines (under a step, or as an answer) are side links, not paths onwards
                         build(br["items"], [{"from": dn["id"], "label": br["label"]}]); side_only = True; continue
@@ -474,6 +551,7 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     if tree:
         tree[0]["_first"] = True
     build(tree, [])
+    issues[:0] = read_bands()
     for L in lines:
         if not L.get("_used"):
             if L.get("notes"):
@@ -696,17 +774,41 @@ def compile_workflow(src: str, dir: str = "TD", rtl: bool = False, wrap_at: int 
     # what the level layout needs: blocks (group, empty levels before), arrows, groups (lanes), comment bands
     levels = {"nodes": [[n["id"], (id_prefix + n["group"]["id"]) if n["group"] else "", n.get("minLevel") or 0] for n in nodes], "edges": lv_edges,
               "groups": [[id_prefix + g["id"], g["name"]] for g in groups if any(n["group"] is g for n in nodes)], "bands": [], "frames": {}}
+    # a section written inside a branch (indented more than the chart's first level) never covers the other branches of
+    # that question; one written with "section all:" covers everything up to its end, as before. Sections with the same name are one section.
+    min_ind = min(L["indent"] for L in lines)
+
+    def ex_out(b, n):
+        return any(n["line"] > e["a"] and (e["z"] is None or n["line"] < e["z"]) for e in b["ex"])
+    parts: dict = {}
     for b in bands:
         # started while an earlier comment that is never closed is still open: they overlap (charts written before 3.0
-        # ended a comment with the next "section:" - point that out)
-        outer = next((o for o in b["inside"] if o["end"] is None), None)
+        # ended a comment with the next "section:" - point that out). Not when this line lies outside that comment: in a
+        # sub-branch left out of it, or past the end of the branch it was opened in.
+        outer = next((o for o in b["inside"] if o["end"] is None
+                      and not (o["ind"] > min_ind and not o["all"] and sibling(o["at"], b["at"]))
+                      and not any(b["line"] > e["a"] and (e["z"] is None or b["line"] < e["z"]) for e in o["ex"])), None)
         if outer:
             issues.append({"level": "warn", "code": "sectionOverlap", "line": b["line"], "x": outer["text"], "s": b["text"]})
-        ids = [n["id"] for n in nodes if n["line"] > b["line"] and (b["end"] is None or n["line"] < b["end"])]
+        b["branch"] = b["ind"] > min_ind and not b["all"]
+        # opened in a branch: up to its end (or the end of the chart), never in the other branches of that question
+        ids = [n["id"] for n in nodes if n["line"] > b["line"] and (b["end"] is None or n["line"] < b["end"]) and not ex_out(b, n)
+               and not (b["branch"] and sibling(b["at"], n["line"]))]
         if not ids:
             issues.append({"level": "warn", "code": "sectionEmpty", "line": b["line"], "x": b["text"]})
+            continue
+        parts.setdefault(norm(b["text"]), []).append({"b": b, "ids": ids})
+    for ps in parts.values():
+        have = {i for p in ps for i in p["ids"]}
+        ids = [n["id"] for n in nodes if n["id"] in have]
+        # across the whole chart (as before 3.0.1): a section outside the branches, or "section all:", with nothing left out
+        if all(not p["b"]["ex"] and (p["b"]["all"] or (len(ps) == 1 and not p["b"]["branch"])) for p in ps):
+            levels["bands"].append([ps[0]["b"]["text"], ids])
         else:
-            levels["bands"].append([b["text"], ids])
+            # around its own blocks; the blocks written between them that are not in it are left out (holes, notches)
+            ls = [n["line"] for n in nodes if n["id"] in have]
+            lo, hi = min(ls), max(ls)
+            levels["bands"].append([ps[0]["b"]["text"], ids, [n["id"] for n in nodes if n["id"] not in have and lo < n["line"] < hi]])
     return {"ok": not any(i["level"] == "error" for i in issues), "code": "\n".join(out), "layoutCode": "\n".join(layout), "loops": loops, "levels": levels,
             "rtl": bool(rtl), "issues": issues, "nodes": nodes, "edges": edges, "blocks": blocks, "ends": ends, "entries": entry_list, "linked": linked,
             "lineOf": {n["id"]: n["line"] for n in nodes}, "notesOf": {n["id"]: n["notes"] for n in nodes if n["notes"]},

@@ -112,7 +112,7 @@ const App = {
   dropBandText(B, e) {
     const el = B.el,
       band = el.closest('g.fc-band'),
-      r = band && band.querySelector('rect');
+      r = band && band.querySelector('.fc-band-shape');
     let mode = null;
     if (r && Math.hypot(e.clientX - B.x, e.clientY - B.y) >= 5) {
       const R = r.getBoundingClientRect(),
@@ -133,7 +133,10 @@ const App = {
       Model.sync();
       Render.run();
       UI.toast(t({ above: 'bandAbove', inside: 'bandInside', left: 'bandSide', right: 'bandSide' }[mode]));
-    } else el.removeAttribute('transform'); // back to its place
+    } else {
+      el.removeAttribute('transform'); // back to its place
+      if (B.chip) B.chip.removeAttribute('transform');
+    }
   },
   syncNotesBtn() {
     const b = $('notesBtn');
@@ -413,6 +416,16 @@ const App = {
             '„קטע: סוף שם” מסיים את הקטע הזה; האחרים נשארים פתוחים',
             'קטע: אתרנט\nהתחברות\nקטע: מוצפן\nשליחה\nקטע: סוף אתרנט'
           ],
+          [
+            'קטע בתוך ענף',
+            'לא לוקח בלוקים של הענפים האחרים; „קטע לרוחב:” – לרוחב כל התרשים; קטעים עם אותו שם הם קטע אחד',
+            '  אתר:\n    קטע: אינטרנט\n    בדיקת עגלה'
+          ],
+          [
+            'ענף מחוץ לקטע',
+            '„קטע: ללא שם” – תת-הענף הזה לא בקטע; „קטע: משרד” מיד אחריו – בקטע אחר',
+            '      שובר:\n        קטע: ללא אינטרנט\n        קטע: משרד'
+          ],
           ['טקסט על חץ חזרה', '„תווית:” לפני החזרה', '  תעשה C\n  חזור: -> תעשה B'],
           [
             'חץ דו-כיווני',
@@ -469,6 +482,16 @@ const App = {
             '"section: end Name" ends that one; the others stay open',
             'section: Ethernet\nConnect\nsection: Encrypted\nSend\nsection: end Ethernet'
           ],
+          [
+            'Section inside a branch',
+            'never takes the other branches; "section all:" goes across the chart; one name = one section',
+            '  Online:\n    section: Web\n    Check cart'
+          ],
+          [
+            'Branch left out',
+            '"section: no Name" – this sub-branch is not in it; "section: Office" right after – in another one',
+            '      Voucher:\n        section: no Web\n        section: Office'
+          ],
           ['Text on a go-to arrow', '"label:" in front of the go-to', '  Do C\n  Back: → Do B'],
           [
             'Two-way arrow',
@@ -522,14 +545,18 @@ const App = {
     $('canvasViewport').className = 'bg-' + S.doc.bg;
     if (!S.review) this.saveNow(true);
     Live.metaChanged();
+    let drawn = false;
     if (S.doc.bg === 'light' && S.doc.theme === 'dark') {
       $('themeSelect').value = 'default';
       this.setTheme('default');
+      drawn = true;
     }
     if (S.doc.bg === 'dark' && (S.doc.theme === 'default' || S.doc.theme === 'neutral' || S.doc.theme === 'forest')) {
       $('themeSelect').value = 'dark';
       this.setTheme('dark');
+      drawn = true;
     }
+    if (!drawn && Model.isSimple(S.doc)) Render.run(); // section, label and line colours follow the background
   },
   setAutoRender(v) {
     S.autoRender = v;
