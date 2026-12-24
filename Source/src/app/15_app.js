@@ -418,7 +418,7 @@ const App = {
           ],
           [
             'קטע בתוך ענף',
-            'חל רק על הענף; „קטע לרוחב:” – לרוחב כל התרשים; קטעים עם אותו שם הם קטע אחד',
+            'לא לוקח בלוקים של הענפים האחרים; „קטע לרוחב:” – לרוחב כל התרשים; קטעים עם אותו שם הם קטע אחד',
             '  אתר:\n    קטע: אינטרנט\n    בדיקת עגלה'
           ],
           [
@@ -484,7 +484,7 @@ const App = {
           ],
           [
             'Section inside a branch',
-            'covers that branch only; "section all:" goes across the chart; one name = one section',
+            'never takes the other branches; "section all:" goes across the chart; one name = one section',
             '  Online:\n    section: Web\n    Check cart'
           ],
           [
