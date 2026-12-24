@@ -74,7 +74,7 @@ APP = "FlowChartCreation"
 #   agents     agent_key  agent_reason  agent_rate  agent_forbidden  agent_mermaid  text_errors ("problems")
 #   network    port_busy  network_failed     (network_error_code in /api/status)
 #   problems   (files in the library) empty  encoding  format  backup  big  unreadable  link  old_damaged  old_damaged_restored
-VERSION = "3.1.0"
+VERSION = "3.2.1"
 HERE = Path(__file__).resolve().parent
 HTML_FILE = HERE / "FlowChartCreation.html"
 MAX_BODY = 1_000_000          # bytes per request

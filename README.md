@@ -1,48 +1,64 @@
-# FlowChartCreation 3.0.0 – user guide
+# FlowChartCreation 3.2.1 – user guide
 
-Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file**: no installation and no internet needed.
+Workflow diagrams from plain text, in **Hebrew and English**. You write the process one step per line, and the diagram draws itself. Everything — the diagram engine (Mermaid 10.9.3) and the PDF library (jsPDF 2.5.2) — is inside **one HTML file** and works without internet. A small local server (Python, see below) keeps your charts as files.
 
-You can also read this guide inside the app: the **📖 Guides** button at the top. It follows the app's language. עברית: [README_HE.md](README_HE.md).
+You can also read this guide inside the app: **Help (?)** → *Open the full guide*. It follows the app's language. עברית: [README_HE.md](README_HE.md).
 
 ---
 
-## 1. Run it on your computer (no installation)
+## 1. Start
 
 1. **Extract the whole ZIP** to a folder (right-click → *Extract All…*). Don't run the files from inside the ZIP.
 2. **Check the files** (optional, 10 seconds): double-click `verify_files.bat` (Mac/Linux: `./verify_files.sh`). Every line should say **OK**.
-3. **Double-click `FlowChartCreation.html`.** It opens in your browser (Chrome or Edge recommended; Firefox works too).
-4. **Write your workflow** in the left panel — the diagram appears on the right. Click **Guide** for a cheat sheet, or pick a ready example under **Templates…**.
-5. Your work is **saved automatically** in this browser (the header shows *Saved hh:mm*). Use **Library** to see all your diagrams, **Save as…** to keep a `.flowchart` file, and **Export** for PNG / PDF / SVG.
+3. **Double-click `start_server.bat`** (Mac/Linux: `./start_server.sh`). The app opens in your browser (Chrome or Edge recommended). No window stays open: an icon next to the clock shows that the server is on.
+   If Python 3.8 or newer is missing, put its installer (`python-3….exe` from <https://www.python.org/downloads/windows/>) in the same folder and start again; the script checks its signature and asks before installing.
+4. The first time, choose **Start with an example**, **Blank chart** or **Bring charts from the old version**.
+5. **Write your steps** on the left, one per line. The chart draws itself on the right. **Help (?)** shows a short guide beside the text.
 
 ![Main window](docs/01_main.png)
 
-> Your library lives in the browser you use. Opening the file directly (`file://…`) and opening it through the server (`http://…`) keep **separate** libraries — use *Library → Backup all* / *Open file* to move diagrams between them or to another computer.
+Every change is **saved automatically** as a readable `.flowchart` file in the `charts` folder; clearing the browser history loses nothing.
+
+> You can still double-click `FlowChartCreation.html` without the server. Charts are then kept **in that browser** – a separate library, without sharing. Use **⋯ → Backup all** there and **⋯ → Import charts…** in the other one to bring them over.
+
+### The screen
+
+| Where | What |
+|---|---|
+| **Top** | chart name (click to rename) · *Saved* · **Library** · **New** · **Save as…** · **Share** · **Server on** · language · **⋯** |
+| **Above the text** | **Step**, **Question**, **Go back to…**, **End**, **More blocks** (note, branches, data, group, sub-flows) · **Help (?)** |
+| **Above the chart** | zoom · **Appearance** · **Export**. *Needs attention* appears here only when something has to be fixed |
+
+- **New:** a blank chart, a chart from a template, or a file. A template always opens as a new chart. For a new chart you choose its name and folder; the folder of the open chart is already selected, and **New folder…** makes another.
+- **Save as…** saves a separate copy (`.flowchart`) to keep or send. The chart in your library stays as it is.
+- **Library:** find a chart by folder or by searching names and text, choose **Local** or **Shared**, and **Open** it. Dragging a chart onto a folder moves it.
+- **⋯:** history, move to a folder (and create folders), duplicate, copy the text or delete **the open chart**; import charts and back up all charts; *Update automatically*; About. Under **Advanced**: Mermaid code and templates, the agents guide, and the self-test.
+- **Appearance:** dark or white, notes, direction of the flow, writing direction, block colours, and more themes and backgrounds.
+- On a **tablet** (through the network) the buttons are larger, and in portrait the text is above the chart.
 
 ## 2. Share on your network for review (view only)
 
-You need **Python 3** once, on the computer that shares (the "host"). The people who review need only a browser.
+The server starts closed: **Server on · Only me**. Nobody else can connect until you open it.
 
-1. **Install Python 3** from <https://www.python.org/downloads/>. In the installer, tick **"Add python.exe to PATH"**, then *Install Now*. (Skip if Python is already installed.)
-2. **Double-click `start_server.bat`** (Mac/Linux: `./start_server.sh`). A black window opens and shows addresses such as
-   `On your network : http://192.168.1.20:8765`. Keep this window open while you share.
-3. **Windows Firewall** may ask whether to allow Python. Tick **Private networks** and click **Allow access**. (Without this, others can't connect.)
-4. Your browser opens the app from the server. Open (or write) your diagram and click **Share** → type your name → **OK**.
-5. The Share window shows two links. **Copy the review link** (`…/?view=…`) and send it (email, Teams, chat) to people **on the same network**.
-6. Reviewers click the link: they see the diagram read-only, and it **updates by itself** every time you click Share again. They can export it or *Copy to my library* to work on their own copy.
-7. **To stop sharing**, close the black server window (or press **Ctrl+C** in it). Shared diagrams stay in the `shared_diagrams` folder for next time.
+1. Open the chart and click **Share**. The menu shows who can see it; opening the menu changes nothing.
+2. Choose **Shared**. Its sub-flows are shared with it. Local charts are never visible to others.
+3. Click **Open the network now** (also in the **Server on** menu). The button turns blue: **Server on · Network open**. Windows Firewall may ask whether to allow Python: tick **Private networks** and click **Allow access**.
+4. Click **Copy view link** and send it to people **on the same network**. If a colleague's computer does not open it, use **Link does not open? All links…** and send the link by number.
+5. Colleagues see the chart read-only, and your changes appear by themselves. They can export it or *Copy to my library*.
+6. **To stop:** choose **Local** for one chart, or close the network in the **Server on** menu. Only the computer that runs the server can do this.
 
-![Share window](docs/02_share.png)
+![Share menu](docs/02_share.png)
 
 ## 3. Edit together (everyone types at the same time)
 
-1. Start the server and click **Share** as in section 2 (steps 1–4).
-2. In the Share window, click **Start editing together**, or copy the **edit-together link** (`…/?live=…`) and send it to your colleagues.
+1. Share the chart and open the network as in section 2.
+2. In the **Share** menu click **Copy edit-together link** and send it, or click **Start editing together**.
 3. Each person who opens the link is asked for their **name** once. A green bar shows who is editing, each with a colour; the line each person is on is marked in that colour in the line numbers.
-4. Everyone types in the same diagram. Changes appear for the others within a moment, and simultaneous typing — even on the same line — is merged without losing anyone's text.
-5. Changes are **saved on the server automatically** (about 1.5 seconds after the last keystroke) and also in each editor's own Library, with History.
+4. Everyone types in the same chart. Changes appear for the others within a moment, and simultaneous typing — even on the same line — is merged without losing anyone's text.
+5. Changes are **saved automatically** (about 1.5 seconds after the last keystroke), with history.
 6. Click **Leave** to stop. If the connection drops, a yellow bar says *reconnecting*; your changes are kept and sent when the connection returns.
 
-Notes: while editing together, switching between simple text and Mermaid code is disabled, and the browser's Undo (Ctrl+Z) only covers your own typing since the last change from someone else. Everyone can also change the diagram name, direction and theme — those changes are shared too.
+Notes: while editing together, switching between simple text and Mermaid code is disabled, and the browser's Undo (Ctrl+Z) only covers your own typing since the last change from someone else. Everyone can also change the chart name, direction and theme — those changes are shared too.
 
 ![Editing together](docs/03_live.png)
 
@@ -63,20 +79,20 @@ Agents can create new diagrams and change the ones they created; changing other 
 1. Start the server (section 2).
 2. On the server computer run `agents.bat add "Planner"` and save the key it prints (e.g. in `planner.key`).
 3. In your agent app's MCP settings, add `fcc_mcp.py` with the server address and the key file (example: `mcp_config_example.json`).
-4. Ask the agent for a workflow. It appears under **Library → Shared on network** with the agent's name.
+4. Ask the agent for a workflow. It appears in the **Library**; its history names the agent.
 5. To let it change an existing diagram: `agents.bat grant "Planner" <diagram-id>`. To see what it did: **History** in the app, or `agents.bat log "Planner"`.
 
-Full instructions: the [agents guide](AGENT_GUIDE.md) (also under **📖 Guides** → *Agents guide*).
+Full instructions: the [agents guide](AGENT_GUIDE.md) (also under **⋯** → *Advanced* → *Agents guide*).
 
 ## 6. Change history (people and agents)
 
-Every change to a shared diagram – publishing, editing together, agent changes, restores – is recorded: who, when, what changed (steps added/removed, exact lines) and, for agents, why. Open it with **History** (Library → *Shared on network*, or the review / editing-together bar). **Restore this version** brings back any earlier version as a new change; nothing is deleted. The server keeps the last 200 versions of each diagram.
+Every change to a shared diagram – publishing, editing together, agent changes, restores – is recorded: who, when, what changed (steps added/removed, exact lines) and, for agents, why. Open it with **⋯ → Chart history** → *Who changed what*, or **History** in the review / editing-together bar. **Restore this version** brings back any earlier version as a new change; nothing is deleted. The server keeps the last 200 versions of each diagram.
 
 ![Change history](docs/04_history.png)
 
 ## 7. Put your name in the About window
 
-The **ⓘ** button (top right) opens *About*: description, version, creator and contact.
+**⋯ → About** opens the *About* window: description, version, creator and contact.
 
 1. Right-click `FlowChartCreation.html` → *Open with* → **Notepad**.
 2. Near the top, find **`ABOUT – EDIT HERE`** and type your details between the quotes:
@@ -92,15 +108,15 @@ The **ⓘ** button (top right) opens *About*: description, version, creator and 
 | `verify_files` says DAMAGED for the HTML after you edited the About block | Expected — run `update_checksums.bat` once after your own edits. |
 | `start_server.bat` says *Python 3 was not found* | Install Python (section 2, step 1) with "Add python.exe to PATH", then close and reopen the window. |
 | "Port 8765 is busy – using 8766" | Another program uses the port. Fine — use the new address shown. Or start with `py server.py --port 9000`. |
-| Colleagues can't open the link | Allow Python in Windows Firewall for **Private** networks (Control Panel → Windows Defender Firewall → *Allow an app*). Make sure you're on the same network and the black window is still open. |
-| The link stopped working the next day | The host's network address can change. Look at the address in the black window and send the new link. |
+| Colleagues can't open the link | Allow Python in Windows Firewall for **Private** networks (Control Panel → Windows Defender Firewall → *Allow an app*). Make sure you're on the same network, the chart is **Shared** and the header says **Network open**. |
+| The link stopped working the next day | The host's network address can change. Copy the link again from the **Share** menu. |
 | An agent gets "no permission" | It may only change diagrams it created. Run `agents.bat grant "Name" <diagram-id>` (or `all`). |
 | An agent gets "unknown or missing agent key" | Check the key file path in the agent app's MCP settings; `agents.bat newkey "Name"` makes a new key. |
-| "unknown host name" | Open the app with the address shown in the server window (an IP address like `http://192.168.1.20:8765`). To use a name instead (e.g. a DNS name or a VPN name), start the server with `py server.py --allow-host thatname`. |
-| "Sharing needs the local server" | You opened the file directly. Open the `http://…` address that the server window shows. |
-| A reviewer sees an old version | Click **Share** again — review links update within 4 seconds. |
+| "unknown host name" | Use the link from **Share** → *Link does not open? All links…* (by number, like `http://192.168.1.20:8765`). To use a name instead (e.g. a DNS name or a VPN name), start the server with `py server.py --allow-host thatname`. |
+| "Sharing needs the local server" | You opened the file directly. Start the app with `start_server.bat`. |
+| A reviewer sees an old version | Check that your header says *Saved*; review links update within 4 seconds. |
 | An export went to Downloads instead of the folder I chose | That folder refused the file (it was open in another program, or blocked by antivirus or cloud sync). The message shows the reason; close the other program or choose another folder. |
-| My diagrams disappeared | You're probably in the other library (file vs. server address, or another browser). Open the other one, or restore a *Backup all* file. |
+| My charts disappeared | You're probably in the other library (file vs. server address, or another browser). Open the other one, or import a *Backup all* file (⋯ → *Import charts…*). |
 
 Server options: `--port 9000` · `--read-only` (view only, no editing or publishing) · `--host 127.0.0.1` (this computer only) · `--data <folder>` · `--allow-host <name>` (an extra name for this computer in links).
 
@@ -151,9 +167,9 @@ Notify customer
 Log the case                      ← all three branches join here
 ```
 
-(Steps written under an answer on the same line – `Yes: Ship` with `Pack`, `Label` indented under it – still run one after another, as before. The **⑂ Branches** button inserts a ready example.)
+(Steps written under an answer on the same line – `Yes: Ship` with `Pack`, `Label` indented under it – still run one after another, as before. **More blocks → Branches** inserts a ready example.)
 
-**Notes inside blocks:** an indented `note:` line under any block (step, question, data, end, sub-flow) adds a line of description inside it, drawn smaller and in italics under the title. Several `note:` lines give several lines; Hebrew: `הערה:`. The **✎ Note** button adds one under the current line.
+**Notes inside blocks:** an indented `note:` line under any block (step, question, data, end, sub-flow) adds a line of description inside it, drawn smaller and in italics under the title. Several `note:` lines give several lines; Hebrew: `הערה:`. **More blocks → Note** adds one under the current line.
 
 ```
 Check stock
@@ -164,11 +180,11 @@ In stock?
   No: Reorder
 ```
 
-The notes button in the diagram toolbar (next to the palette) shows or hides the notes for this chart. When hidden, a block with notes shows a ✎ mark, and hovering over it shows the notes. The choice is saved with the chart, and export follows it. In the Mermaid code, notes are kept as `%% note:` comments.
+**Appearance** → *Notes inside blocks* shows or hides the notes for this chart. When hidden, a block with notes shows a ✎ mark, and hovering over it shows the notes. The choice is saved with the chart, and export follows it. In the Mermaid code, notes are kept as `%% note:` comments.
 
 ![Notes inside blocks, and an entry into a sub-flow](docs/07_notes_entries.png)
 
-**Block colours:** the palette button (🎨) next to *Background* picks a fill and border colour for each type of block – start, step, question, end, data, input/output, sub-flow. Choose **This chart** or **Default for all charts**; a chart uses its own colours, then the default, then the theme. Ready-made sets: *Soft*, *Bold*, *Print*. Text colour is chosen automatically so it stays readable. Colours go with the chart when you share, save or export it (PNG, PDF, SVG and the `.mmd` code). They apply to workflow-text charts; charts written in Mermaid code use `classDef`.
+**Block colours:** **Appearance → Block colours…** picks a fill and border colour for each type of block – start, step, question, end, data, input/output, sub-flow. Choose **This chart** or **Default for all charts**; a chart uses its own colours, then the default, then the theme. Ready-made sets: *Soft*, *Bold*, *Print*. Text colour is chosen automatically so it stays readable. Colours go with the chart when you share, save or export it (PNG, PDF, SVG and the `.mmd` code). They apply to workflow-text charts; charts written in Mermaid code use `classDef`.
 
 ![Block colours, with a tree of branches](docs/06_colours.png)
 
@@ -240,9 +256,9 @@ A chart written before 3.0 that started a new section without ending the previou
 
 ![Layout by levels: parallel starts, lanes, an empty level, side arrows and a section comment](docs/08_levels.png)
 
-**Hebrew:** when most of the text is Hebrew, the editor switches to right-to-left and right-aligned, a left-to-right flow becomes right-to-left, and the first answer is placed on the right. The **⇄ Auto / RTL / LTR** box next to the direction box lets you choose manually.
+**Hebrew:** when most of the text is Hebrew, the editor switches to right-to-left and right-aligned, a left-to-right flow becomes right-to-left, and the first answer is placed on the right. **Appearance → Writing direction** lets you choose manually.
 
-**Helpers:** the buttons above the text insert the right line with the right indentation. **Enter** keeps the indentation (one level deeper after a question); Enter on an empty line steps back. **Click a shape** to find its line. Mistakes are explained in plain words with a "did you mean…" suggestion. The `</>` button shows the generated Mermaid code (advanced).
+**Helpers:** the buttons above the text insert the right line with the right indentation. **Enter** keeps the indentation (one level deeper after a question); Enter on an empty line steps back. **Click a shape** to find its line. Mistakes are explained in plain words with a "did you mean…" suggestion. **⋯ → Advanced → Mermaid code** shows the generated code.
 
 ## Sub-flows (a block with its own inner flow)
 
@@ -275,7 +291,7 @@ Wait for supplier
 | **Local** | `sub: Name` + a `== Name ==` section | inside this chart only |
 | **Shared** | `sub: @Name` | a separate chart that other charts can reuse (in your library, and on the server when you share) |
 
-**Creating:** the **⊕ Sub-flow ▾** button above the text: *New sub-flow*, *Extract selected lines into a sub-flow* (select the steps first) and *Link a shared sub-flow*. Each asks whether to save it as local or shared.
+**Creating:** the **More blocks** menu above the text: *New sub-flow*, *Extract selected lines into a sub-flow* (select the steps first) and *Link a shared sub-flow*. Each asks whether to save it as local or shared.
 
 **How a sub-flow connects:** its **first step** is where the flow enters; its **end: lines** are the exits. With one exit the main flow simply continues; with several exits the block works like a question – write one answer under it for each exit (the names must match). Arrows never jump between levels.
 
@@ -322,7 +338,7 @@ Count
 - **Click** a block for *Open* / *Expand here* / *Rename this block* – *Expand here* shows the inner flow in place, inside a frame (click the frame title area to collapse).
 - When editing together, everyone navigates on their own.
 
-**Depth:** sub-flows inside sub-flows are fine. The limit is 5 levels per chart; when you link a deeper one the limit is raised automatically (you'll see a notice), up to 20. The **Depth n/5** button on the path bar changes it. A sub-flow can never use itself, directly or through others – that is refused with the loop shown.
+**Depth:** sub-flows inside sub-flows are fine. The limit is 5 levels per chart; when you link a deeper one the limit is raised automatically (you'll see a notice), up to 20. **More blocks → Depth limit…** shows and changes it. A sub-flow can never use itself, directly or through others – that is refused with the loop shown.
 
 **Shared sub-flows and changes:**
 - A change to a shared sub-flow is seen by every chart that uses it. Charts that use it show a bar: **Accept**, or **Keep the previous version** – which copies the old version into a new sub-flow (local or shared, your choice). The decision is recorded in the chart.
@@ -332,17 +348,17 @@ Count
 
 **Exporting** (Export menu → *Sub-flows*): **As shown** (what you see), **Everything expanded** (all local sub-flows opened in place), or **One page each (PDF)** – the chart, each sub-flow on its own page with its path as the title; a sub-flow used in several places is printed once, with "used in".
 
-**Mermaid code** (`</>`) shows each sub-flow as a block, with its name in a comment (`%% sub-flow: Check stock`).
+**Mermaid code** (⋯ → Advanced) shows each sub-flow as a block, with its name in a comment (`%% sub-flow: Check stock`).
 
 ## Features
 
-- **Saving:** autosave with read-back verification, Library (Ctrl+O), History (20 snapshots per diagram), *Save as…* `.flowchart` files with your own file name, *Backup all*.
+- **Saving:** autosave with read-back verification, Library (Ctrl+O), History (20 snapshots per diagram), *Save as…* for a separate `.flowchart` copy, *Backup all* (⋯).
 - **Export without losing data:** real text in the diagram, PNG 2×/3×/4×, PDF (exact size, A4/A3, or A4 real size over several pages), SVG, `.mmd`.
 - **Reliable saving to disk:** the file is made first, then the Save window opens, so a failed export never leaves an empty file. If the chosen file is busy for a moment (antivirus, cloud sync), saving is tried again; if the folder keeps refusing, the file goes to your **Downloads** folder and a message says why. Each saved file is read back to check its size.
-- **Save folders:** each chart remembers its own folder – where it was last saved (any format) or the file it was opened from (**Open file**). The Save window starts there; saving somewhere else makes that the chart's folder from then on. A chart that was never saved starts in **Documents**. *Backup all* has its own folder. This is kept after the browser is closed.
+- **Save folders:** each chart remembers its own folder – where it was last saved (any format) or the file it was opened from (**New → Open file…**). The Save window starts there; saving somewhere else makes that the chart's folder from then on. A chart that was never saved starts in **Documents**. *Backup all* has its own folder. This is kept after the browser is closed.
 - **Fast typing in large charts:** the chart is checked once you pause typing (about a tenth of a second), not on every key.
 - **Mouse:** wheel zooms around the pointer, left-drag moves, double-click fits (on a ⊕ block: opens the sub-flow).
-- **Self-test** (header): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing (bottom → top, no arrow on top of another, arrows on the real outline and on question tips), text on go-to arrows, two-way arrows, label placement, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
+- **Self-test** (⋯ → Advanced): checks the compiler, sub-flows and their entries, branches, notes, block colours, the level layout (rows, empty levels, side arrows, lanes, section comments), arrow routing (bottom → top, no arrow on top of another, arrows on the real outline and on question tips), text on go-to arrows, two-way arrows, label placement, right-to-left layout, rendering, exports, storage, and — through the server — sharing, live editing and history.
 
 ## Files
 
@@ -350,26 +366,37 @@ Count
 |---|---|
 | `FlowChartCreation.html` | The app. |
 | `server.py` | Local-network server for review and editing together (Python 3.8+, standard library only — nothing to `pip install`). |
-| `start_server.bat` / `.sh` | Start the server (Windows / Mac-Linux). |
+| `start_server.bat` / `.sh` | Start the app and its server (Windows / Mac-Linux). |
 | `verify_files.bat` / `.sh` | Check every file against `CHECKSUMS.sha256`. |
 | `update_checksums.bat` / `.sh` | Record the current files as correct after your own edits (e.g. the About block). |
 | `workflow_text.py` | The workflow-text checker for the server (same rules as the app). |
 | `fcc_mcp.py`, `mcp_config_example.json` | MCP connector for agents, and an example configuration. |
 | `agents.bat` / `.sh`, `AGENT_GUIDE.md`, `AGENT_GUIDE_HE.md` | Manage agents (add, grant, log …) and the agents guide (English / Hebrew). |
 | `README.md`, `README_HE.md`, `docs/` | This guide (English / Hebrew) and its pictures. |
-| `shared_diagrams/` | Created by the server: one JSON file per shared diagram, previous version as `.json.bak`, history in `_audit/` and `_versions/`, deleted ones in `_deleted/`. |
+| `charts/` | Created by the server: one readable `.flowchart` file per chart, in your folders; history in `_history/`, deleted charts in `_deleted/`. |
 
 ## Shortcuts
 
 | Keys | Action |
 |---|---|
-| Ctrl+Enter | Render now |
-| Ctrl+S / Ctrl+Shift+S | Save / Save as… |
+| Ctrl+Enter | Update the chart now |
+| Ctrl+S / Ctrl+Shift+S | Save / Save a copy as… |
 | Ctrl+O | Library |
 | Mouse wheel · left-drag · double-click | Zoom · move · fit |
 | Tab / Shift+Tab | Indent / outdent |
 
-## Added after 3.0.0
+## What's new in 3.2
+
+- **A simpler screen:** 20 buttons and fields instead of 40. Everyday actions stay visible; the rest is in the menus **New**, **Share**, **Server on**, **More blocks**, **Appearance**, **Export** and **⋯**.
+- **One Share menu** for Local / Shared, links and editing together. Opening it no longer shares the chart.
+- **Library:** each chart offers Local / Shared and Open. Move, duplicate, history and delete are in **⋯** for the open chart.
+- **Templates open as a new chart** instead of replacing the open one. For every new chart you choose the name and the folder. **Save as…** saves a copy and never renames your chart.
+- **Tablets:** larger buttons and a layout for portrait and landscape.
+- **Fixed:** line numbers drifted away from their lines; buttons were cut off in windows narrower than about 1400 pixels; menus and windows now work fully with the keyboard.
+
+## What's new in 3.1
+
+- **Charts are files:** one readable `.flowchart` file per chart, in real folders. The server is the normal way to work, and only this computer can connect until you open the network.
 
 - **Names for sub-flow blocks:** `sub: First check = Check stock` – use the same sub-flow several times and send a go-to to exactly the block you mean; *Rename this block* in the app; a warning when a go-to could mean more than one sub-flow block.
 
