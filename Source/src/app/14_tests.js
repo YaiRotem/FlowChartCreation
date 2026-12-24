@@ -164,7 +164,7 @@ const Tests = {
         if (hit(labs[i].R, labs[j].R, 1)) prob.push('labels "' + labs[i].text + '" and "' + labs[j].text + '" overlap');
     return { prob, n: labs.length };
   },
-  /** Sections along branches (3.3): every block of the section inside its outline, every other block (with a margin)
+  /** Sections along branches (3.0.1): every block of the section inside its outline, every other block (with a margin)
    *  outside it, no arrow label across its border, its name clear of arrow lines. comp = the checker result. Returns
    *  { prob: [...], n }. Also used by tests/bilingual.py. */
   sectionCheck(el, comp) {
@@ -1309,7 +1309,7 @@ const Tests = {
       }
     );
     add(
-      'Sections along branches: one branch only, "no Name" + a section in its place, same name = one section, "section all:" (English and Hebrew)',
+      'Sections along branches: never the other branches, "no Name" + a section in its place, same name = one section, "section all:" (English and Hebrew)',
       async () => {
         const en =
           'Start\nOrder type?\n  Online:\n    section: Web\n    Check cart\n    Payment?\n      Card:\n        Charge card\n      Voucher:\n        section: no Web\n        section: Office\n        Call office\n        Approve\n      PayPal:\n        Redirect\n    Save order\n    section: end\n  Phone:\n    Take details\n    section: Web\n    Create invoice\n    section: end\nPack order\nend: Done';
@@ -1359,11 +1359,28 @@ const Tests = {
               n++;
             }
         }
-        // a section in a branch shrinks to it; "section all:" goes across as before
+        // a section opened in a branch runs to its end (here: the end of the chart) but never takes the other branch;
+        // "section all:" goes across as before
         const one = Simple.compile('Start\nX?\n  A:\n    section: S\n    A1\n  B:\n    B1\nend: Done', { dir: 'TD' }),
           all = Simple.compile('Start\nX?\n  A:\n    section all: S\n    A1\n  B:\n    B1\nend: Done', { dir: 'TD' });
-        if (one.levels.bands[0].length !== 3 || one.levels.bands[0][1].length !== 1)
-          throw new Error('a section in a branch takes other blocks');
+        const txt1 = Object.fromEntries(one.nodes.map(x => [x.id, x.text]));
+        if (one.levels.bands[0].length !== 3 || one.levels.bands[0][1].map(id => txt1[id]).join('|') !== 'A1|Done')
+          throw new Error('a section in a branch takes the other branch, or stops at the join');
+        const d1 = Simple.compile(
+            'Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    B\nC\nsection: end\nend: Done',
+            {
+              dir: 'TD'
+            }
+          ),
+          txt2 = Object.fromEntries(d1.nodes.map(x => [x.id, x.text]));
+        if (
+          d1.levels.bands[0][1].map(id => txt2[id]).join('|') !== 'A|C' ||
+          d1.levels.bands[0][2].map(id => txt2[id]).join('|') !== 'B'
+        )
+          throw new Error('a section from a branch to after the join is not "A and C, B left out"');
+        const d1el = await this.renderInto(d1.code, 'default', d1),
+          d1r = this.sectionCheck(d1el, d1);
+        if (d1r.prob.length) throw new Error('branch to after the join: ' + d1r.prob[0]);
         if (all.levels.bands[0].length !== 2 || all.levels.bands[0][1].length !== 3)
           throw new Error('"section all:" is not across the chart');
         const w1 = Simple.compile('Start\nsection: no\nA\nend: Done', { dir: 'TD' }).issues,

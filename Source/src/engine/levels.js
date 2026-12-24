@@ -9,7 +9,7 @@
        along their own lanes beside the blocks
      • groups (# lines) are lanes across the flow, one after another; where two groups share a level
        the lane border steps around their blocks; a group written again gets a new lane further on
-     • "section: …" comments are bands over the levels they cover; a section inside a branch (3.3) is an outline around
+     • "section: …" comments are bands over the levels they cover; a section inside a branch (3.0.1) is an outline around
        its own blocks – a rectilinear shape with notches and holes where blocks that are not in it lie – and room is kept
        around it so that no other block sits inside it
      • expanded sub-flows are frames laid out the same way inside
@@ -269,7 +269,7 @@ const Levels = (() => {
       nameCache.set(text, r);
       return r;
     };
-    // section names: bold with a little letter spacing (3.3)
+    // section names: bold with a little letter spacing (3.0.1)
     const bandCache = new Map();
     const bandName = text => {
       if (bandCache.has(text)) return bandCache.get(text);
@@ -530,7 +530,7 @@ const Levels = (() => {
       };
       straighten();
 
-      // ---- sections along branches (3.3): each connected part of an outline section ("comp") – its blocks (mem) and the
+      // ---- sections along branches (3.0.1): each connected part of an outline section ("comp") – its blocks (mem) and the
       // blocks left out between them (reg = mem + those). Room is made across so that blocks of other branches stay FG
       // clear of its border, other sections SG, and the blocks left out sit in holes BP + HM clear of its own blocks ----
       const OL = [];
@@ -648,6 +648,10 @@ const Levels = (() => {
         }
       };
       if (OL.length) {
+        const outX = (C, id) => {
+          for (const T of OL) if (T.mem.has(id) && inHole(T, C) && T.ext) return { l: T.ext.ra, r: T.ext.rz, gap: SG };
+          return { l: bx1(id), r: bx2(id), gap: FG };
+        };
         const holeX = (C, id) => {
           for (const T of OL) if (T.mem.has(id) && inHole(T, C) && T.ext) return [T.ext.ra - SG, T.ext.rz + SG];
           return [bx1(id) - HM, bx2(id) + HM];
@@ -667,6 +671,10 @@ const Levels = (() => {
         const skip = (C, id) => OL.some(P => P.mem.has(id) && inHole(C, P));
         for (let round = 0; round < 8; round++) {
           olExt();
+          for (const C of OL) {
+            C.vmin = Math.min(...[...C.mem].map(id => v.get(id)));
+            C.vmax = Math.max(...[...C.mem].map(id => v.get(id)));
+          }
           let changed = false;
           for (const C of OL)
             for (let L = C.lo; L <= C.hi; L++) {
@@ -688,8 +696,12 @@ const Levels = (() => {
                 } else if (ca === 'o' && cb !== 'o' && k - 1 < first && !skip(C, a)) {
                   const f = foreignX(C, a);
                   d = f.r + f.gap - C.ext.ra;
-                } else if (ca === 'm' && cb === 'e') d = bx2(a) + BP - holeX(C, b)[0];
-                else if (ca === 'e' && cb === 'm') d = holeX(C, a)[1] + BP - bx1(b);
+                } else if (ca === 'm' && cb === 'e')
+                  // a left-out block beyond all of the comp's own blocks (another branch of a question) is outside it: like
+                  // any other branch's block; one among them sits in a hole
+                  d = v.get(b) > C.vmax ? C.ext.rz + outX(C, b).gap - outX(C, b).l : bx2(a) + BP - holeX(C, b)[0];
+                else if (ca === 'e' && cb === 'm')
+                  d = v.get(a) < C.vmin ? outX(C, a).r + outX(C, a).gap - C.ext.ra : holeX(C, a)[1] + BP - bx1(b);
                 if (d <= 0.5) continue;
                 const key = a + '|' + b,
                   want = Math.min(900, v.get(b) - v.get(a) + d - sepBase(a, b));
@@ -1117,7 +1129,16 @@ const Levels = (() => {
             B.v2 = Math.max(B.v2, r.v2 + 6);
           }
           const mine = [...C.mem].map(thing);
-          for (const T of OL) if (T.B && inside(T, C)) mine.push(grow4(withName(T), SG));
+          for (const T of OL)
+            if (T.B && inside(T, C)) {
+              // a section inside this one: this one goes round it (and its name) SG clear on every side
+              const r = grow4(withName(T), SG);
+              mine.push(r);
+              B.u1 = Math.min(B.u1, r.u1);
+              B.u2 = Math.max(B.u2, r.u2);
+              B.v1 = Math.min(B.v1, r.v1);
+              B.v2 = Math.max(B.v2, r.v2);
+            }
           // what lies inside but is not in this comp: blocks left out (in a hole of their own section + SG), others
           const items = [],
             byT = new Map();
@@ -1130,6 +1151,10 @@ const Levels = (() => {
             }
             items.push({ ...grow4(thing(id), HM), ids: new Set([id]) });
           }
+          // other sections (and their names) reaching into this one: a hole SG around them
+          for (const T of OL)
+            if (T !== C && T.B && !byT.has(T) && !inside(T, C) && !inside(C, T) && ovl(grow4(withName(T), SG), B, -1))
+              byT.set(T, { ...grow4(withName(T), SG), ids: new Set(T.reg) });
           items.push(...byT.values(), ...more.cut.map(r => ({ ...grow4(r, 6), ids: new Set() })));
           // overlapping ones, and blocks joined by an arrow (a sub-branch left out), are one hole – unless that hole would
           // take in one of the comp's own blocks

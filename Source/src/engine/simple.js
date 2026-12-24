@@ -171,10 +171,112 @@ const Simple = (() => {
       jumps = [],
       groups = [],
       bands = [];
-    let groupOfLine = null,
-      openBands = [], // comment bands still open (several may overlap)
-      lastNo = null; // the "section: no …" line just above (a section opened right after it replaces that one there)
-    const excls = []; // "section: no …": { band, a: its line, ind: its indentation, z: the line that ends the sub-branch }
+    let groupOfLine = null;
+    const events = [], // section lines and block lines in writing order (sections are read after the blocks are built)
+      spans = []; // the branches of every question / tree / parallel: { d: its key, a: first line, z: line after it }
+    // two lines in different branches of one question (or tree, parallel): a section opened in one branch never takes
+    // blocks of the other
+    const sibling = (x, y) =>
+      spans.some(
+        s => s.a <= x && x < s.z && !(s.a <= y && y < s.z) && spans.some(t => t.d === s.d && t.a <= y && y < t.z)
+      );
+    /** Read the section lines: bands (opened / ended), "section: no …" exclusions, warnings (put first, where they were
+     *  found before 3.0.1). */
+    function readBands() {
+      const issues = [],
+        openBands = [], // comment bands still open (several may overlap)
+        excls = []; // "section: no …": { band, a: its line, ind: its indentation, z: the line that ends the sub-branch }
+      let lastNo = null; // the "section: no …" line just above (a section opened right after it replaces that one there)
+      for (const ev of events) {
+        const { no, ind } = ev,
+          at = ev.at == null ? Infinity : ev.at;
+        if (ev.line) {
+          // a line with less indentation ends the sub-branch of a "section: no", and a section that took another
+          // one's place
+          lastNo = null;
+          for (const ex of excls) if (ex.z == null && ind < ex.ind) ex.z = no;
+          for (let k = openBands.length - 1; k >= 0; k--)
+            if (openBands[k].auto != null && ind < openBands[k].auto) {
+              openBands[k].end = no;
+              openBands.splice(k, 1);
+            }
+          continue;
+        }
+        const body = ev.body,
+          all = ev.all,
+          no1 = lastNo;
+        lastNo = null;
+        const byName = /^(?:end|סוף|סיום)\s+(.+)$/i.exec(body);
+        const byNo = !all && BAND_NO.exec(body);
+        if (byNo) {
+          // "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
+          // Name. Only a section that is still open (and not one of another branch) counts, and only by its exact name;
+          // otherwise the line opens a section with that whole text, as before 3.0.1 ("No signal", "ללא רשת")
+          const live = openBands.filter(b => b.all || !sibling(b.at, at)),
+            name = (byNo[1] || '').trim(),
+            k = name ? live.map(b => norm(b.text)).lastIndexOf(norm(name)) : live.length - 1;
+          if (k >= 0) {
+            const ex = { band: live[k], a: no, ind, z: null };
+            live[k].ex.push(ex);
+            excls.push(ex);
+            lastNo = ex;
+            continue;
+          }
+          // nothing open here – or the section named is open but was opened in another branch of this question, so this
+          // branch is not in it anyway
+          if (!name || openBands.some(b => norm(b.text) === norm(name))) {
+            issues.push({ level: 'warn', code: 'sectionNoOpen', line: no });
+            continue;
+          }
+          const sug = bestName(
+            name,
+            live.map(b => b.text)
+          );
+          // a near miss of an open section's name: a section of its own, with a "did you mean section: no …"
+          if (sug) issues.push({ level: 'warn', code: 'sectionNoNotFound', line: no, x: name, s: sug });
+        }
+        if (BAND_END.includes(norm(body))) {
+          // "section: end" closes the comment opened last
+          if (openBands.length) openBands.pop().end = no;
+          else issues.push({ level: 'warn', code: 'sectionNoStart', line: no });
+          continue;
+        }
+        if (byName) {
+          // "section: end Name" closes that comment; a near miss gets a "did you mean"
+          const name = byName[1].trim(),
+            k = openBands.map(b => norm(b.text)).lastIndexOf(norm(name));
+          if (k >= 0) {
+            openBands[k].end = no;
+            openBands.splice(k, 1);
+            continue;
+          }
+          const sug = bestName(
+            name,
+            openBands.map(b => b.text)
+          );
+          if (sug || bands.some(b => norm(b.text) === norm(name))) {
+            issues.push({ level: 'warn', code: 'sectionEndNotFound', line: no, x: name, s: sug });
+            continue;
+          }
+        }
+        // a new comment; those already open stay open, so comments can overlap or sit one inside another. Right after
+        // "section: no X" it takes X's place in that sub-branch and ends by itself where the sub-branch ends.
+        const band = {
+          text: body,
+          line: no,
+          at,
+          end: null,
+          inside: openBands.slice(),
+          ind,
+          all,
+          ex: [],
+          auto: no1 ? no1.ind : null
+        };
+        openBands.push(band);
+        bands.push(band);
+      }
+      return issues;
+    }
 
     // ---- 1. tokenize ----
     const lines = [];
@@ -199,76 +301,8 @@ const Simple = (() => {
         const ind = expanded.length - expanded.trimStart().length;
         const bm = text.match(BAND_RE);
         if (bm) {
-          const body = bm[2].trim(),
-            all = !!bm[1],
-            no1 = lastNo;
-          lastNo = null;
-          const byName = /^(?:end|סוף|סיום)\s+(.+)$/i.exec(body);
-          const byNo = !all && BAND_NO.exec(body);
-          if (byNo) {
-            // "section: no Name" (or "section: no" = the one opened last): from here to the end of this sub-branch, not in
-            // Name. Only a section that is open and whose branch is still running counts, and only by its exact name;
-            // otherwise the line opens a section with that whole text, as before 3.3 ("No signal", "ללא רשת")
-            const live = openBands.filter(b => b.all || b.scope == null),
-              name = (byNo[1] || '').trim(),
-              k = name ? live.map(b => norm(b.text)).lastIndexOf(norm(name)) : live.length - 1;
-            if (k >= 0) {
-              const ex = { band: live[k], a: no, ind, z: null };
-              live[k].ex.push(ex);
-              excls.push(ex);
-              lastNo = ex;
-              return;
-            }
-            if (!name) {
-              issues.push({ level: 'warn', code: 'sectionNoOpen', line: no });
-              return;
-            }
-            const sug = bestName(
-              name,
-              live.map(b => b.text)
-            );
-            // a near miss of an open section's name: a section of its own, with a "did you mean section: no …"
-            if (sug) issues.push({ level: 'warn', code: 'sectionNoNotFound', line: no, x: name, s: sug });
-          }
-          if (BAND_END.includes(norm(body))) {
-            // "section: end" closes the comment opened last
-            if (openBands.length) openBands.pop().end = no;
-            else issues.push({ level: 'warn', code: 'sectionNoStart', line: no });
-            return;
-          }
-          if (byName) {
-            // "section: end Name" closes that comment; a near miss gets a "did you mean"
-            const name = byName[1].trim(),
-              k = openBands.map(b => norm(b.text)).lastIndexOf(norm(name));
-            if (k >= 0) {
-              openBands[k].end = no;
-              openBands.splice(k, 1);
-              return;
-            }
-            const sug = bestName(
-              name,
-              openBands.map(b => b.text)
-            );
-            if (sug || bands.some(b => norm(b.text) === norm(name))) {
-              issues.push({ level: 'warn', code: 'sectionEndNotFound', line: no, x: name, s: sug });
-              return;
-            }
-          }
-          // a new comment; those already open stay open, so comments can overlap or sit one inside another. Right after
-          // "section: no X" it takes X's place in that sub-branch and ends by itself where the sub-branch ends.
-          const band = {
-            text: body,
-            line: no,
-            end: null,
-            inside: openBands.slice(),
-            ind,
-            all,
-            ex: [],
-            scope: null,
-            auto: no1 ? no1.ind : null
-          };
-          openBands.push(band);
-          bands.push(band);
+          // section lines are read after the blocks are built (see readBands): which branch a line is in decides
+          events.push({ no, ind, body: bm[2].trim(), all: !!bm[1] });
           return;
         }
         if (/^#/.test(text)) {
@@ -279,16 +313,9 @@ const Simple = (() => {
           } else groupOfLine = null;
           return;
         }
-        // a line with less indentation ends the sub-branch of a "section: no", of a section opened in a branch, and
-        // of a section that took another one's place
-        lastNo = null;
-        for (const ex of excls) if (ex.z == null && ind < ex.ind) ex.z = no;
-        for (const b of bands) if (b.scope == null && ind < b.ind) b.scope = no;
-        for (let k = openBands.length - 1; k >= 0; k--)
-          if (openBands[k].auto != null && ind < openBands[k].auto) {
-            openBands[k].end = no;
-            openBands.splice(k, 1);
-          }
+        // a section line counts as part of the branch of the block line that follows it
+        for (let k = events.length - 1; k >= 0 && !events[k].line && events[k].at == null; k--) events[k].at = no;
+        events.push({ no, ind, line: true });
         lines.push({ no, indent: ind, text, group: groupOfLine });
       });
     // notes belong to the nearest line above with less indentation; entries to the next line at the same indentation
@@ -326,6 +353,7 @@ const Simple = (() => {
       lines.length = 0;
       lines.push(...kept);
     }
+    if (!lines.length) issues.unshift(...readBands());
     if (!lines.length)
       return {
         ok: false,
@@ -380,6 +408,8 @@ const Simple = (() => {
       }
       return cFrom < cTo ? [item, ...parseSeq(cFrom, cTo)] : [item];
     }
+    // the lines a branch takes: from its first line to the next branch (or the line after the question's branches)
+    const lineAt = k => (k < lines.length ? lines[k].no : Infinity);
     function parseTree(from, to) {
       const out = [];
       let i = from;
@@ -391,9 +421,11 @@ const Simple = (() => {
           out.push({
             label: b.label,
             line: L.no,
+            a: L.no,
+            z: lineAt(j),
             items: b.rest ? makeItems(b.rest, L, i + 1, j, false) : parseSeq(i + 1, j)
           });
-        else out.push({ label: '', line: L.no, items: makeItems(L.text, L, i + 1, j) });
+        else out.push({ label: '', line: L.no, a: L.no, z: lineAt(j), items: makeItems(L.text, L, i + 1, j) });
         i = j;
       }
       return out;
@@ -419,13 +451,17 @@ const Simple = (() => {
           out.push({
             label: b.label,
             line: L.no,
+            a: L.no,
+            z: lineAt(j),
             items: b.rest ? makeItems(b.rest, L, i + 1, j, false) : parseSeq(i + 1, j)
           });
         else {
           const items = makeItems(L.text, L, i + 1, j),
             last = out[out.length - 1];
-          if (last && last.unlabeled) last.items.push(...items);
-          else out.push({ label: '', unlabeled: true, line: L.no, items });
+          if (last && last.unlabeled) {
+            last.items.push(...items);
+            last.z = lineAt(j);
+          } else out.push({ label: '', unlabeled: true, line: L.no, a: L.no, z: lineAt(j), items });
         }
         i = j;
       }
@@ -508,6 +544,7 @@ const Simple = (() => {
         }
         if (it.type === 'parallel') {
           const exits = [];
+          for (const br of it.branches) spans.push({ d: 'p' + it.line, a: br.a, z: br.z });
           for (const br of opts.rtl ? it.branches.slice().reverse() : it.branches) {
             const ins = entries.map(e => ({ ...e, label: br.label || e.label || '' }));
             if (!br.items.length) exits.push(...ins);
@@ -527,6 +564,7 @@ const Simple = (() => {
           const exits = [];
           if (!it.branches.length) exits.push({ from: d.id });
           let sideOnly = false;
+          for (const br of it.branches) spans.push({ d: d.id, a: br.a, z: br.z });
           for (const br of opts.rtl ? it.branches.slice().reverse() : it.branches) {
             if (br.items.length && br.items.every(x => x.type === 'bidi')) {
               build(br.items, [{ from: d.id, label: br.label }]);
@@ -548,6 +586,7 @@ const Simple = (() => {
     }
     if (tree[0]) tree[0]._first = true;
     build(tree, []);
+    issues.unshift(...readBands());
     for (const L of lines)
       if (!L._used) {
         if (L.notes) issues.push({ level: 'warn', code: 'noteNoBlock', line: L.notes[0].line, x: L.notes[0].text });
@@ -929,8 +968,8 @@ const Simple = (() => {
       bands: [],
       frames: {}
     };
-    // a section written inside a branch (indented more than the chart's first level) covers that branch only; one written
-    // with "section all:" covers everything up to its end, as before. Sections with the same name are one section.
+    // a section written inside a branch (indented more than the chart's first level) never covers the other branches of
+    // that question; one written with "section all:" covers everything up to its end, as before. Sections with the same name are one section.
     const minInd = Math.min(...lines.map(L => L.indent)),
       exOut = (b, n) => b.ex.some(e => n.line > e.a && (e.z == null || n.line < e.z)),
       parts = new Map();
@@ -941,13 +980,18 @@ const Simple = (() => {
       const outer = b.inside.find(
         o =>
           o.end == null &&
-          !(o.ind > minInd && !o.all && o.scope != null && o.scope <= b.line) &&
+          !(o.ind > minInd && !o.all && sibling(o.at, b.at)) &&
           !o.ex.some(e => b.line > e.a && (e.z == null || b.line < e.z))
       );
       if (outer) issues.push({ level: 'warn', code: 'sectionOverlap', line: b.line, x: outer.text, s: b.text });
+      // opened in a branch: up to its end (or the end of the chart), never in the other branches of that question
       b.branch = b.ind > minInd && !b.all;
-      const stop = b.branch && b.scope != null && (b.end == null || b.scope < b.end) ? b.scope : b.end;
-      const ids = nodes.filter(n => n.line > b.line && (stop == null || n.line < stop) && !exOut(b, n)).map(n => n.id);
+      const ids = nodes
+        .filter(
+          n =>
+            n.line > b.line && (b.end == null || n.line < b.end) && !exOut(b, n) && !(b.branch && sibling(b.at, n.line))
+        )
+        .map(n => n.id);
       if (!ids.length) {
         issues.push({ level: 'warn', code: 'sectionEmpty', line: b.line, x: b.text });
         continue;
@@ -959,7 +1003,7 @@ const Simple = (() => {
     for (const ps of parts.values()) {
       const have = new Set(ps.flatMap(p => p.ids)),
         ids = nodes.filter(n => have.has(n.id)).map(n => n.id);
-      // across the whole chart (as before 3.3): a section outside the branches, or "section all:", with nothing left out
+      // across the whole chart (as before 3.0.1): a section outside the branches, or "section all:", with nothing left out
       if (ps.every(p => !p.b.ex.length && (p.b.all || (ps.length === 1 && !p.b.branch))))
         levels.bands.push([ps[0].b.text, ids]);
       else {

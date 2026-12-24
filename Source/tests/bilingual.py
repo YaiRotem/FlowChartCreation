@@ -393,6 +393,42 @@ end: Done
 סוף: הסתיים
 ''')
 
+pair('section from a branch past the join', '''
+Start
+Request type?
+  Repair:
+    section: Workshop
+    Inspect
+    Fixed?
+      Yes: Test
+      No: Replace part
+  Question:
+    Answer
+  Return:
+    Refund
+Close ticket
+Send survey
+section: end
+end: Done
+''', '''
+התחלה
+סוג פנייה?
+  תיקון:
+    קטע: מעבדה
+    בדיקה
+    תוקן?
+      כן: ניסוי
+      לא: החלפת חלק
+  שאלה:
+    תשובה
+  החזרה:
+    זיכוי
+סגירת פנייה
+שליחת סקר
+קטע: סוף
+סוף: הסתיים
+''')
+
 PAGE_JS = r"""
 async ({scen, dirs, places}) => {
   const out = [];

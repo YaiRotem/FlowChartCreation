@@ -40,6 +40,13 @@ FIXED = [
     "התחלה\nקטע: חיבור לרשת\nחיבור\nקטע: ללא חיבור\nעבודה\nקטע: סוף\nקטע: סוף\nסיום",
     "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no\n    B\nC\nend: Done",
     "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    section: no Web\n    B\n    section: end\nC\nend: Done",
+    # a section opened in a branch runs to its end (or the end of the chart), never into the other branches of that question
+    "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    B\nC\nsection: end\nend: Done",
+    "Start\nX?\n  A:\n    Y?\n      B:\n        section: S\n        b1\n      C:\n        c1\n    afterY\n  D:\n    d1\nZ\nsection: end\nend: Done",
+    "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    B\nsection: no\nC\nend: Done",
+    "Start\nOK?\n  Yes:\n    section: Web\n    A\n  No:\n    B\n    section: Fin\n    B2\n    section: end\nC\nsection: end\nend: Done",
+    "Start\nparallel:\n  P1\n    section: Par\n    P1b\n  P2\n    P2b\nJoin\nend: Done",
+    "Start\nNotify\n  Email:\n    section: Mail\n    Send\n  SMS\nLog\nsection: end\nend: Done",
 ]
 for src in FIXED:
     for d in ['TD', 'LR', 'RL', 'BT']:
