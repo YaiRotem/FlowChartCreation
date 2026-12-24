@@ -4,7 +4,8 @@
  2. file check: every packaged file against CHECKSUMS.sha256
  3. in-app self-tests, app language English and Hebrew, served by server.py and opened as a file
  4. bilingual layout test: every layout feature in English and Hebrew, 4 directions, both app languages
- 5. server tests: English/Hebrew API and sub-flows, sub-flow rules, agents and permissions, the MCP connector
+ 5. server tests: charts folder, owner and guests, network; English/Hebrew API and sub-flows, sub-flow rules, agents and permissions, the MCP connector
+    start-up test: tray icon (mocked Windows API), mDNS responder (real sockets), start_server.bat/.sh review
  6. optional: --compare OLD.html proves the new build behaves like an older one (tests/prove_same.py)
 
 Needs: Python 3.10+, Node.js, `npm install` in this folder, and  pip install playwright mcp  +  python -m playwright install chromium
@@ -65,11 +66,16 @@ def main():
         step(f'self-tests, app in {"English" if lang == "en" else "Hebrew"}, opened as a file', [PY, os.path.join(HERE, 'st.py'), 'file', lang])
     step('bilingual layout (EN/HE, 4 directions, both app languages)', [PY, os.path.join(HERE, 'bilingual.py'), B + '/'])
     srv.terminate()
+    step('saved charts and backups open through the server', [PY, os.path.join(HERE, 'open_on_server.py')])
     step('names for sub-flow blocks (clicked in the app, EN/HE)', [PY, os.path.join(HERE, 'names_ui.py')])
     step('server, agent API and sub-flows in English and Hebrew', [PY, os.path.join(HERE, 'api_bilingual.py')])
     step('sub-flow rules on the server', [PY, os.path.join(HERE, 'sub_api.py')])
+    step('charts folder, owner and guests, network', [PY, os.path.join(HERE, 'storage_test.py')])
     step('agents and permissions', [PY, os.path.join(HERE, 'api_test.py')])
+    step('the owner\'s app: library, folders, sharing, saving', [PY, os.path.join(HERE, 'app_charts_test.py')])
+    step('the main screen: menus, keyboard, widths, tablets (EN/HE)', [PY, os.path.join(HERE, 'screen_test.py')])
     step('MCP connector', [PY, os.path.join(HERE, 'mcp_test.py')])
+    step('start-up: tray (mocked Windows), mDNS name, start scripts', [PY, os.path.join(HERE, 'startup_test.py')])
     if '--compare' in args:
         old = args[args.index('--compare') + 1]
         step('same behaviour as ' + os.path.basename(old) + ' (except allowed parts)', [PY, os.path.join(HERE, 'prove_same.py'), old, str(C.APP)] + args[args.index('--compare') + 2:])

@@ -16,6 +16,7 @@ Usage: python tests/bilingual.py URL     (the app served by server.py; run_all.p
 import asyncio, json, sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'server_src'))
 import workflow_text as W
+import _common as C
 from playwright.async_api import async_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else None
@@ -572,10 +573,11 @@ async def main():
         for ui in ['en', 'he']:
             ctx = await b.new_context(viewport={'width': 1500, 'height': 1000})
             await ctx.add_init_script("try{const k='fcc.v2.settings';const s=JSON.parse(localStorage.getItem(k)||'{}');s.lang=%s;localStorage.setItem(k,JSON.stringify(s))}catch(e){}" % json.dumps(ui))
+            if URL and URL.startswith('http'): C.set_language(URL, ui)
             pg = await ctx.new_page(); errs = []
             pg.on('pageerror', lambda e: errs.append(str(e)))
             pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
-            await pg.goto(URL); await pg.wait_for_function("typeof Simple !== 'undefined' && typeof Levels !== 'undefined' && typeof S !== 'undefined' && S.lang && document.querySelector('#codeEditor')", timeout=60000)
+            await pg.goto(URL); await pg.wait_for_function("typeof Simple !== 'undefined' && typeof Levels !== 'undefined' && typeof S !== 'undefined' && window.__fccAppReady && S.lang && document.querySelector('#codeEditor')", timeout=60000)
             lang = await pg.evaluate("S.lang")
             print(f"\n===== UI language: {lang} (dir={await pg.evaluate('document.documentElement.dir')}) =====")
             if lang != ui: print('[fail] UI language not applied'); fails += 1

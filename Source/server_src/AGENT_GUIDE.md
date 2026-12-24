@@ -43,7 +43,7 @@ FlowChartCreation includes an **MCP connector**, `fcc_mcp.py`. MCP (Model Contex
    ```
    Many apps use a JSON settings file – see `mcp_config_example.json` for a ready example (change the paths). If the agent runs on another computer, use the server's network address (e.g. `http://192.168.1.20:8765`) and copy `fcc_mcp.py` and the key file there.
 3. Restart the agent app. It should list the tools `workflow_guide`, `check_workflow`, `create_workflow`, `update_workflow` and more.
-4. Try it: *"Use FlowChartCreation to draw the process for handling a customer complaint."* The new diagram appears under **Library → Shared on network**, marked with the agent's name.
+4. Try it: *"Use FlowChartCreation to draw the process for handling a customer complaint."* The new chart appears in the **Library**; its history names the agent.
 
 **Agents without MCP:** any program can use the same HTTP API directly (section 6).
 
@@ -60,7 +60,7 @@ agents.bat revoke "Planner" all                 ← back to "own diagrams only"
 
 ## 4. See what agents did
 
-- **In the app:** Library → *Shared on network* → **History** on any diagram (also in the review and editing-together bars). Each entry shows who (person or agent, with an *Agent* badge), when, **why**, which steps were added or removed, and the exact change. **Restore this version** brings back any earlier version as a new change – nothing is ever deleted.
+- **In the app:** open the chart, then **⋯ → Chart history** → *Who changed what* (also **History** in the review and editing-together bars). Each entry shows who (person or agent, with an *Agent* badge), when, **why**, which steps were added or removed, and the exact change. **Restore this version** brings back any earlier version as a new change – nothing is ever deleted.
 - **On the server computer:** `agents.bat log "Planner"` lists everything that agent changed, with its reasons.
 - **Files:** `shared_diagrams/_audit/<id>.jsonl` (one line per change) and `shared_diagrams/_versions/<id>/<rev>.json` (a full copy of every version, last 200 kept).
 

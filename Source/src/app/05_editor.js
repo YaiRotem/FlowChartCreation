@@ -61,7 +61,9 @@ const Editor = {
     const v = ed().value;
     let n = 1;
     for (let i = v.indexOf('\n'); i !== -1; i = v.indexOf('\n', i + 1)) n++;
-    $('charCounter').textContent = `${n} ${t('lines')} · ${v.length.toLocaleString()} ${t('chars')}`;
+    $('charCounter').classList.toggle('hidden', v.length < LIMITS.codeChars * 0.8); // only when the limit is near
+    $('charCounter').textContent =
+      `${n} ${t('lines')} · ${v.length.toLocaleString()} / ${LIMITS.codeChars.toLocaleString()} ${t('chars')}`;
     const g = $('gutter');
     let html = '';
     const marks = S.lineMarks || {},
@@ -81,6 +83,14 @@ const Editor = {
     }
     g.innerHTML = html;
     g.scrollTop = ed().scrollTop;
+  },
+  /** Caret positions of text a, carried over to text b (the part that changed lies in between). */
+  mover(a, b) {
+    let p = 0,
+      q = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    return x => (x <= p ? x : x >= a.length - q ? x + b.length - a.length : Math.min(x, b.length - q));
   },
   set(code) {
     ed().value = code;

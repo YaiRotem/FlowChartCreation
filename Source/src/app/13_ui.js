@@ -8,15 +8,6 @@ const UI = {
     document.documentElement.dir = S.lang === 'he' ? 'rtl' : 'ltr';
     document.querySelectorAll('[data-i18n]').forEach(el => (el.textContent = t(el.dataset.i18n)));
     document.querySelectorAll('[data-i18n-title]').forEach(el => (el.title = t(el.dataset.i18nTitle)));
-    const ps = $('presetSelect');
-    ps.innerHTML =
-      `<option value="" selected disabled>${Util.esc(t('preset'))}</option>` +
-      `<optgroup label="${Util.esc(t('tplSimple'))}">` +
-      WF_TEMPLATES.map(p => `<option value="${p.key}">${Util.esc(p[S.lang])}</option>`).join('') +
-      '</optgroup>' +
-      `<optgroup label="${Util.esc(t('tplAdvanced'))}">` +
-      PRESETS.map(p => `<option value="${p.key}">${Util.esc(p[S.lang])}</option>`).join('') +
-      '</optgroup>';
     $('dirSelect').innerHTML = Simple.DIRS.map(d => `<option value="${d}">${t('dir' + d)}</option>`).join('');
     if (S.doc) $('dirSelect').value = S.doc.dir || 'TD';
     $('textDirSelect').innerHTML = ['auto', 'rtl', 'ltr']
@@ -51,6 +42,7 @@ const UI = {
     Render.status($('renderStatus').dataset.st || 'idle');
     App.updateSaveStatus();
     Net.showStatus();
+    App.syncLook();
     if (this.libOpen) this.renderLibrary();
   },
   toast(msg, kind = 'ok', ms = 3000) {
@@ -70,18 +62,62 @@ const UI = {
     if (m.parentNode !== document.body) document.body.appendChild(m); // escape the toolbar's overflow clipping
     const btn = document.querySelector(`[data-menu="${id}"]`),
       r = btn.getBoundingClientRect();
+    if (id === 'blocksMenu') Subs.depthLabel();
     m.classList.remove('hidden');
     m.style.top = r.bottom + 6 + 'px';
-    if (S.lang === 'he') {
-      m.style.left = Math.max(8, r.left) + 'px';
-      m.style.right = 'auto';
-    } else {
-      m.style.right = Math.max(8, innerWidth - r.right) + 'px';
-      m.style.left = 'auto';
-    }
+    m.style.maxHeight = Math.max(160, innerHeight - r.bottom - 14) + 'px';
+    // under its button, ending where the button ends, and always inside the window
+    const w = m.offsetWidth,
+      x = S.lang === 'he' ? r.left : r.right - w;
+    m.style.right = 'auto';
+    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px';
+    btn.setAttribute('aria-expanded', 'true');
+    this.menuBtn = btn;
+    if (ev && ev.detail === 0) this.menuStep(m, 1); // opened with the keyboard: go to the first choice
   },
-  closeMenus() {
+  menuBtn: null,
+  closeMenus(back) {
     document.querySelectorAll('.menu').forEach(m => m.classList.add('hidden'));
+    const b = this.menuBtn;
+    if (!b) return;
+    this.menuBtn = null;
+    b.setAttribute('aria-expanded', 'false');
+    if (back) b.focus();
+  },
+  menuItems(m) {
+    return [...m.querySelectorAll('button, input:not([type=file]), select, a[href]')].filter(
+      x => x.offsetParent && !x.disabled
+    );
+  },
+  menuStep(m, d) {
+    const all = this.menuItems(m),
+      i = all.indexOf(document.activeElement);
+    if (all.length) all[i < 0 ? (d > 0 ? 0 : all.length - 1) : (i + d + all.length) % all.length].focus();
+  },
+  /** Keys inside an open menu: arrows and Tab move, Escape closes it and returns to its button. */
+  menuKey(e) {
+    const m = document.querySelector('.menu:not(.hidden)');
+    if (!m) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      this.closeMenus(true);
+      return;
+    }
+    const inside = m.contains(document.activeElement);
+    if (!inside && document.activeElement !== this.menuBtn) return;
+    const onField =
+      /^(SELECT|INPUT)$/.test(document.activeElement.tagName) && document.activeElement.type !== 'checkbox';
+    const d = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : onField ? 0 : { ArrowDown: 1, ArrowUp: -1 }[e.key] || 0;
+    if (!d) return;
+    e.preventDefault();
+    this.menuStep(m, d);
+  },
+  /** "More …" inside a menu: show or hide its extra choices. */
+  fold(btn) {
+    const box = $(btn.dataset.fold),
+      on = box.classList.toggle('hidden');
+    btn.setAttribute('aria-expanded', String(!on));
+    if (!on) box.scrollIntoView({ block: 'nearest' });
   },
   async copyFrom(id) {
     const ok = await Util.copyText($(id).value);
@@ -92,17 +128,33 @@ const UI = {
   dialog({ title, html, buttons = [], size = 'sm', onOpen }) {
     return new Promise(resolve => {
       const host = $('modalHost'),
+        before = document.activeElement,
         wrap = document.createElement('div');
       wrap.className = 'overlay';
-      wrap.innerHTML = `<div class="modal ${size}" role="dialog" aria-modal="true"><div class="mh"><h3>${Util.esc(title)}</h3><button class="btn ghost icon" data-x><svg class="i"><use href="#i-x"/></svg></button></div>
+      wrap.innerHTML = `<div class="modal ${size}" role="dialog" aria-modal="true" aria-label="${Util.esc(title)}" tabindex="-1"><div class="mh"><h3>${Util.esc(title)}</h3><button class="btn ghost icon" data-x title="${Util.esc(t('close'))}"><svg class="i"><use href="#i-x"/></svg></button></div>
         <div class="mb">${html}</div>${buttons.length ? `<div class="mf">${buttons.map((b, i) => `<button class="btn ${b.primary ? 'primary' : ''} ${b.danger ? 'danger' : ''}" data-b="${i}">${Util.esc(b.label)}</button>`).join('')}</div>` : ''}</div>`;
       const close = v => {
+        const had = wrap.contains(document.activeElement) || document.activeElement === document.body;
         wrap.remove();
         document.removeEventListener('keydown', key);
+        if (had && before && before !== document.body && before.isConnected) before.focus({ preventScroll: true }); // back to where the person was
         resolve(v);
       };
       const key = e => {
+        if (!wrap.isConnected) return document.removeEventListener('keydown', key); // closed together with all windows
         if (e.key === 'Escape' && host.lastElementChild === wrap) close(null);
+        if (e.key === 'Tab' && host.lastElementChild === wrap) {
+          // Tab stays inside the window
+          const all = UI.menuItems(wrap).concat(
+            [...wrap.querySelectorAll('summary, textarea')].filter(x => x.offsetParent)
+          );
+          all.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+          const i = all.indexOf(document.activeElement);
+          if (all.length && (i < 0 || (e.shiftKey ? i === 0 : i === all.length - 1))) {
+            e.preventDefault();
+            all[e.shiftKey ? all.length - 1 : 0].focus();
+          }
+        }
         if (e.key === 'Enter' && host.lastElementChild === wrap && e.target.tagName === 'INPUT') {
           const p = buttons.findIndex(b => b.primary);
           if (p >= 0) {
@@ -130,7 +182,7 @@ const UI = {
       if (f) {
         f.focus();
         f.select();
-      }
+      } else wrap.querySelector('.modal').focus({ preventScroll: true });
     });
   },
   prompt(title, label, def) {
@@ -157,6 +209,7 @@ const UI = {
   /* library */
   openLibrary() {
     App.saveNow();
+    if (S.owner) return OwnerLib.open();
     this.libOpen = true;
     const p = this.dialog({
       title: t('libTitle'),
@@ -169,6 +222,7 @@ const UI = {
     });
   },
   async renderLibrary() {
+    if (S.owner) return OwnerLib.draw();
     const body = $('libBody');
     if (!body) return;
     const tabs = `<div class="tabs" style="margin:-16px -16px 14px"><button class="tab ${this.libTab === 'device' ? 'on' : ''}" onclick="UI.libTab='device';UI.renderLibrary()">${t('libDevice')}</button>
@@ -178,26 +232,19 @@ const UI = {
       const items = Docs.index().filter(d => !f || d.name.toLowerCase().includes(f));
       body.innerHTML =
         tabs +
-        `<div style="display:flex;gap:8px;margin-bottom:10px"><input class="inp" style="flex:1" placeholder="${t('search')}" value="${Util.esc(this.libFilter)}" oninput="UI.libFilter=this.value;UI.renderLibrary();" id="libSearch">
-        <button class="btn" onclick="App.newDoc()"><svg class="i"><use href="#i-plus"/></svg>${t('newDoc')}</button></div>
+        `<div style="display:flex;gap:8px;margin-bottom:10px"><input class="inp" style="flex:1" placeholder="${t('search')}" value="${Util.esc(this.libFilter)}" oninput="UI.libFilter=this.value;UI.renderLibrary();" id="libSearch"></div>
         <div class="list">${
           items.length
             ? items
                 .map(
                   d => `<div class="row ${S.doc && d.id === S.doc.id ? 'cur' : ''}">
           <div class="nm"><b>${Util.esc(d.name)}</b><span>${Util.esc(d.type || '?')} · ${Util.fmtTime(d.updated)}${d.id === (S.doc && S.doc.id) ? `<span class="tag">${t('current')}</span>` : ''}${d.shared ? `<span class="tag net">${t('sharedTag')}</span>` : ''}</span></div>
-          <div class="acts"><button class="btn sm" onclick="App.openById('${d.id}')">${t('open')}</button>
-          <button class="btn sm icon" title="${t('rename')}" onclick="App.renameDoc('${d.id}')"><svg class="i"><use href="#i-edit"/></svg></button>
-          <button class="btn sm icon" title="${t('duplicate')}" onclick="App.duplicateDoc('${d.id}')"><svg class="i"><use href="#i-dup"/></svg></button>
-          <button class="btn sm icon" title="${t('history')}" onclick="UI.openHistory('${d.id}')"><svg class="i"><use href="#i-hist"/></svg></button>
-          <button class="btn sm icon danger" title="${t('del')}" onclick="App.deleteDoc('${d.id}')"><svg class="i"><use href="#i-trash"/></svg></button></div></div>`
+          <div class="acts"><button class="btn sm" onclick="App.openById('${d.id}')">${t('open')}</button></div></div>`
                 )
                 .join('')
             : `<p class="note">${t('noDocs')}</p>`
         }</div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap">
-          <button class="btn" onclick="Files.backupAll()"><svg class="i"><use href="#i-down"/></svg>${t('backupAll')}</button>
-          <label class="btn"><svg class="i"><use href="#i-up"/></svg>${t('restore')}<input type="file" class="hidden" accept=".json,.flowchart" onchange="Files.openFromInput(this)"></label>
           <span class="spacer"></span><span style="font-size:11px;color:var(--dim)">${t('storageUse', { n: Util.fmtBytes(Store.usage()) })}</span></div>`;
       const s = $('libSearch');
       if (s && this.libFilter) {
@@ -244,6 +291,7 @@ const UI = {
     }
   },
   async openHistory(id) {
+    if (S.owner) return Owner.history(id);
     const doc = id === S.doc.id ? S.doc : Docs.load(id);
     if (!doc) return;
     const h = Docs.history(id);
@@ -321,13 +369,13 @@ const UI = {
   },
   openHelp() {
     const ex = id =>
-      `<pre class="code" id="hx-${id}">${Util.esc(HELP_EX[id])}</pre><button class="btn sm primary" onclick="UI.useHelp('${id}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button>`;
+      `<pre class="code" id="hx-${id}">${Util.esc(HELP_EX[id])}</pre>${S.review ? '' : `<button class="btn sm primary" onclick="UI.useHelp('${id}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button>`}`;
     const he = S.lang === 'he';
     const html = `<div class="hp">
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn sm" onclick="document.querySelectorAll('.overlay').forEach(o=>o.remove());Guides.open('readme')"><svg class="i"><use href="#i-book"/></svg>${t('guideUser')}</button><button class="btn sm" onclick="document.querySelectorAll('.overlay').forEach(o=>o.remove());Guides.open('agents')"><svg class="i"><use href="#i-robot"/></svg>${t('guideAgents')}</button></div>
       <div class="card" style="margin-bottom:14px;border-color:var(--accent)"><h4>${t('wfHelpTitle')}</h4><p style="margin:0 0 8px;font-size:12px;color:var(--muted)">${t('wfHelpIntro')}</p>
         <div class="grid2"><div>${App.guideHtml()}</div><div><pre class="code">${Util.esc(WF_TEMPLATES[he ? 0 : 1].src)}</pre>
-        <button class="btn sm primary" onclick="App.loadPreset('${WF_TEMPLATES[he ? 0 : 1].key}');document.querySelectorAll('.overlay').forEach(o=>o.remove())"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button></div></div></div>
+        ${S.review ? '' : `<button class="btn sm primary" onclick="App.loadPreset('${WF_TEMPLATES[he ? 0 : 1].key}')"><svg class="i"><use href="#i-down"/></svg>${t('loadIntoEditor')}</button>`}</div></div></div>
       <h4 style="margin:4px 0 10px;color:var(--muted)">${t('tplAdvanced')}</h4>
       <div class="grid2">
         <div class="card"><h4>Flowchart / ${he ? 'תרשים זרימה' : 'process flow'}</h4><ul>
@@ -347,8 +395,8 @@ const UI = {
         <div class="card"><h4>State / ${he ? 'מצבים' : 'states'}</h4>${ex('state')}</div>
         <div class="card"><h4>Class / ${he ? 'מחלקות' : 'OOP'}</h4>${ex('cls')}</div>
         <div class="card"><h4>${t('saving_h')}</h4><ul>
-          <li>${he ? 'כל שינוי נשמר אוטומטית בדפדפן, כולל היסטוריית גרסאות (ספרייה ← היסטוריה).' : 'Every change autosaves in the browser, with version history (Library → History).'}</li>
-          <li>${he ? '„שמירה לקובץ” יוצר קובץ ‎.flowchart‎ להעברה/גיבוי. „גיבוי הכל” שומר את כל הספרייה.' : '“Save file” writes a portable .flowchart file. “Backup all” saves the whole library.'}</li>
+          <li>${he ? `כל שינוי נשמר אוטומטית ${S.owner ? 'כקובץ במחשב הזה' : 'בדפדפן הזה'}, כולל היסטוריית גרסאות (⋯ ← היסטוריית התרשים).` : `Every change is saved automatically ${S.owner ? 'to a file on this computer' : 'in this browser'}, with version history (⋯ → Chart history).`}</li>
+          <li>${he ? '„שמירה בשם” יוצרת עותק כקובץ ‎.flowchart‎ להעברה/גיבוי. „גיבוי הכל” (בתפריט ⋯) שומר את כל הספרייה.' : '“Save as…” writes a copy as a portable .flowchart file. “Backup all” (in the ⋯ menu) saves the whole library.'}</li>
           <li>${he ? 'גררו קובץ ‎.flowchart / .mmd‎ לחלון כדי לפתוח.' : 'Drag a .flowchart / .mmd file onto the window to open it.'}</li>
           <li>${he ? 'שיתוף ברשת: הפעילו את start_server ולחצו „שיתוף” – הסוקרים רואים עדכונים בזמן אמת.' : 'LAN sharing: run start_server, press “Share” – reviewers see updates live.'}</li></ul></div>
         <div class="card"><h4>${t('shortcuts')}</h4><ul>
@@ -361,8 +409,7 @@ const UI = {
     this.dialog({ title: t('helpTitle'), size: '', html, buttons: [{ label: t('close'), value: null }] });
   },
   useHelp(id) {
-    App.loadTemplate({ mode: 'mermaid', code: HELP_EX[id] });
-    document.querySelectorAll('.overlay').forEach(o => o.remove());
+    App.newFrom({ mode: 'mermaid', code: HELP_EX[id] });
   }
 };
 

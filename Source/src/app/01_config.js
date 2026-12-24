@@ -13,7 +13,7 @@ const LS_PREFIX = 'fcc.v2.';
 const LIMITS = {
   codeChars: 200000,
   nameChars: 80,
-  projectBytes: 5e6,
+  projectBytes: 50e6, // a backup of a whole library can be large
   maxDim: 16000,
   maxArea: 120e6,
   history: 20,
