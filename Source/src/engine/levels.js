@@ -9,7 +9,9 @@
        along their own lanes beside the blocks
      • groups (# lines) are lanes across the flow, one after another; where two groups share a level
        the lane border steps around their blocks; a group written again gets a new lane further on
-     • "section: …" comments are bands over the levels they cover
+     • "section: …" comments are bands over the levels they cover; a section inside a branch (3.3) is an outline around
+       its own blocks – a rectilinear shape with notches and holes where blocks that are not in it lie – and room is kept
+       around it so that no other block sits inside it
      • expanded sub-flows are frames laid out the same way inside
    Works in flow coordinates (u = along the flow, v = across), so TD / BT / LR / RL share one engine.
    ===================================================================== */
@@ -25,6 +27,10 @@ const Levels = (() => {
   const BP = 16,
     LH = 16,
     LANE = 14; // comment bands: clearance between the band border and blocks / arrows; height of the comment text line
+  const SG = 18, // sections along branches: border to border (also a nested section to the edge of the hole it sits in)
+    FG = 48, // a section's border to a block of another branch
+    HM = 20, // a hole's edge to the block left out of the section
+    SECP = 3; // cost per pixel for an arrow of other blocks running through a section (it goes around where there is room)
   const SIDE = 20,
     SIDE_STEP = 14,
     R = 8,
@@ -263,6 +269,27 @@ const Levels = (() => {
       nameCache.set(text, r);
       return r;
     };
+    // section names: bold with a little letter spacing (3.3)
+    const bandCache = new Map();
+    const bandName = text => {
+      if (bandCache.has(text)) return bandCache.get(text);
+      const t = document.createElementNS(NS, 'text');
+      t.style.fontSize = '13px';
+      t.style.fontWeight = '700';
+      t.style.letterSpacing = '0.04em';
+      t.textContent = text;
+      labelLayer.appendChild(t);
+      let b;
+      try {
+        b = t.getBBox();
+      } catch {
+        b = { width: text.length * 8, height: 16 };
+      }
+      t.remove();
+      const r = { w: b.width || text.length * 8, h: b.height || 16 };
+      bandCache.set(text, r);
+      return r;
+    };
     const titleOf = fid => {
       const c = clusterEls.get(fid),
         lab = c && c.querySelector(':scope > g.cluster-label');
@@ -429,11 +456,13 @@ const Levels = (() => {
 
       // across: centred on the blocks they connect to, never overlapping
       const v = new Map();
-      const sepOf = (a, b) =>
+      const secX = new Map(); // extra room between two neighbours in a row, so that sections along branches keep others out
+      const sepBase = (a, b) =>
         (S.get(a).ac + S.get(b).ac) / 2 +
         NODE_GAP +
         (hasLanes && laneOf(a) !== laneOf(b) ? LANE_EXTRA : 0) +
         (wv.get(a + '|' + b) || 0);
+      const sepOf = (a, b) => sepBase(a, b) + (secX.get(a + '|' + b) || 0);
       const place = (row, wish) => {
         const p = pav(
           row.map(wish),
@@ -477,25 +506,208 @@ const Levels = (() => {
         }
         return false;
       };
-      for (let pass = 0; pass < 3; pass++) {
-        for (let L = 1; L <= maxL; L++) {
-          const r = rows[L];
-          for (const dirn of [1, -1])
-            for (let k = 0; k < r.length; k++) {
-              const i = dirn > 0 ? k : r.length - 1 - k,
-                p = chainUp(r[i]);
-              if (p) tryMove(r, i, v.get(p));
-            }
+      const straighten = () => {
+        for (let pass = 0; pass < 3; pass++) {
+          for (let L = 1; L <= maxL; L++) {
+            const r = rows[L];
+            for (const dirn of [1, -1])
+              for (let k = 0; k < r.length; k++) {
+                const i = dirn > 0 ? k : r.length - 1 - k,
+                  p = chainUp(r[i]);
+                if (p) tryMove(r, i, v.get(p));
+              }
+          }
+          for (let L = maxL - 1; L >= 0; L--) {
+            const r = rows[L];
+            for (const dirn of [1, -1])
+              for (let k = 0; k < r.length; k++) {
+                const i = dirn > 0 ? k : r.length - 1 - k,
+                  c = chainDown(r[i]);
+                if (c) tryMove(r, i, v.get(c));
+              }
+          }
         }
-        for (let L = maxL - 1; L >= 0; L--) {
-          const r = rows[L];
-          for (const dirn of [1, -1])
-            for (let k = 0; k < r.length; k++) {
-              const i = dirn > 0 ? k : r.length - 1 - k,
-                c = chainDown(r[i]);
-              if (c) tryMove(r, i, v.get(c));
-            }
+      };
+      straighten();
+
+      // ---- sections along branches (3.3): each connected part of an outline section ("comp") – its blocks (mem) and the
+      // blocks left out between them (reg = mem + those). Room is made across so that blocks of other branches stay FG
+      // clear of its border, other sections SG, and the blocks left out sit in holes BP + HM clear of its own blocks ----
+      const OL = [];
+      (G.lv.bands || []).forEach(([text, ids, emb], bi) => {
+        if (!emb) return;
+        const mem = ids.filter(id => lev.has(id)),
+          ems = new Set(emb.filter(id => lev.has(id)));
+        if (!mem.length) return;
+        const ms = new Set(mem),
+          par = new Map(mem.map(id => [id, id]));
+        const find = x => {
+          while (par.get(x) !== x) x = par.get(x);
+          return x;
+        };
+        for (const e of E) if (ms.has(e.rf) && ms.has(e.rt)) par.set(find(e.rf), find(e.rt));
+        const parts = new Map();
+        for (const id of mem) {
+          const r = find(id);
+          if (!parts.has(r)) parts.set(r, []);
+          parts.get(r).push(id);
         }
+        for (const list of parts.values()) {
+          const reg = new Set(list),
+            st = list.slice();
+          while (st.length) {
+            const x = st.pop();
+            for (const e of E) {
+              const y = e.rf === x ? e.rt : e.rt === x ? e.rf : null;
+              if (y && ems.has(y) && !reg.has(y)) {
+                reg.add(y);
+                st.push(y);
+              }
+            }
+          }
+          const ls = list.map(id => lev.get(id));
+          OL.push({ text, bi, mem: new Set(list), reg, lo: Math.min(...ls), hi: Math.max(...ls) });
+        }
+      });
+      const every = (A, f) => {
+        for (const x of A) if (!f(x)) return false;
+        return true;
+      };
+      // T inside C (T's blocks are C's blocks), T in a hole of C (T's blocks are left out of C), T and C apart
+      const inside = (T, C) => T !== C && every(T.mem, x => C.mem.has(x)) && (T.mem.size < C.mem.size || T.bi > C.bi);
+      const inHole = (T, C) => T !== C && every(T.mem, x => C.reg.has(x) && !C.mem.has(x));
+      const apart = (T, C) => T !== C && every(T.mem, x => !C.reg.has(x)) && every(C.mem, x => !T.reg.has(x));
+      // across: a block with the labels of the arrows into it (beside the arrow's last stretch, either side)
+      const labIn = new Map();
+      for (const e of E) {
+        const ls = e.label && labelSize(e.label);
+        if (ls) labIn.set(e.rt, Math.max(labIn.get(e.rt) || 0, ls.ac + LGAP + 4));
+      }
+      const bx1 = id => v.get(id) - Math.max(S.get(id).ac / 2, labIn.get(id) || 0),
+        bx2 = id => v.get(id) + Math.max(S.get(id).ac / 2, labIn.get(id) || 0);
+      // a comp's border across (a, z) and the room it keeps (ra, rz: with its name when the name sits beside it)
+      const olExt = () => {
+        OL.forEach(C => (C.ext = null));
+        for (const C of OL.slice().sort((x, y) => x.mem.size - y.mem.size || y.bi - x.bi)) {
+          let a = Infinity,
+            z = -Infinity;
+          for (const id of C.mem) {
+            a = Math.min(a, bx1(id));
+            z = Math.max(z, bx2(id));
+          }
+          a -= BP;
+          z += BP;
+          for (const T of OL)
+            if (T.ext && inside(T, C)) {
+              a = Math.min(a, T.ext.ra - SG);
+              z = Math.max(z, T.ext.rz + SG);
+            }
+          const w = bandName(C.text).w;
+          let ra = a,
+            rz = z;
+          if (vert) {
+            if (besides) {
+              if (bandAt === 'left') ra = a - w - 20;
+              else rz = z + w + 20;
+            } else {
+              if (z - a < w + 24) {
+                if (rtl) a = z - w - 24;
+                else z = a + w + 24;
+              }
+              // the name's line: arrows coming in through the top cross it – keep a free stretch for the name between them
+              const top = dir === 'TD' ? C.lo : C.hi,
+                cs = [];
+              for (const e of E)
+                if (
+                  dir === 'TD'
+                    ? C.mem.has(e.rt) && lev.get(e.rt) === top && lev.get(e.rf) < top
+                    : C.mem.has(e.rf) && lev.get(e.rf) === top && lev.get(e.rt) > top
+                )
+                  cs.push(v.get(dir === 'TD' ? e.rt : e.rf));
+              const fits = () => {
+                const lo = a + 12,
+                  hi = z - 12,
+                  P = [lo - 14, ...cs.filter(c => c > lo - 14 && c < hi + 14).sort((x, y) => x - y), hi + 14];
+                for (let k = 1; k < P.length; k++) if (P[k] - P[k - 1] - 28 >= w) return true;
+                return false;
+              };
+              if (cs.length && !fits()) {
+                const left = a - (Math.min(...cs) - 14 - w - 12),
+                  right = Math.max(...cs) + 14 + w + 12 - z;
+                if (left < right || (left === right && !rtl)) a -= Math.max(0, left);
+                else z += Math.max(0, right);
+              }
+              ra = Math.min(ra, a);
+              rz = Math.max(rz, z);
+            }
+          } else if (!besides) {
+            if (!above) a -= 10 + LH + 8;
+            ra = a - (above ? 10 + LH + 8 : 0);
+          }
+          C.ext = { a, z, ra, rz };
+        }
+      };
+      if (OL.length) {
+        const holeX = (C, id) => {
+          for (const T of OL) if (T.mem.has(id) && inHole(T, C) && T.ext) return [T.ext.ra - SG, T.ext.rz + SG];
+          return [bx1(id) - HM, bx2(id) + HM];
+        };
+        // a block outside a comp: its own extent, or that of the sections it is in that lie apart from the comp
+        const foreignX = (C, id) => {
+          let l = Infinity,
+            r = -Infinity;
+          for (const T of OL)
+            if (T.reg.has(id) && apart(T, C)) {
+              l = Math.min(l, T.ext.ra);
+              r = Math.max(r, T.ext.rz);
+            }
+          return l < Infinity ? { l, r, gap: SG } : { l: bx1(id), r: bx2(id), gap: FG };
+        };
+        // the comp sits in a hole of P and the block is P's: P keeps them apart (BP + SG), not this comp
+        const skip = (C, id) => OL.some(P => P.mem.has(id) && inHole(C, P));
+        for (let round = 0; round < 8; round++) {
+          olExt();
+          let changed = false;
+          for (const C of OL)
+            for (let L = C.lo; L <= C.hi; L++) {
+              const row = rows[L],
+                cls = id => (C.mem.has(id) ? 'm' : C.reg.has(id) ? 'e' : 'o'),
+                inR = row.map(id => cls(id) !== 'o'),
+                first = inR.indexOf(true),
+                last = inR.lastIndexOf(true);
+              if (first < 0) continue;
+              for (let k = 1; k < row.length; k++) {
+                const a = row[k - 1],
+                  b = row[k],
+                  ca = cls(a),
+                  cb = cls(b);
+                let d = 0;
+                if (ca !== 'o' && cb === 'o' && k > last && !skip(C, b)) {
+                  const f = foreignX(C, b);
+                  d = C.ext.rz + f.gap - f.l;
+                } else if (ca === 'o' && cb !== 'o' && k - 1 < first && !skip(C, a)) {
+                  const f = foreignX(C, a);
+                  d = f.r + f.gap - C.ext.ra;
+                } else if (ca === 'm' && cb === 'e') d = bx2(a) + BP - holeX(C, b)[0];
+                else if (ca === 'e' && cb === 'm') d = holeX(C, a)[1] + BP - bx1(b);
+                if (d <= 0.5) continue;
+                const key = a + '|' + b,
+                  want = Math.min(900, v.get(b) - v.get(a) + d - sepBase(a, b));
+                if (want > (secX.get(key) || 0) + 0.5) {
+                  secX.set(key, want);
+                  changed = true;
+                }
+              }
+            }
+          if (!changed) break;
+          for (let it = 0; it < 3; it++) {
+            for (let L = 1; L <= maxL; L++) place(rows[L], wishBy(preds));
+            for (let L = maxL - 1; L >= 0; L--) place(rows[L], wishBy(succs));
+          }
+          for (let L = 1; L <= maxL; L++) place(rows[L], wishBy(preds));
+          straighten();
+        }
+        olExt();
       }
 
       // where every block (also inside frames) sits across, before rows are spaced along the flow
@@ -565,6 +777,7 @@ const Levels = (() => {
       }
       // along: rows one after another; room for lane and comment headers where a lane / comment starts (top-to-bottom flows)
       const bandsLv = (G.lv.bands || [])
+        .filter(b => !b[2])
         .map(([text, ids]) => {
           const ls = ids.filter(id => lev.has(id)).map(id => lev.get(id));
           return ls.length ? { text, lo: Math.min(...ls), hi: Math.max(...ls) } : null;
@@ -615,19 +828,46 @@ const Levels = (() => {
         }
         if (!vert && besides) {
           // flows across: the text beside the band needs room along the flow on that side
-          const room = nameSize(b.text).w + 24,
+          const room = bandName(b.text).w + 24,
             screenLeftIsLo = dir === 'LR',
             lo = (bandAt === 'left') === screenLeftIsLo;
           if (lo) preOut[b.lo] = Math.max(preOut[b.lo], room);
           else postOut[b.hi] = Math.max(postOut[b.hi], room);
         }
       }
+      // sections along branches: the same room along the flow, stepped in (by at least SG) inside the sections and bands
+      // they sit in that start or end on the same level; at the start also room for the labels of the arrows coming in
+      const stepLoOl = Math.max(stepLo, SG),
+        stepHiOl = Math.max(stepHi, SG);
+      for (const C of OL) {
+        const outer = T => T !== C && (inside(C, T) || inHole(C, T));
+        C.kLo = bandsLv.filter(o => o.lo === C.lo).length + OL.filter(T => T.lo === C.lo && outer(T)).length;
+        C.kHi = bandsLv.filter(o => o.hi === C.hi).length + OL.filter(T => T.hi === C.hi && outer(T)).length;
+        let labLo = 0;
+        for (const e of E)
+          if (C.mem.has(e.rt) && lev.get(e.rt) === C.lo && !C.mem.has(e.rf)) {
+            const ls = labelSize(e.label);
+            if (ls) labLo = Math.max(labLo, ls.al + 10);
+          }
+        const txtLo = dir === 'TD' && !besides && !above ? TXT : 0,
+          txtHi = dir === 'BT' && !besides && !above ? TXT : 0;
+        preIn[C.lo] = Math.max(preIn[C.lo], BP + labLo + txtLo + C.kLo * stepLoOl);
+        preOut[C.lo] = Math.max(preOut[C.lo], BP, dir === 'TD' && above ? TXT : 0);
+        postIn[C.hi] = Math.max(postIn[C.hi], BP + txtHi + C.kHi * stepHiOl);
+        postOut[C.hi] = Math.max(postOut[C.hi], BP, dir === 'BT' && above ? TXT : 0);
+        if (!vert && besides) {
+          const room = bandName(C.text).w + 24,
+            lo = (bandAt === 'left') === (dir === 'LR');
+          if (lo) preOut[C.lo] = Math.max(preOut[C.lo], room);
+          else postOut[C.hi] = Math.max(postOut[C.hi], room);
+        }
+      }
       // a band's ends along the flow (its own step in on a shared level), and how far outside the innermost band it is drawn
       const bandU = b => ({
-        u1: rowTop[b.lo] - strip[b.lo] - preIn[b.lo] + b.kLo * stepLo,
-        u2: rowBot(b.hi) + postIn[b.hi] - b.kHi * stepHi
+        u1: rowTop[b.lo] - strip[b.lo] - preIn[b.lo] + b.kLo * (b.mem ? stepLoOl : stepLo),
+        u2: rowBot(b.hi) + postIn[b.hi] - b.kHi * (b.mem ? stepHiOl : stepHi)
       });
-      const ACR = !vert ? TXT : besides ? Math.max(0, ...bandsLv.map(b => nameSize(b.text).w)) + 24 : 12;
+      const ACR = !vert ? TXT : besides ? Math.max(0, ...bandsLv.map(b => bandName(b.text).w)) + 24 : 12;
       const bandOut = b => (bandD - b.d) * ACR;
       const before = L => strip[L] + preIn[L] + preOut[L],
         after = L => postIn[L] + postOut[L];
@@ -692,7 +932,8 @@ const Levels = (() => {
               u2: x.u2 + o.du,
               v1: x.v1 + o.dv,
               v2: x.v2 + o.dv,
-              at: [x.at[0] + o.du, x.at[1] + o.dv]
+              at: [x.at[0] + o.du, x.at[1] + o.dv],
+              poly: x.poly && x.poly.map(P => P.map(([a, c]) => [a + o.du, c + o.dv]))
             });
         } else boxes.set(id, b);
       }
@@ -747,8 +988,7 @@ const Levels = (() => {
       const NV0 = Math.min(...[...boxes.values(), ...frames.values()].map(b => b.v1)),
         NV1 = Math.max(...[...boxes.values(), ...frames.values()].map(b => b.v2));
       const labelBlocks = [],
-        laneName = new Map(),
-        bandName = [];
+        laneName = new Map();
       if (vert) {
         // a free stretch of the header strip: not where an arrow comes down into the row, not on another name
         const freeAt = (L, w, fromLow, lo, hi) => {
@@ -800,6 +1040,295 @@ const Levels = (() => {
         }
       }
 
+      // ---- sections along branches: the outline. A box around the comp's blocks (and the labels coming in, nested
+      // sections + SG) along the levels it covers, minus holes around what lies inside it but is not in it; a hole with
+      // none of the comp's blocks beyond it on one side opens there (a notch). Traced on the grid of their edges. ----
+      const olText = []; // where section names along branches sit (arrows and labels keep clear of them)
+      const ovl = (p, q, g = 0) => p.u2 > q.u1 - g && p.u1 < q.u2 + g && p.v2 > q.v1 - g && p.v1 < q.v2 + g;
+      const grow4 = (r, g) => ({ u1: r.u1 - g, u2: r.u2 + g, v1: r.v1 - g, v2: r.v2 + g });
+      const labUp = new Map(); // along the flow: room above a block for the label of an arrow coming in
+      for (const e of E) {
+        const ls = e.label && labelSize(e.label);
+        if (ls) labUp.set(e.rt, Math.max(labUp.get(e.rt) || 0, ls.al + 10));
+      }
+      const thing = id => {
+        const b = box(id);
+        return { u1: b.u1 - (labUp.get(id) || 0), u2: b.u2, v1: bx1(id), v2: bx2(id) };
+      };
+      // the outline of a box with holes: loops of corner points (rectilinear), traced on the grid of all their edges
+      const trace = (B, holes) => {
+        const U = [...new Set([B.u1, B.u2, ...holes.flatMap(h => [h.u1, h.u2])])]
+            .filter(x => x >= B.u1 && x <= B.u2)
+            .sort((a, b) => a - b),
+          V = [...new Set([B.v1, B.v2, ...holes.flatMap(h => [h.v1, h.v2])])]
+            .filter(x => x >= B.v1 && x <= B.v2)
+            .sort((a, b) => a - b);
+        const IN = (i, j) => {
+          if (i < 0 || j < 0 || i >= U.length - 1 || j >= V.length - 1) return false;
+          const a = (U[i] + U[i + 1]) / 2,
+            c = (V[j] + V[j + 1]) / 2;
+          return !holes.some(h => a > h.u1 && a < h.u2 && c > h.v1 && c < h.v2);
+        };
+        const E2 = new Map(),
+          add = (p, q) => {
+            const k = p.join();
+            if (!E2.has(k)) E2.set(k, []);
+            E2.get(k).push(q);
+          };
+        for (let i = 0; i < U.length - 1; i++)
+          for (let j = 0; j < V.length - 1; j++)
+            if (IN(i, j)) {
+              if (!IN(i - 1, j)) add([i, j], [i, j + 1]);
+              if (!IN(i, j + 1)) add([i, j + 1], [i + 1, j + 1]);
+              if (!IN(i + 1, j)) add([i + 1, j + 1], [i + 1, j]);
+              if (!IN(i, j - 1)) add([i + 1, j], [i, j]);
+            }
+        const loops = [];
+        for (;;) {
+          const k0 = [...E2.keys()][0];
+          if (k0 == null) break;
+          let k = k0,
+            L = [];
+          for (let n = 0; n < 4000 && E2.has(k); n++) {
+            const list = E2.get(k),
+              q = list.pop();
+            if (!list.length) E2.delete(k);
+            L.push(q);
+            k = q.join();
+          }
+          L = L.filter((q, i) => {
+            const a = L[(i + L.length - 1) % L.length],
+              c = L[(i + 1) % L.length];
+            return !((a[0] === q[0] && c[0] === q[0]) || (a[1] === q[1] && c[1] === q[1]));
+          });
+          if (L.length >= 4) loops.push(L.map(([i, j]) => [U[i], V[j]]));
+        }
+        return { loops, U, V, IN };
+      };
+      const olGeo = (extra = new Map()) => {
+        for (const C of OL.slice().sort((x, y) => x.reg.size - y.reg.size || x.mem.size - y.mem.size || y.bi - x.bi)) {
+          const { u1, u2 } = bandU(C),
+            B = { u1, u2, v1: C.ext.a, v2: C.ext.z },
+            more = extra.get(C) || { grow: [], cut: [] };
+          for (const r of more.grow) {
+            B.u1 = Math.min(B.u1, r.u1 - 6);
+            B.u2 = Math.max(B.u2, r.u2 + 6);
+            B.v1 = Math.min(B.v1, r.v1 - 6);
+            B.v2 = Math.max(B.v2, r.v2 + 6);
+          }
+          const mine = [...C.mem].map(thing);
+          for (const T of OL) if (T.B && inside(T, C)) mine.push(grow4(withName(T), SG));
+          // what lies inside but is not in this comp: blocks left out (in a hole of their own section + SG), others
+          const items = [],
+            byT = new Map();
+          for (const id of G.ids) {
+            if (C.mem.has(id) || !ovl(box(id), B, -1)) continue;
+            const T = OL.find(T => T.B && T.mem.has(id) && !inside(T, C) && !inside(C, T));
+            if (T) {
+              if (!byT.has(T)) byT.set(T, { ...grow4(withName(T), SG), ids: new Set(T.reg) });
+              continue;
+            }
+            items.push({ ...grow4(thing(id), HM), ids: new Set([id]) });
+          }
+          items.push(...byT.values(), ...more.cut.map(r => ({ ...grow4(r, 6), ids: new Set() })));
+          // overlapping ones, and blocks joined by an arrow (a sub-branch left out), are one hole – unless that hole would
+          // take in one of the comp's own blocks
+          const joined = (a, b) => {
+            if (ovl(a, b)) return true;
+            for (const e of E)
+              if ((a.ids.has(e.rf) && b.ids.has(e.rt)) || (a.ids.has(e.rt) && b.ids.has(e.rf))) return true;
+            return false;
+          };
+          const join = (a, b) => ({
+            u1: Math.min(a.u1, b.u1),
+            u2: Math.max(a.u2, b.u2),
+            v1: Math.min(a.v1, b.v1),
+            v2: Math.max(a.v2, b.v2),
+            ids: new Set([...a.ids, ...b.ids])
+          });
+          let holes = items.slice();
+          for (let again = true; again;) {
+            again = false;
+            for (let i = 0; i < holes.length && !again; i++)
+              for (let j = i + 1; j < holes.length; j++)
+                if (joined(holes[i], holes[j])) {
+                  const h = join(holes[i], holes[j]);
+                  if (!ovl(holes[i], holes[j]) && mine.some(t => ovl(t, h, -1))) continue;
+                  holes[i] = h;
+                  holes.splice(j, 1);
+                  again = true;
+                  break;
+                }
+          }
+          // a hole's edge never lies on an arrow line: it moves to the inner side of the line
+          for (const h of holes)
+            for (const p of paths)
+              for (let k = 1; k < p.pts.length; k++) {
+                const [a1, c1] = p.pts[k - 1],
+                  [a2, c2] = p.pts[k];
+                if (Math.abs(a1 - a2) < 0.01 && Math.max(c1, c2) > h.v1 && Math.min(c1, c2) < h.v2) {
+                  if (Math.abs(a1 - h.u1) < 9) h.u1 = a1 + 9;
+                  if (Math.abs(a1 - h.u2) < 9) h.u2 = a1 - 9;
+                }
+                if (Math.abs(c1 - c2) < 0.01 && Math.max(a1, a2) > h.u1 && Math.min(a1, a2) < h.u2) {
+                  if (Math.abs(c1 - h.v1) < 9) h.v1 = c1 + 9;
+                  if (Math.abs(c1 - h.v2) < 9) h.v2 = c1 - 9;
+                }
+              }
+          // open a hole towards a side where none of the comp's own blocks lie beyond it (and where only a sliver is left)
+          const FAR = 40,
+            SNAP = 14;
+          holes = holes.map(h0 => {
+            const h = { ...h0 };
+            const ovU = t => t.u2 > h.u1 && t.u1 < h.u2,
+              ovV = t => t.v2 > h.v1 && t.v1 < h.v2;
+            if (h.u2 > B.u2 - SNAP || !mine.some(t => t.u1 >= h.u2 - 1 && ovV(t))) h.u2 = B.u2 + FAR;
+            if (h.u1 < B.u1 + SNAP || !mine.some(t => t.u2 <= h.u1 + 1 && ovV(t))) h.u1 = B.u1 - FAR;
+            if (h.v2 > B.v2 - SNAP || !mine.some(t => t.v1 >= h.v2 - 1 && ovU(t))) h.v2 = B.v2 + FAR;
+            if (h.v1 < B.v1 + SNAP || !mine.some(t => t.v2 <= h.v1 + 1 && ovU(t))) h.v1 = B.v1 - FAR;
+            return h;
+          });
+          // the comp's own blocks are never cut out: a hole that reaches one is cut back on the side that loses least
+          // (and that keeps the blocks it was made for)
+          const own = [...C.mem].map(id => grow4(box(id), 4));
+          for (const h of holes)
+            for (let k = 0; k < 4; k++) {
+              const t = own.find(o => ovl(o, h));
+              if (!t) break;
+              const cores = [...h.ids].filter(id => box(id)).map(id => box(id));
+              const opts = [
+                { ...h, u2: t.u1 },
+                { ...h, u1: t.u2 },
+                { ...h, v2: t.v1 },
+                { ...h, v1: t.v2 }
+              ].filter(o => o.u2 > o.u1 && o.v2 > o.v1);
+              const area = o =>
+                (Math.min(o.u2, B.u2) - Math.max(o.u1, B.u1)) * (Math.min(o.v2, B.v2) - Math.max(o.v1, B.v1));
+              const keeps = o => cores.every(c => c.u1 >= o.u1 && c.u2 <= o.u2 && c.v1 >= o.v1 && c.v2 <= o.v2);
+              opts.sort((x, y) => keeps(y) - keeps(x) || area(y) - area(x));
+              if (!opts.length) {
+                h.u2 = h.u1;
+                break;
+              }
+              Object.assign(h, opts[0]);
+            }
+          holes = holes.filter(h => h.u2 > h.u1 + 1 && h.v2 > h.v1 + 1);
+          const tr = trace(B, holes);
+          C.B = B;
+          C.holes = holes;
+          C.poly = tr.loops;
+          C.grid = tr;
+          olName(C);
+        }
+      };
+      // a comp with its name (a section around it, or the hole it sits in, keeps SG clear of both)
+      const withName = T => ({
+        u1: Math.min(T.B.u1, T.name.rect.u1),
+        u2: Math.max(T.B.u2, T.name.rect.u2),
+        v1: Math.min(T.B.v1, T.name.rect.v1),
+        v2: Math.max(T.B.v2, T.name.rect.v2)
+      });
+      // the name of a comp: in its top corner (left in English, right in Hebrew) on its own line, just above it, or beside
+      // it; where an arrow comes in at that corner, the other top corner; else the first free stretch of its top line
+      const olName = C => {
+        const w = bandName(C.text).w,
+          { U, V, IN } = C.grid,
+          B = C.B;
+        const segs = [];
+        if (vert) {
+          const i = dir === 'TD' ? 0 : U.length - 2;
+          for (let j = 0; j < V.length - 1; j++)
+            if (IN(i, j)) {
+              const s = segs[segs.length - 1];
+              if (s && Math.abs(s[1] - V[j]) < 0.01) s[1] = V[j + 1];
+              else segs.push([V[j], V[j + 1]]);
+            }
+        } else
+          for (let i = 0; i < U.length - 1; i++)
+            if (IN(i, 0)) {
+              const s = segs[segs.length - 1];
+              if (s && Math.abs(s[1] - U[i]) < 0.01) s[1] = U[i + 1];
+              else segs.push([U[i], U[i + 1]]);
+            }
+        if (!segs.length) segs.push(vert ? [B.v1, B.v2] : [B.u1, B.u2]);
+        // which end of the run is the screen's left
+        const loLeft = vert ? true : dir === 'LR',
+          wantLo = loLeft !== rtl;
+        const ordered = wantLo ? segs : segs.slice().reverse();
+        const seg =
+          ordered.find(s => s[1] - s[0] >= w + 24) || ordered.slice().sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
+        let line; // the text's line (u for top-to-bottom flows, v for flows across)
+        if (vert) {
+          const topU = dir === 'TD' ? B.u1 : B.u2,
+            inward = dir === 'TD' ? 1 : -1;
+          line = above
+            ? topU - inward * (6 + LH / 2)
+            : besides
+              ? topU + inward * (8 + LH / 2)
+              : topU + inward * (10 + LH / 2);
+        } else {
+          line = above ? B.v1 - 6 - LH / 2 : B.v1 + (besides ? 8 : 10) + LH / 2;
+          if (besides) {
+            // beside the end of a flow across: not where the arrows leave (or come into) the blocks at that end
+            const out = (bandAt === 'left') === (dir === 'LR') ? -1 : 1,
+              L0 = out < 0 ? C.lo : C.hi,
+              vcs = [...C.mem].filter(id => lev.get(id) === L0).map(id => box(id).vc);
+            const bad = q => vcs.some(c => Math.abs(c - q) < LH / 2 + 18);
+            for (let d = 0; d < 200 && bad(line); d += 2)
+              if (!bad(line + d)) line += d;
+              else if (!bad(line - d)) line -= d;
+          }
+        }
+        const xs = [];
+        for (const p of paths)
+          for (let k = 1; k < p.pts.length; k++) {
+            const [a1, c1] = p.pts[k - 1],
+              [a2, c2] = p.pts[k];
+            if (vert && Math.abs(c1 - c2) < 0.01 && (a1 - line) * (a2 - line) <= 0) xs.push(c1);
+            if (!vert && Math.abs(a1 - a2) < 0.01 && (c1 - line) * (c2 - line) <= 0) xs.push(a1);
+          }
+        const free = x => !xs.some(c => c > x - 10 && c < x + w + 10);
+        let x; // the text runs from x to x + w along the run
+        if (besides) {
+          const out = vert ? (bandAt === 'left' ? -1 : 1) : (bandAt === 'left') === (dir === 'LR') ? -1 : 1;
+          const edge = vert ? (out < 0 ? seg[0] : seg[1]) : out < 0 ? B.u1 : B.u2;
+          x = out < 0 ? edge - 12 - w : edge + 12;
+        } else {
+          const lo = seg[0] + 12,
+            hi = seg[1] - 12 - w;
+          x = wantLo ? lo : hi;
+          if (!free(x)) {
+            if (free(wantLo ? hi : lo)) x = wantLo ? hi : lo;
+            else {
+              // the first free stretch from the preferred corner inwards
+              const cand = [...xs.map(c => c + 12), ...xs.map(c => c - 12 - w)].filter(
+                q => q >= lo && q <= hi && free(q)
+              );
+              cand.sort((a, b) => (wantLo ? a - b : b - a));
+              if (cand.length) x = cand[0];
+            }
+          }
+        }
+        const anchor = besides ? (bandAt === 'left' ? 'end' : 'start') : rtl ? 'end' : 'start';
+        // the anchor point: the text's start (screen left) for 'start', its end for 'end'
+        const scrLeftIsLo = vert || dir === 'LR',
+          leftEnd = scrLeftIsLo ? x : x + w,
+          rightEnd = scrLeftIsLo ? x + w : x,
+          ax = anchor === 'start' ? leftEnd : rightEnd;
+        C.name = {
+          at: vert ? [line, ax] : [ax, line],
+          anchor,
+          w,
+          rect: vert
+            ? { u1: line - LH / 2, u2: line + LH / 2, v1: x - 5, v2: x + w + 5 }
+            : { u1: x - 5, u2: x + w + 5, v1: line - LH / 2, v2: line + LH / 2 }
+        };
+      };
+      if (OL.length) {
+        olGeo();
+        for (const C of OL) olText.push(C.name.rect);
+      }
+
       // ---- the other arrows. Down to a later level (skips, cross arrows between branches): bottom → top, like every arrow
       // down. Back up (returning) and within one level: side → side. Each takes the shortest square-cornered path through
       // the free gaps that does not run on top of another arrow; where that is impossible the gap is widened (see layoutGraphW).
@@ -830,7 +1359,7 @@ const Levels = (() => {
           };
           if (!inF(e.from) && !inF(e.to)) o.push(fb);
         }
-        return o.concat(labelBlocks);
+        return o.concat(labelBlocks, olText);
       };
       const tidy = pts => {
         const o = [];
@@ -911,6 +1440,19 @@ const Levels = (() => {
         DV = [0, 0, 1, -1]; // directions: 0 u+, 1 u-, 2 v+, 3 v-
       function search(e, A, B, S0, E0) {
         const obs = obstacles(e);
+        // sections along branches that this arrow is not part of: it goes around them where there is room
+        const pen = OL.filter(C => C.B && !C.reg.has(e.rf) && !C.reg.has(e.rt)).map(C => grow4(C.B, 12));
+        const inPen = (u1, v1, u2, v2) => {
+          let c = 0;
+          for (const r of pen) {
+            if (u1 === u2) {
+              if (u1 > r.u1 && u1 < r.u2)
+                c += Math.max(0, Math.min(Math.max(v1, v2), r.v2) - Math.max(Math.min(v1, v2), r.v1));
+            } else if (v1 > r.v1 && v1 < r.v2)
+              c += Math.max(0, Math.min(Math.max(u1, u2), r.u2) - Math.max(Math.min(u1, u2), r.u1));
+          }
+          return c;
+        };
         const R = {
           u1: Math.min(A.u1, B.u1) - 260,
           u2: Math.max(A.u2, B.u2) + 260,
@@ -935,6 +1477,10 @@ const Levels = (() => {
           Vs.push(gv1 - M - k * LANE, gv2 + M + k * LANE);
         }
         for (const o of near) {
+          U.push(o.u1 - M, o.u2 + M);
+          Vs.push(o.v1 - M, o.v2 + M);
+        }
+        for (const o of pen) {
           U.push(o.u1 - M, o.u2 + M);
           Vs.push(o.v1 - M, o.v2 + M);
         }
@@ -1068,7 +1614,12 @@ const Levels = (() => {
             if (!(i2 === iE && j2 === jE) && inside(UU[i2], VV[j2], M - 1)) continue;
             if (!segFree(UU[i], VV[j], UU[i2], VV[j2])) continue;
             const len = Math.abs(UU[i2] - UU[i]) + Math.abs(VV[j2] - VV[j]);
-            const c = gc + len + (nd !== d ? BEND : 0) + ON_TOP * onTop(UU[i], VV[j], UU[i2], VV[j2]);
+            const c =
+              gc +
+              len +
+              (nd !== d ? BEND : 0) +
+              ON_TOP * onTop(UU[i], VV[j], UU[i2], VV[j2]) +
+              (pen.length ? SECP * inPen(UU[i], VV[j], UU[i2], VV[j2]) : 0);
             const k2 = key(i2, j2, nd);
             if (!g.has(k2) || c < g.get(k2)) {
               g.set(k2, c);
@@ -1269,7 +1820,7 @@ const Levels = (() => {
       const secBlocks = [];
       if (vert && !besides)
         bandsLv.forEach(b => {
-          const w = nameSize(b.text).w,
+          const w = bandName(b.text).w,
             { u1, u2 } = bandU(b);
           const topU = dir === 'TD' ? u1 : u2,
             inward = dir === 'TD' ? 1 : -1,
@@ -1281,6 +1832,25 @@ const Levels = (() => {
             v2: rtl ? NV1 + 8 + bandOut(b) : NV0 + w + 8 - bandOut(b)
           });
         });
+      secBlocks.push(...olText);
+      // a label never lies across the border of a section along branches (or the edge of one of its holes)
+      const straddle = (r, X) =>
+        ovl(r, X, 4) && !(r.u1 >= X.u1 + 4 && r.u2 <= X.u2 - 4 && r.v1 >= X.v1 + 4 && r.v2 <= X.v2 - 4);
+      const clip = (h, X) => ({
+        u1: Math.max(h.u1, X.u1),
+        u2: Math.min(h.u2, X.u2),
+        v1: Math.max(h.v1, X.v1),
+        v2: Math.min(h.v2, X.v2)
+      });
+      const olCross = r =>
+        OL.some(
+          C =>
+            C.B &&
+            (straddle(r, C.B) ||
+              C.holes.some(
+                h => h.u2 > C.B.u1 && h.u1 < C.B.u2 && h.v2 > C.B.v1 && h.v1 < C.B.v2 && straddle(r, clip(h, C.B))
+              ))
+        );
       const segDist = (r, a, b) => {
         const u1 = Math.min(a[0], b[0]),
           u2 = Math.max(a[0], b[0]),
@@ -1331,7 +1901,11 @@ const Levels = (() => {
         const clear = c => {
           const r = rect(c),
             near = (o, g) => r.u2 > o.u1 - g && r.u1 < o.u2 + g && r.v2 > o.v1 - g && r.v1 < o.v2 + g;
-          return !allObs.concat(placed).some(o => near(o, 2)) && !labelBlocks.concat(secBlocks).some(o => near(o, SEC));
+          return (
+            !allObs.concat(placed).some(o => near(o, 2)) &&
+            !labelBlocks.concat(secBlocks).some(o => near(o, SEC)) &&
+            !(OL.length && olCross(r))
+          );
         };
         // an arrow on the far side of this label's own line (the own line runs between them) cannot be mistaken for it
         const behindOwn = (c, a, b) => {
@@ -1469,6 +2043,29 @@ const Levels = (() => {
         }
       });
 
+      // a label that still lies across a section's border (no other spot was free): the section takes it in, or a hole is
+      // cut around it
+      if (OL.length) {
+        const extra = new Map();
+        for (const p of paths) {
+          if (!p.lab || !p.lab.at) continue;
+          const s2 = p.lab.s,
+            r = {
+              u1: p.lab.at[0] - s2.al / 2,
+              u2: p.lab.at[0] + s2.al / 2,
+              v1: p.lab.at[1] - s2.ac / 2,
+              v2: p.lab.at[1] + s2.ac / 2
+            };
+          for (const C of OL) {
+            const onB = straddle(r, C.B);
+            if (!onB && !C.holes.some(h => straddle(r, clip(h, C.B)))) continue;
+            if (!extra.has(C)) extra.set(C, { grow: [], cut: [] });
+            (onB && C.mem.has(rep(p.to, G)) ? extra.get(C).grow : extra.get(C).cut).push(r);
+          }
+        }
+        if (extra.size) olGeo(extra);
+      }
+
       // ---- extent across (blocks, arrows, labels) ----
       let V0 = Infinity,
         V1 = -Infinity;
@@ -1484,6 +2081,10 @@ const Levels = (() => {
       for (const x of lanes) x.polys.forEach(P => P.forEach(([, c]) => grow(c, c)));
       for (const x of bands) grow(x.v1, x.v2);
       for (const x of labelBlocks) grow(x.v1, x.v2);
+      for (const C of OL) {
+        grow(C.B.v1, C.B.v2);
+        grow(C.name.rect.v1, C.name.rect.v2);
+      }
       V0 -= EDGE_PAD;
       V1 += EDGE_PAD;
       if (!vert && hasLanes) V0 -= STRIP; // lane names above the lanes (flows across)
@@ -1504,7 +2105,7 @@ const Levels = (() => {
       const cornerText = new Map();
       if (vert && !besides)
         bandsLv.forEach(b => {
-          const w = nameSize(b.text).w,
+          const w = bandName(b.text).w,
             { u1, u2 } = bandU(b);
           const topU = dir === 'TD' ? u1 : u2,
             inward = dir === 'TD' ? 1 : -1;
@@ -1606,7 +2207,7 @@ const Levels = (() => {
       let bV0 = V0,
         bV1 = V1;
       bandsLv.forEach(b => {
-        const w = nameSize(b.text).w;
+        const w = bandName(b.text).w;
         const { u1, u2 } = bandU(b);
         let v1 = V0 - 8 - bandOut(b),
           v2 = V1 + 8 + bandOut(b),
@@ -1672,6 +2273,19 @@ const Levels = (() => {
       });
       V0 = bV0;
       V1 = bV1;
+      // sections along branches: drawn after (over) the bands across
+      for (const C of OL)
+        bands.push({
+          text: C.text,
+          u1: C.B.u1,
+          u2: C.B.u2,
+          v1: C.B.v1,
+          v2: C.B.v2,
+          at: C.name.at,
+          anchor: C.name.anchor,
+          w: C.name.w,
+          poly: C.poly
+        });
 
       // ---- normalise to (0, 0) ----
       let U0 = Infinity,
@@ -1720,11 +2334,20 @@ const Levels = (() => {
       for (const [k, b] of frames) res.frames.set(k, shift(b, du, dv));
       res.paths = paths.map(p => ({ ...p, pts: p.pts.map(mv), lab: p.lab && { ...p.lab, at: mv(p.lab.at) } }));
       res.lanes = lanes.map(l => ({ ...l, polys: l.polys.map(P => P.map(mv)), at: mv(l.at) }));
-      res.bands = bands.map(b => ({ ...b, u1: b.u1 + du, u2: b.u2 + du, v1: b.v1 + dv, v2: b.v2 + dv, at: mv(b.at) }));
+      res.bands = bands.map(b => ({
+        ...b,
+        u1: b.u1 + du,
+        u2: b.u2 + du,
+        v1: b.v1 + dv,
+        v2: b.v2 + dv,
+        at: mv(b.at),
+        poly: b.poly && b.poly.map(P => P.map(mv))
+      }));
       return res;
     }
 
     const res = layoutGraphW(top);
+    const pal = palette(opts.bg, opts.theme);
 
     /* ---------------- draw ---------------- */
     const scr = (u, v) => {
@@ -1776,6 +2399,18 @@ const Levels = (() => {
     const mkS = svg.querySelector('marker[id$="flowchart-pointStart"]'),
       markerStart = mkS ? `url(#${mkS.id})` : null;
     svg.querySelectorAll('.edgePaths path.flowchart-link').forEach(p => p.remove());
+    if (pal.line)
+      svg.querySelectorAll('marker path').forEach(m => {
+        m.style.fill = pal.line;
+        m.style.stroke = pal.line;
+      });
+    // on a transparent background every line gets a casing under it, so it reads on any colour
+    let casings = null;
+    if (pal.casing) {
+      casings = document.createElementNS(NS, 'g');
+      casings.setAttribute('class', 'fc-casings');
+      pathLayer.insertBefore(casings, pathLayer.firstChild);
+    }
     svg.querySelectorAll('.edgeLabels g.edgeLabel').forEach(l => l.remove());
     const pinv = absMatrix(pathLayer, svg).inverse(),
       linv = absMatrix(labelLayer, svg).inverse();
@@ -1794,7 +2429,7 @@ const Levels = (() => {
         if (markerStart) el.setAttribute('marker-start', markerStart);
       }
       const rails = p.bidi ? p.pts.map(([a, c]) => apply(pinv, scr(a, c).x, scr(a, c).y)) : null;
-      el.setAttribute('style', 'fill:none;');
+      el.setAttribute('style', 'fill:none;' + (pal.line ? `stroke:${pal.line};` : ''));
       el.setAttribute(
         'd',
         pathD(
@@ -1805,6 +2440,17 @@ const Levels = (() => {
         )
       );
       pathLayer.appendChild(el);
+      if (casings) {
+        const c = document.createElementNS(NS, 'path'),
+          sw = parseFloat(getComputedStyle(el).strokeWidth) || 2;
+        c.setAttribute('class', 'fc-casing');
+        c.setAttribute('d', el.getAttribute('d'));
+        c.setAttribute(
+          'style',
+          `fill:none;stroke:${pal.casing};stroke-width:${(sw + (p.bidi ? 6 : 3)).toFixed(1)}px;stroke-opacity:0.85;stroke-linecap:round;stroke-linejoin:round`
+        );
+        casings.appendChild(c);
+      }
       if (rails && rails.length > 1) {
         // a two-way arrow is drawn as a double line: two thin rails either side of its (invisible) centre line, which
         // keeps the arrowheads at both ends and the geometry the rest of the app reads
@@ -1829,6 +2475,16 @@ const Levels = (() => {
         L.rect.setAttribute('height', z.h);
         L.rect.setAttribute('x', -2);
         L.rect.setAttribute('y', z.ty);
+        // an opaque rounded pill behind the text, regular weight: clearly not a section name
+        L.rect.setAttribute('rx', 4);
+        L.rect.setAttribute('ry', 4);
+        L.rect.setAttribute(
+          'style',
+          `fill:${pal.lab.b};fill-opacity:1;opacity:1;` +
+            (pal.lab.st ? `stroke:${pal.lab.st};stroke-width:1px` : 'stroke:none')
+        );
+        L.tx.style.fontWeight = '400';
+        for (const x of [L.tx, ...L.tx.querySelectorAll('tspan')]) x.style.fill = pal.lab.t;
         L.g.setAttribute('transform', `translate(${q.x.toFixed(2)}, ${q.y.toFixed(2)})`);
         L.inner.setAttribute('transform', `translate(${(-z.w / 2 + 2).toFixed(2)}, ${(-z.h / 2 - z.ty).toFixed(2)})`);
       }
@@ -1883,27 +2539,89 @@ const Levels = (() => {
         text(g, l.name, l.at, l.anchor, 'fc-lane-label');
         back.appendChild(g);
       });
-    for (const b of res.bands) {
-      const g = document.createElementNS(NS, 'g');
-      g.setAttribute('class', 'fc-band');
+    // sections: blue, a section inside another one amber (and so on, by depth); outer border dashed long, inner short
+    const bandBox = b => {
       const a = P2(b.u1, b.v1),
-        z = P2(b.u2, b.v2),
+        z = P2(b.u2, b.v2);
+      return { x1: Math.min(a.x, z.x), y1: Math.min(a.y, z.y), x2: Math.max(a.x, z.x), y2: Math.max(a.y, z.y) };
+    };
+    const bbs = res.bands.map(bandBox);
+    res.bands.forEach((b, i) => {
+      const r = bbs[i],
+        depth = bbs.filter(
+          (o, j) =>
+            j !== i &&
+            o.x1 <= r.x1 + 0.5 &&
+            o.y1 <= r.y1 + 0.5 &&
+            o.x2 >= r.x2 - 0.5 &&
+            o.y2 >= r.y2 - 0.5 &&
+            (o.x2 - o.x1) * (o.y2 - o.y1) > (r.x2 - r.x1) * (r.y2 - r.y1) + 1
+        ).length,
+        c = pal.sec[depth % 2];
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('class', 'fc-band' + (b.poly ? ' fc-band-outline' : ''));
+      g.setAttribute('data-band', b.text);
+      let el;
+      if (b.poly) {
+        // along the section's blocks: a rectilinear outline with rounded corners; holes and notches where blocks are left out
+        el = document.createElementNS(NS, 'path');
+        el.setAttribute(
+          'd',
+          b.poly
+            .map(L =>
+              roundLoop(
+                L.map(([a, q]) => P2(a, q)),
+                9
+              )
+            )
+            .join(' ')
+        );
+        el.setAttribute('fill-rule', 'evenodd');
+      } else {
         el = document.createElementNS(NS, 'rect');
-      el.setAttribute('x', Math.min(a.x, z.x));
-      el.setAttribute('y', Math.min(a.y, z.y));
-      el.setAttribute('width', Math.abs(z.x - a.x));
-      el.setAttribute('height', Math.abs(z.y - a.y));
-      el.setAttribute('rx', 10);
-      el.setAttribute('style', 'fill:#378ADD;fill-opacity:0.08;stroke:#378ADD;stroke-width:1.2px;stroke-dasharray:7 4');
+        el.setAttribute('x', r.x1);
+        el.setAttribute('y', r.y1);
+        el.setAttribute('width', r.x2 - r.x1);
+        el.setAttribute('height', r.y2 - r.y1);
+        el.setAttribute('rx', 10);
+      }
+      el.setAttribute('class', 'fc-band-shape');
+      el.setAttribute(
+        'style',
+        `fill:${c[1]};fill-opacity:${c[2]};stroke:${c[0]};stroke-width:1.6px;stroke-dasharray:${depth % 2 ? '2 3' : '7 4'}`
+      );
       g.appendChild(el);
       text(g, b.text, b.at, b.anchor, 'fc-band-label');
+      const t = g.lastChild;
+      t.style.fill = c[3];
+      t.style.fontWeight = '700';
+      t.style.letterSpacing = '0.04em';
+      t.style.fontStyle = 'normal';
       if (opts.hint) {
         const tt = document.createElementNS(NS, 'title');
         tt.textContent = opts.hint;
-        g.lastChild.appendChild(tt);
+        t.appendChild(tt);
       }
       back.appendChild(g);
-    }
+      if (c[4]) {
+        // on a transparent background the name sits on a solid chip
+        let tb = null;
+        try {
+          tb = t.getBBox();
+        } catch {}
+        if (tb && tb.width) {
+          const ch = document.createElementNS(NS, 'rect');
+          ch.setAttribute('class', 'fc-band-chip');
+          ch.setAttribute('x', (tb.x - 5).toFixed(2));
+          ch.setAttribute('y', (tb.y - 2).toFixed(2));
+          ch.setAttribute('width', (tb.width + 10).toFixed(2));
+          ch.setAttribute('height', (tb.height + 4).toFixed(2));
+          ch.setAttribute('rx', 4);
+          ch.setAttribute('style', `fill:${c[4]};stroke:none`);
+          g.insertBefore(ch, t);
+        }
+      }
+    });
     fit(svg);
     return true;
   }
@@ -1926,6 +2644,61 @@ const Levels = (() => {
     };
     g.remove();
     return out;
+  }
+
+  /** Colours for the background (dark / light / transparent) and the theme: sections [blue, amber] as [border, fill,
+   *  fill opacity, name, name chip], arrow labels { t text, b pill, st pill border }, the arrow line colour (null = the
+   *  theme's) and the casing under lines on a transparent background. Contrast: text >= 4.5:1, lines >= 3:1. */
+  function palette(bg, theme) {
+    const k = ['dark', 'light', 'transparent'].includes(bg) ? bg : 'light';
+    const SEC = {
+        dark: ['#60a5fa', '#3b82f6', 0.14, '#93c5fd', null],
+        light: ['#2563eb', '#3b82f6', 0.08, '#1d4ed8', null],
+        transparent: ['#2563eb', '#3b82f6', 0.1, '#ffffff', '#1d4ed8']
+      },
+      AMB = {
+        dark: ['#fbbf24', '#f59e0b', 0.12, '#fcd34d', null],
+        light: ['#b45309', '#f59e0b', 0.1, '#92400e', null],
+        transparent: ['#b45309', '#f59e0b', 0.1, '#ffffff', '#b45309']
+      };
+    const lab =
+      k === 'dark' || (k === 'transparent' && theme === 'dark')
+        ? { t: '#e2e8f0', b: '#1e293b' }
+        : theme === 'dark'
+          ? { t: '#1e293b', b: '#e2e8f0' }
+          : {
+              t: '#334155',
+              b: k === 'transparent' ? '#ffffff' : '#f1f5f9',
+              st: k === 'transparent' ? '#cbd5e1' : null
+            };
+    const line =
+      k === 'dark'
+        ? { default: '#94a3b8', forest: '#86c07a', neutral: '#a1a1aa' }[theme] || null
+        : k === 'light' && theme === 'dark'
+          ? '#64748b'
+          : null;
+    return {
+      sec: [SEC[k], AMB[k]],
+      lab,
+      line,
+      casing: k === 'transparent' ? (theme === 'dark' ? '#0f172a' : '#ffffff') : null
+    };
+  }
+
+  /** A closed rectilinear loop as a path with rounded corners (radius r, smaller on short sides). */
+  function roundLoop(Q, r0) {
+    return (
+      Q.map((q, i) => {
+        const p = Q[(i + Q.length - 1) % Q.length],
+          n = Q[(i + 1) % Q.length];
+        const to = m => {
+          const d = Math.hypot(m.x - q.x, m.y - q.y) || 1,
+            r = Math.min(r0, d / 2);
+          return (q.x + ((m.x - q.x) * r) / d).toFixed(2) + ',' + (q.y + ((m.y - q.y) * r) / d).toFixed(2);
+        };
+        return (i ? 'L' : 'M') + to(p) + ' Q' + q.x.toFixed(2) + ',' + q.y.toFixed(2) + ' ' + to(n);
+      }).join(' ') + ' Z'
+    );
   }
 
   /** A polyline moved sideways by off (square corners keep their shape: mitre joins). */

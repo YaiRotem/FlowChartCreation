@@ -54,7 +54,14 @@ const Render = {
         let done = false; // workflow text: the level layout places every block and arrow (Mermaid's own layout stays as the fallback)
         if (o.levels) {
           try {
-            done = Levels.apply(svgEl, o, { dir, rtl: !!o.rtl, bandAt: o.bandAt, hint: t('bandDragHint') });
+            done = Levels.apply(svgEl, o, {
+              dir,
+              rtl: !!o.rtl,
+              bandAt: o.bandAt,
+              hint: t('bandDragHint'),
+              bg: o.bg,
+              theme: o.theme
+            });
           } catch (e) {
             console.warn('level layout skipped:', e);
           }
@@ -194,7 +201,9 @@ const Render = {
               rtl: comp.rtl,
               notesOf: comp.notesOf,
               levels: comp.levels,
-              bandAt: comp.bandAt
+              bandAt: comp.bandAt,
+              bg: S.doc.bg,
+              theme: S.doc.theme
             }
           : { code, rtl: Model.isRtl(S.doc) }
       );
@@ -378,7 +387,15 @@ const View = {
           v.setPointerCapture(e.pointerId);
         } catch {}
         const m = bl.getScreenCTM();
-        this._band = { el: bl, id: e.pointerId, x: e.clientX, y: e.clientY, k: m ? Math.hypot(m.a, m.b) || 1 : 1 };
+        const chip = bl.previousElementSibling;
+        this._band = {
+          el: bl,
+          chip: chip && chip.classList.contains('fc-band-chip') ? chip : null,
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          k: m ? Math.hypot(m.a, m.b) || 1 : 1
+        };
         bl.classList.add('dragging');
         this.hideHint();
         return;
@@ -406,10 +423,9 @@ const View = {
     v.addEventListener('pointermove', e => {
       const B = this._band;
       if (B && B.id === e.pointerId) {
-        B.el.setAttribute(
-          'transform',
-          `translate(${((e.clientX - B.x) / B.k).toFixed(1)}, ${((e.clientY - B.y) / B.k).toFixed(1)})`
-        );
+        const tf = `translate(${((e.clientX - B.x) / B.k).toFixed(1)}, ${((e.clientY - B.y) / B.k).toFixed(1)})`;
+        B.el.setAttribute('transform', tf);
+        if (B.chip) B.chip.setAttribute('transform', tf);
         return;
       }
       const prev = pts.get(e.pointerId);
