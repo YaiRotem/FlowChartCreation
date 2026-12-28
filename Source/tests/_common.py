@@ -1,7 +1,7 @@
 """Shared helpers for the tests: paths relative to the project, a free port, temporary data folders (removed at exit),
 a packaged server started for one test, and PASS / FAIL counting with a proper exit code.
 Every test works from any folder on any machine (Windows, macOS, Linux) once the app is built and packaged."""
-import atexit, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
+import atexit, json, os, re, shutil, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +42,14 @@ def start_server(data, log, port=None):
         try: urllib.request.urlopen(base + '/', timeout=0.5); return p, base
         except Exception: time.sleep(0.1)
     raise SystemExit('the test server did not start (see ' + log + ')')
+
+
+def set_language(base, lang):
+    """The app on this computer keeps its settings on the server, so a test chooses the language there."""
+    base = base.split('?')[0].rstrip('/')
+    with urllib.request.urlopen(base + '/api/library', timeout=10) as r: st = json.loads(r.read())['settings']
+    q = urllib.request.Request(base + '/api/library/settings', method='PUT', data=json.dumps({'settings': {**st, 'lang': lang}}).encode(), headers={'Content-Type': 'application/json', 'Origin': base})
+    urllib.request.urlopen(q, timeout=10).close()
 
 
 class Checks:

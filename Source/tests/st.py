@@ -14,6 +14,7 @@ LANG = sys.argv[2] if len(sys.argv) > 2 else None
 
 
 async def main():
+    if LANG and url.startswith('http'): C.set_language(url, LANG)
     async with async_playwright() as p:
         b = await p.chromium.launch()
         ctx = await b.new_context(viewport={'width': 1500, 'height': 900}, accept_downloads=True)
@@ -24,7 +25,8 @@ async def main():
         await pg.goto(url + ('&' if '?' in url else '?') + 'selftest=1')
         await pg.wait_for_function('window.__selftest', timeout=120000)
         res = await pg.evaluate('window.__selftest')
-        print('UI language:', await pg.evaluate('S.lang'))
+        shown = await pg.evaluate('S.lang'); print('UI language:', shown)
+        if LANG and shown != LANG: logs.append('PAGEERR the app is not in ' + LANG)
         for r in res: print(f"[{r['st']}] {r['name']} – {r['detail']} ({r['ms']}ms)")
         errs = [l for l in logs if 'PAGEERR' in l]
         if errs: print('\n'.join(errs)[:3000])

@@ -183,8 +183,8 @@ const Export = {
         }
       });
       if (!res) return null;
-      if (res.fallback) UI.toast(t('exportFallback', { f: res.name, e: res.fallback }), 'warn', 9000);
-      else UI.toast(note || t('fileSavedVerified', { f: res.name }), note ? 'warn' : 'ok', note ? 6000 : 3500);
+      if (note) UI.toast(note, 'warn', 6000);
+      else Files.savedToast(res);
       return res;
     } catch (e) {
       console.error('export failed:', e);
@@ -560,7 +560,8 @@ const Files = {
       updated: d.updated,
       subLinks: d.subLinks,
       depthLimit: d.depthLimit,
-      rev: d.rev
+      rev: d.rev,
+      ...(S.owner ? { author: d.author, folder: d.folder || '', shared: !!d.sharedId } : {})
     };
   },
   /** Shared sub-flows from this browser's library that a chart uses (directly or deeper) – bundled with Save as. */
@@ -581,9 +582,10 @@ const Files = {
   /**
    * Save As: the native "Save as" window (choose folder + name) where the browser supports it (Chrome / Edge),
    * otherwise an in-app file-name dialog followed by a normal download. Returns {name, renameTo} or null if cancelled.
-   * The native picker must open before any await (user gesture), so build() runs only after a name was chosen.
+   * The content is built and checked first: the native window creates the (empty) file by itself, so nothing may fail after it.
+   * `verified` in the result is true only when the file was written and read back; a download cannot be checked.
    */
-  async saveAs({ title, suggested, ext, mime, desc, build, allowRename = false, place = 'none' }) {
+  async saveAs({ title, suggested, ext, mime, desc, build, named = false, place = 'none' }) {
     const base = Util.safeFileName(suggested),
       stripExt = n =>
         String(n)
@@ -598,8 +600,8 @@ const Files = {
       name = null,
       renameTo = null,
       blob = null;
-    // Build FIRST (except when the build needs the chosen name), so a failed build never leaves an empty file on disk.
-    if (!allowRename) blob = await this.buildChecked(build);
+    // Build FIRST, so a failed build never leaves an empty file on disk. (A chosen name that differs is built in later.)
+    blob = await this.buildChecked(build);
     if (canPick) {
       const opts = startIn => ({
         suggestedName: base + ext,
@@ -653,13 +655,13 @@ const Files = {
         title,
         html: `<div class="field"><label>${t('fileNameLbl')}</label>
           <div style="display:flex;gap:6px;align-items:center;direction:ltr"><input class="inp" id="dlgInput" maxlength="80" value="${Util.esc(base)}" style="flex:1;unicode-bidi:plaintext;text-align:start"><code style="color:var(--muted)">${ext}</code></div></div>
-          ${allowRename ? `<label class="chk"><input type="checkbox" id="dlgRename" checked><span>${t('renameToo')}</span></label>` : ''}`,
+          ${named ? `<p class="note" style="margin-bottom:0">${Util.esc(t('saveAsNote'))}</p>` : ''}`,
         buttons: [
           { label: t('cancel'), value: null },
           {
             label: t('save'),
             primary: true,
-            value: w => ({ n: w.querySelector('#dlgInput').value, r: !!(w.querySelector('#dlgRename') || {}).checked })
+            value: w => ({ n: w.querySelector('#dlgInput').value })
           }
         ]
       });
@@ -668,29 +670,73 @@ const Files = {
         nv = Valid.name(raw);
       if (!nv.ok) {
         UI.toast(nv.msg, 'err', 5000);
-        return this.saveAs({ title, suggested: raw || suggested, ext, mime, desc, build, allowRename });
+        return this.saveAs({ title, suggested: raw || suggested, ext, mime, desc, build, named, place });
       }
       name = nv.value + ext;
-      if (res.r) renameTo = nv.value;
-    } else if (allowRename) renameTo = stripExt(name);
-    if (!blob) blob = await this.buildChecked(build, renameTo);
+    }
+    if (named) renameTo = stripExt(name); // the copy carries the name of its file
+    if (renameTo) {
+      try {
+        blob = await this.buildChecked(build, renameTo);
+      } catch (e) {
+        if (handle) await this.removeEmpty(handle);
+        throw e;
+      }
+    }
     if (handle) {
+      UI.toast(t('savingFile'), 'ok', this.WRITE_MS);
       const w = await this.writeHandle(handle, blob);
       if (!w.ok) {
-        // the chosen place refused the file (locked by another program, antivirus, cloud sync …): never lose it
-        console.warn('FlowChartCreation: writing to the chosen file failed, saving as a download instead:', w.error);
-        try {
-          if (typeof handle.remove === 'function') {
-            const f = await handle.getFile();
-            if (!f.size) await handle.remove();
-          }
-        } catch {}
+        // the chosen place refused the file or never answered (locked by another program, antivirus, cloud sync …)
+        console.warn('FlowChartCreation: writing to the chosen file failed:', w.error);
+        const gone = await this.removeEmpty(handle);
+        const reason = w.timeout
+          ? t('saveTimeout', { n: this.WRITE_MS / 1000 })
+          : String((w.error && (w.error.message || w.error.name)) || w.error);
+        $('toast').className = '';
+        const go = await UI.dialog({
+          title: t('saveFailTitle'),
+          html: `<p style="margin-top:0">${Util.esc(t('saveFailBody', { f: name }))}</p><p class="note">${Util.esc(reason)}</p>${gone === false ? `<p>${Util.esc(t('saveFailEmpty', { f: name }))}</p>` : ''}`,
+          buttons: [
+            { label: t('close'), value: false },
+            { label: t('saveFailDownload'), value: true, primary: true }
+          ]
+        });
+        if (!go) return null;
         this.download(blob, name);
-        return { name, renameTo, fallback: String((w.error && (w.error.message || w.error.name)) || w.error) };
+        return { name, renameTo, fallback: reason, verified: false };
       }
       SaveDir.remember(place, handle); // this chart's Save window opens in this folder from now on
-    } else this.download(blob, name);
-    return { name, renameTo };
+      return { name, renameTo, verified: true };
+    }
+    this.download(blob, name);
+    return { name, renameTo, verified: false };
+  },
+  /** After saving: "Saved and verified" only for a file that was read back; a download is only "downloaded". */
+  savedToast(res) {
+    if (res.verified) UI.toast(t('fileSavedVerified', { f: res.name }), 'ok', 3500);
+    else UI.toast(t('fileDownloaded', { f: res.name }), res.fallback ? 'warn' : 'ok', 6000);
+  },
+  WRITE_MS: 20000,
+  /** Resolve p within ms, or throw a "timeout" error. */
+  within(p, ms) {
+    let tm;
+    const late = new Promise((_, rej) => {
+      tm = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), Math.max(0, ms));
+    });
+    return Promise.race([p, late]).finally(() => clearTimeout(tm));
+  },
+  /** The Save window creates the file before anything is written: take an empty one away again. false = it is still there. */
+  async removeEmpty(handle) {
+    try {
+      const f = await this.within(handle.getFile(), 2000);
+      if (f.size) return null; // something is in it (an older file that was kept): not ours to delete
+      if (typeof handle.remove !== 'function') return false;
+      await this.within(handle.remove(), 2000);
+      return true;
+    } catch {
+      return false;
+    }
   },
   /** Run a build; a passing glitch (image decode, timing) gets two more tries. The result must be a non-empty Blob. */
   async buildChecked(build, arg) {
@@ -710,80 +756,70 @@ const Files = {
     }
     throw last;
   },
-  /** Write + verify through a file handle, with retries (another program may hold the new file for a moment). */
+  /** Write through a file handle and read it back, with retries (another program may hold the new file for a moment); gives up after WRITE_MS. */
   async writeHandle(handle, blob) {
     let error = null;
+    const end = performance.now() + this.WRITE_MS,
+      step = p => this.within(p, end - performance.now());
+    const same = async f => {
+      if (f.size !== blob.size) return false;
+      const [a, b] = (await step(Promise.all([f.arrayBuffer(), blob.arrayBuffer()]))).map(x => new Uint8Array(x));
+      return a.every((v, i) => v === b[i]);
+    };
     for (let i = 0; i < 4; i++) {
       let w = null;
       try {
-        w = await handle.createWritable({ keepExistingData: false });
-        await w.write(blob);
-        await w.close();
+        w = await step(handle.createWritable({ keepExistingData: false }));
+        await step(w.write(blob));
+        await step(w.close());
         w = null;
         for (let v = 0; v < 6; v++) {
-          // the saved size can show a moment late on some disks / synced folders
-          const back = await handle.getFile();
-          if (back.size === blob.size) return { ok: true };
-          await new Promise(r => setTimeout(r, 150));
+          // the saved content can show a moment late on some disks / synced folders
+          if (await same(await step(handle.getFile()))) return { ok: true };
+          await Util.sleep(150);
         }
-        throw new Error('verification failed: written size differs');
+        throw new Error('verification failed: the written file differs');
       } catch (e) {
         error = e;
         console.warn('write attempt ' + (i + 1) + ' failed:', e);
-        if (w) {
-          try {
-            await w.abort();
-          } catch {}
-        }
-        await new Promise(r => setTimeout(r, 300 * (i + 1)));
+        if (w) Promise.resolve(w.abort && w.abort()).catch(() => {}); // not awaited: it may hang as well
+        if (e && e.name === 'TimeoutError') return { ok: false, error, timeout: true };
+        await Util.sleep(300 * (i + 1));
       }
     }
     return { ok: false, error };
   },
-  /** Save the current diagram as a .flowchart file; the chosen file name becomes the diagram name (optional in the in-app dialog). */
+  /** Save a copy of the open chart as a .flowchart file. The copy gets the chosen name; the chart in the library keeps its own. */
   async saveProject() {
     if (S.review) return null;
     App.saveNow(true);
+    const len = Model.editorText(S.doc).length;
+    if (len > LIMITS.codeChars) {
+      await UI.dialog({
+        title: t('saveFailTitle'),
+        html: `<p style="margin:0">${Util.esc(t('saveTooLong', { k: len.toLocaleString('en'), n: LIMITS.codeChars.toLocaleString('en') }))}</p>`,
+        buttons: [{ label: t('close'), value: null, primary: true }]
+      });
+      return null;
+    }
     const res = await this.saveAs({
       title: t('saveAsTitle'),
       suggested: S.doc.name,
       ext: '.flowchart',
-      mime: 'application/json',
+      mime: 'text/plain',
       desc: 'FlowChartCreation diagram',
-      allowRename: true,
+      named: true,
       place: SaveDir.keyFor(S.doc),
       build: async renameTo => {
-        if (renameTo) {
-          const nv = Valid.name(renameTo);
-          if (nv.ok && nv.value !== S.doc.name) {
-            S.doc.name = nv.value;
-            $('docName').value = nv.value;
-            document.title = nv.value + ' – FlowChartCreation';
-            App.saveNow(true);
-          }
-        }
-        const subs = this.linkedDocs(S.doc).map(d => this.docPayload(d));
-        const json = JSON.stringify(
-          {
-            app: 'FlowChartCreation',
-            format: 2,
-            appVersion: APP_VERSION,
-            savedAt: new Date().toISOString(),
-            doc: this.docPayload(S.doc),
-            subflows: subs.length ? subs : undefined
-          },
-          null,
-          2
-        );
-        const chk = Valid.projectText(json, 'x');
-        if (!chk.ok || chk.docs[0].code !== S.doc.code) throw new Error('self-check failed');
-        return new Blob([json], { type: 'application/json;charset=utf-8' });
+        const nv = renameTo ? Valid.name(renameTo) : { ok: false },
+          d = nv.ok ? { ...S.doc, name: nv.value } : S.doc;
+        return new Blob([ChartFile.build(d, this.linkedDocs(S.doc))], { type: 'text/plain;charset=utf-8' });
       }
     }).catch(e => {
-      UI.toast(t('exportFail', { e: e.message || e }), 'err', 6000);
+      UI.toast(t('saveFail', { e: e.message || e }), 'err', 8000);
       return null;
     });
-    if (res) UI.toast(t('fileSavedVerified', { f: res.name }), 'ok', 3500);
+    if (res) this.savedToast(res);
     return res;
   },
   async backupAll() {
@@ -818,10 +854,10 @@ const Files = {
           { type: 'application/json;charset=utf-8' }
         )
     }).catch(e => {
-      UI.toast(t('exportFail', { e: e.message || e }), 'err', 6000);
+      UI.toast(t('saveFail', { e: e.message || e }), 'err', 8000);
       return null;
     });
-    if (res) UI.toast(t('fileSavedVerified', { f: res.name }), 'ok', 3500);
+    if (res) this.savedToast(res);
   },
   readFile(file) {
     return new Promise((res, rej) => {
@@ -838,12 +874,17 @@ const Files = {
       const v = Valid.projectText(text, file.name);
       if (!v.ok) throw new Error(v.msg);
       App.saveNow();
+      if (S.owner && v.isLibrary) {
+        await Owner.importDocs(v.docs);
+        return;
+      }
       let lastDoc = null,
         mainDoc = null;
       for (const d of v.docs) {
         const existing = d.id && Docs.load(d.id);
         if (d._sub && existing) continue; // a bundled sub-flow you already have: keep yours (links point to the same id)
-        if (existing && existing.code === d.code && existing.name === d.name) {
+        const sameText = existing && (Model.isSimple(d) ? existing.src === d.src : existing.code === d.code);
+        if (sameText && existing.name === d.name) {
           lastDoc = existing;
           if (!mainDoc) mainDoc = existing;
           continue;
@@ -862,10 +903,13 @@ const Files = {
           showNotes: d.showNotes,
           sectionText: d.sectionText,
           subLinks: d.subLinks,
-          depthLimit: d.depthLimit
+          depthLimit: d.depthLimit,
+          author: d.author,
+          extra: d.extra,
+          created: d.created
         };
         try {
-          Docs.save(nd);
+          Docs.save(nd, v.isLibrary && d.updated);
         } catch (e) {
           if (S.storageOk) throw e;
         }
@@ -887,6 +931,11 @@ const Files = {
     if (f) this.openFile(f);
   },
   /** "Open file": the native Open window where available, so the chart knows which folder it came from. */
+  /** ⋯ → Import: the import window of the library; elsewhere a backup or chart file is simply opened. */
+  importClick() {
+    if (S.owner) Owner.importDialog(false);
+    else $('fileInput').click();
+  },
   openClick(ev) {
     const can =
       typeof window.showOpenFilePicker === 'function' &&
@@ -903,7 +952,7 @@ const Files = {
           types: [
             {
               description: 'FlowChartCreation / Mermaid',
-              accept: { 'application/json': ['.flowchart', '.json'], 'text/plain': ['.mmd', '.txt', '.mermaid'] }
+              accept: { 'application/json': ['.json'], 'text/plain': ['.flowchart', '.mmd', '.txt', '.mermaid'] }
             }
           ]
         });

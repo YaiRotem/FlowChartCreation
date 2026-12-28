@@ -224,7 +224,7 @@ const Store = {
   },
   get(k, def) {
     try {
-      const v = S.storageOk ? localStorage.getItem(LS_PREFIX + k) : mem.get(k);
+      const v = S.storageOk && !Owner.holds(k) ? localStorage.getItem(LS_PREFIX + k) : mem.get(k);
       return v == null ? def : JSON.parse(v);
     } catch {
       return def;
@@ -232,12 +232,13 @@ const Store = {
   },
   set(k, v) {
     const s = JSON.stringify(v);
-    if (S.storageOk) localStorage.setItem(LS_PREFIX + k, s);
+    if (S.storageOk && !Owner.holds(k)) localStorage.setItem(LS_PREFIX + k, s);
     else mem.set(k, s);
+    if (S.owner && k === 'settings') Owner.settingsChanged();
   },
   del(k) {
     try {
-      if (S.storageOk) localStorage.removeItem(LS_PREFIX + k);
+      if (S.storageOk && !Owner.holds(k)) localStorage.removeItem(LS_PREFIX + k);
       else mem.delete(k);
     } catch {}
   },
@@ -270,17 +271,19 @@ const Docs = {
     return d && typeof d.code === 'string' ? d : null;
   },
   /** Save with read-back verification. Throws on failure. */
-  save(doc) {
-    const nv = Valid.name(doc.name);
-    if (!nv.ok) throw new Error(nv.msg);
-    const cv = Valid.code(doc.code);
+  save(doc, when) {
+    const nv = Valid.name(doc.name),
+      known = S.owner && Owner.list.get(doc.id); // a name given to the file outside the app may hold other characters: it can stay
+    if (!nv.ok && !(known && known.name === doc.name)) throw new Error(nv.msg);
+    const cv = Valid.code(S.owner && Model.isSimple(doc) ? doc.src : doc.code);
     if (!cv.ok) throw new Error(cv.msg);
     if (doc.src != null) {
       const sv = Valid.code(doc.src);
       if (!sv.ok) throw new Error(sv.msg);
     }
-    doc.name = nv.value;
-    doc.updated = Date.now();
+    if (nv.ok) doc.name = nv.value;
+    if (S.owner) return Owner.save(doc);
+    doc.updated = when || Date.now();
     doc.created = doc.created || doc.updated;
     const prev = this.load(doc.id); // a local version number, so charts using this one as a sub-flow notice changes
     if (!prev || (prev.src || '') !== (doc.src || '') || prev.code !== doc.code || prev.name !== doc.name)
@@ -312,6 +315,7 @@ const Docs = {
     return doc;
   },
   remove(id) {
+    if (S.owner) return Owner.remove(id);
     Store.del('doc.' + id);
     Store.del('hist.' + id);
     Store.set(
@@ -348,7 +352,7 @@ const Docs = {
   },
   /** Repairs index from stored docs (verification on startup). */
   repairIndex() {
-    if (!S.storageOk) return 0;
+    if (!S.storageOk || S.owner) return 0;
     const idx = this.index(),
       ids = new Set(idx.map(d => d.id));
     let fixed = 0;
@@ -415,7 +419,7 @@ const Valid = {
     if (x === 'bg-transparent') return 'transparent';
     return 'dark';
   },
-  /** Accepts: v1 project {version,code,...}, v2 project {app,format:2,doc}, v2 library backup {kind:'library',docs:[]}, plain Mermaid text. */
+  /** Accepts: the readable chart file (3.1), v1 project {version,code,...}, v2 project {app,format:2,doc}, v2 library backup {kind:'library',docs:[]}, plain Mermaid text. */
   projectText(text, fileName) {
     if (typeof text !== 'string') return { ok: false, msg: t('errSchema') };
     if (text.length > LIMITS.projectBytes) return { ok: false, msg: t('errFileTooBig') };
@@ -424,8 +428,9 @@ const Valid = {
         .replace(/\.(flowchart|json|mmd|txt|mermaid)$/i, '')
         .replace(/\.flowchart$/i, '') || t('untitled');
     const trimmed = text.replace(/^﻿/, '').trim();
-    if (!trimmed.startsWith('{')) {
-      if (!trimmed) return { ok: false, msg: t('errNoCode') };
+    if (!trimmed) return { ok: false, msg: t('errEmptyFile') };
+    const readable = ChartFile.parse(text, baseName);
+    if (!readable && !trimmed.startsWith('{')) {
       const cv = this.code(trimmed);
       if (!cv.ok) return cv;
       const nm = this.name(baseName).ok ? baseName.trim() : t('untitled');
@@ -438,7 +443,7 @@ const Valid = {
     }
     let o;
     try {
-      o = JSON.parse(trimmed);
+      o = readable || JSON.parse(trimmed);
     } catch {
       return { ok: false, msg: t('errNotJson') };
     }
@@ -478,6 +483,12 @@ const Valid = {
           sectionText: d.sectionText,
           subLinks: this.subLinks(d.subLinks),
           depthLimit: d.depthLimit,
+          created: Number.isFinite(d.created) && d.created > 0 ? d.created : undefined,
+          updated: Number.isFinite(d.updated) && d.updated > 0 ? d.updated : undefined,
+          author: typeof d.author === 'string' ? d.author.slice(0, 40) : undefined,
+          folder: typeof d.folder === 'string' ? d.folder : undefined,
+          shared: d.shared === true || undefined,
+          extra: Array.isArray(d.extra) && d.extra.length ? d.extra : undefined,
           _sub: !!d._sub
         })
       );

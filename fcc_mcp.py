@@ -22,7 +22,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-NAME, VERSION = "flowchartcreation", "3.0.1"
+NAME, VERSION = "flowchartcreation", "3.3.0"
 PROTOCOL = "2025-06-18"
 
 GUIDE = """FlowChartCreation workflow text – one step per line, the diagram draws itself.

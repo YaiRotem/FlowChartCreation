@@ -1,4 +1,4 @@
-# FlowChartCreation – source and build (v3.0.1)
+# FlowChartCreation – source and build (v3.3.0)
 
 Everything needed to change, rebuild and test FlowChartCreation. The user package (`FlowChartCreation_vX.zip`) is built from it.
 How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -10,7 +10,7 @@ How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 | `VERSION` | The version number – the one place to change it. The build copies it into `server.py`, `fcc_mcp.py` and this file. |
 | `src/index.html` | The page frame: the *ABOUT – EDIT HERE* block, the markup, the boot watchdog, and placeholders the build fills. |
 | `src/styles.css` | All styles. |
-| `src/app/NN_*.js` | The application, in 15 files joined **in file-name order** into one script (see ARCHITECTURE.md for what each holds). |
+| `src/app/NN_*.js` | The application, in 16 files joined **in file-name order** into one script (see ARCHITECTURE.md for what each holds). |
 | `src/engine/simple.js` | Workflow-text checker for the browser (compile, compileDoc, view, sub-flows, trees, layout data). |
 | `src/engine/levels.js` | The level layout for workflow-text charts: rows, side arrows, lanes, comment bands, frames, arrow ends on the real outline. |
 | `src/engine/arrows.js` | Arrow drawing for charts written in Mermaid code, and the fallback. |
@@ -54,6 +54,7 @@ It runs:
 | self-tests ×4 | `st.py` | the in-app self-tests (the Self-test button), app in English and Hebrew, served and opened as a file |
 | bilingual layout | `bilingual.py` | every layout feature in English and Hebrew, 4 directions, both app languages: structure, server = browser, arrow rules, arrows on the real outline, labels, section text, editor path |
 | names for sub-flow blocks | `names_ui.py` | click a block, *Rename this block*, go-to lines follow; English and Hebrew |
+| main screen | `screen_test.py` | number of visible controls, every menu by mouse and keyboard, focus in windows, nothing cut off from 768 to 1920 pixels, tablets; English and Hebrew |
 | server, bilingual | `api_bilingual.py` | publish / read / agent create in both languages, the same mistakes give the same problem, sub-flows with Hebrew names |
 | sub-flow rules | `sub_api.py` | shared links, loops refused, depth limits, in-use protection |
 | agents | `api_test.py` | agent keys, permissions, history, revoke / disable |

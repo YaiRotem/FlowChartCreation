@@ -7,6 +7,10 @@ const Subs = {
   stepsWord() {
     return t('subSteps');
   },
+  /** The id the server knows this chart by (null = it does not). */
+  selfId(d) {
+    return d.sharedId || (S.owner && !S.review ? d.id : null);
+  },
   key(name) {
     return String(name || '')
       .toLowerCase()
@@ -15,11 +19,19 @@ const Subs = {
       .replace(/\s+/g, ' ')
       .trim();
   },
-  /** Facts about the shared sub-flows a document uses: from the server when connected, else from this browser's library. */
+  /**
+   * Facts about the shared sub-flows a document uses. The server only knows charts that were shared, so its answer is
+   * joined with this browser's library: for a shared chart (or a review) the server's version of a sub-flow counts, for a
+   * chart that was never shared the library's own version does.
+   */
   sharedFor(d) {
-    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === (d.sharedId || null))
-      return S.subCheck.shared || {};
-    return this.localShared(d, new Set([d.id]));
+    const local = this.localShared(d, new Set([d.id]));
+    if (S.server && S.subCheck && S.subCheck.src === (d.src || '') && S.subCheck.selfId === this.selfId(d)) {
+      const server = S.subCheck.shared || {};
+      if (S.owner && !S.review) return { ...server, ...local }; // the library in memory is the server's own
+      return d.sharedId || S.review ? { ...local, ...server } : { ...server, ...local };
+    }
+    return local;
   },
   /**
    * Checker results are pure functions of (text, options), and the same chart is checked several times per keystroke
@@ -126,7 +138,7 @@ const Subs = {
       const src = d.src || '',
         links = {};
       for (const [k, v] of Object.entries(d.subLinks || {}))
-        if (v && v.sid) links[k] = { id: v.sid, rev: v.srev != null ? v.srev : null };
+        if (v && (v.sid || (S.owner && v.id))) links[k] = { id: v.sid || v.id, rev: v.srev != null ? v.srev : null };
       try {
         const r = await Net.api('POST', 'check', {
           src,
@@ -135,16 +147,17 @@ const Subs = {
           name: d.name,
           subLinks: links,
           depthLimit: d.depthLimit,
-          selfId: d.sharedId || null
+          selfId: this.selfId(d)
         });
         if (S.doc !== d || (d.src || '') !== src) return;
         const before = JSON.stringify(S.subCheck && S.subCheck.src === src ? S.subCheck.shared : null);
-        S.subCheck = { ...r, src, selfId: d.sharedId || null };
+        S.subCheck = { ...r, src, selfId: this.selfId(d) };
         for (const [k, v] of Object.entries(r.subLinks || {})) {
           const cur = (d.subLinks || {})[k] || {};
           d.subLinks = { ...(d.subLinks || {}), [k]: { ...cur, sid: v.id, srev: cur.srev != null ? cur.srev : v.rev } };
         }
-        const mine = this.docResult(d)
+        // compare the two checkers on the same facts (the library may know sub-flows that were never shared)
+        const mine = this.compile(src, { ...this.baseOpts(d), shared: r.shared || {} })
           .issues.map(i => [i.level, i.code, i.line].join(':'))
           .sort()
           .join('|');
@@ -226,7 +239,7 @@ const Subs = {
       const sid = S.subCheck.shared[name].id;
       for (const id of this.libDocs()) {
         const x = Docs.load(id);
-        if (x && x.sharedId === sid) {
+        if (x && (x.sharedId === sid || (S.owner && id === sid))) {
           localId = id;
           break;
         }
@@ -295,9 +308,11 @@ const Subs = {
     const el = $('subBar');
     if (!el || !S.doc) return;
     const res = S.compiled && S.compiled.doc;
-    const hasSubs = !!res && (res.sectionList.length || res.uses.shared.length || (S.compiled.blocks || []).length);
-    const stack = S.navStack || [];
-    if (!Model.isSimple(S.doc) || (!hasSubs && !stack.length && !(S.usedBy && S.usedBy.length))) {
+    const stack = S.navStack || [],
+      inside = (S.viewPath || []).length || stack.length;
+    const usedBy = S.subCheck && S.subCheck.src === (S.doc.src || '') ? S.subCheck.usedBy || [] : S.usedBy || [];
+    // the path is needed inside a sub-flow; on the main chart the bar appears only when it has something to say
+    if (!Model.isSimple(S.doc) || (!inside && !usedBy.length && !S.checkMismatch)) {
       el.classList.add('hidden');
       return;
     }
@@ -312,12 +327,10 @@ const Subs = {
         `<button class="crumb${i === S.viewPath.length - 1 ? ' cur' : ''}" data-lvl="${i + 1}">${Util.esc(p)}</button>`
       )
     );
-    const usedBy = S.subCheck && S.subCheck.src === (S.doc.src || '') ? S.subCheck.usedBy || [] : S.usedBy || [];
     el.innerHTML = `${(S.viewPath || []).length || stack.length ? `<button class="btn sm" id="subBack"><svg class="i"><use href="#i-back"/></svg>${Util.esc(t('subBack'))}</button>` : ''}
       <div class="crumbs">${crumbs.join('<span class="sep">›</span>')}</div><span class="spacer"></span>
       ${usedBy.length ? `<span class="tag" title="${Util.esc(usedBy.map(u => u.name).join(', '))}">${Util.esc(t('subUsedBy', { n: usedBy.length }))}</span>` : ''}
-      ${S.checkMismatch ? `<span class="tag warn" title="${Util.esc(t('subMismatchHint'))}">⚠ ${Util.esc(t('subMismatch'))}</span>` : ''}
-      ${res ? `<button class="btn sm ghost" id="subDepth" title="${Util.esc(t('subDepthHint'))}">${Util.esc(t('subDepth', { d: res.depth, l: res.depthLimit }))}</button>` : ''}`;
+      ${S.checkMismatch ? `<span class="tag warn" title="${Util.esc(t('subMismatchHint'))}">⚠ ${Util.esc(t('subMismatch'))}</span>` : ''}`;
     el.querySelectorAll('[data-lvl]').forEach(b => (b.onclick = () => this.goLevel(+b.dataset.lvl)));
     el.querySelectorAll('[data-stack]').forEach(
       b =>
@@ -330,21 +343,27 @@ const Subs = {
     );
     const bk = $('subBack');
     if (bk) bk.onclick = () => ((S.viewPath || []).length ? this.goLevel(S.viewPath.length - 1) : this.back());
-    const dp = $('subDepth');
-    if (dp)
-      dp.onclick = async () => {
-        const v = await UI.prompt(
-          t('subDepthTitle'),
-          t('subDepthPrompt', { max: Simple.DEPTH_CEILING }),
-          String(res.depthLimit)
-        );
-        const n = parseInt(v, 10);
-        if (!(n >= 1 && n <= Simple.DEPTH_CEILING)) return;
-        S.doc.depthLimit = Math.max(n, res.depth);
-        App.saveNow(true);
-        Model.sync();
-        Render.run();
-      };
+  },
+  /** How many sub-flow levels the chart uses / its limit, as one left-to-right piece ("2/5" also in Hebrew). */
+  depthLabel() {
+    const res = S.compiled && S.compiled.doc;
+    $('subDepthVal').textContent = res ? `${res.depth}/${res.depthLimit}` : '';
+  },
+  async askDepth() {
+    Model.sync();
+    const res = S.compiled && S.compiled.doc;
+    if (!res || S.review) return;
+    const v = await UI.prompt(
+      t('subDepthTitle'),
+      t('subDepthPrompt', { max: Simple.DEPTH_CEILING }),
+      String(res.depthLimit)
+    );
+    const n = parseInt(v, 10);
+    if (!(n >= 1 && n <= Simple.DEPTH_CEILING)) return;
+    S.doc.depthLimit = Math.max(n, res.depth);
+    App.saveNow(true);
+    Model.sync();
+    Render.run();
   },
   /* ---------- block popover (Open / Expand here) ---------- */
   pop(blockId, x, y) {
@@ -456,6 +475,7 @@ const Subs = {
       name,
       mode: 'simple',
       src: body,
+      folder: S.doc.folder,
       dir: S.doc.dir,
       textDir: S.doc.textDir,
       theme: S.doc.theme,
@@ -463,7 +483,10 @@ const Subs = {
     });
     Docs.save(nd);
     const link = { id: nd.id };
-    if (S.server && !S.server.read_only) {
+    if (S.owner) {
+      link.sid = nd.id;
+      if (S.doc.sharedId) Owner.setShared(nd.id, true); // colleagues see this chart, so they need its sub-flow
+    } else if (S.server && !S.server.read_only) {
       try {
         const sid = nd.id;
         const r = await Net.put(sid, {
@@ -551,7 +574,7 @@ const Subs = {
   async link() {
     if (S.review || !Model.isSimple(S.doc)) return;
     let items = [];
-    if (S.server) {
+    if (S.server && !S.owner) {
       try {
         items = ((await Net.list()).items || [])
           .filter(x => x.mode === 'simple' && x.id !== S.doc.sharedId && ID_RE.test(x.id))
@@ -600,6 +623,10 @@ const Subs = {
       );
       return;
     }
+    if (S.owner && S.doc.sharedId && !(Owner.list.get(it.id) || {}).shared) {
+      if (!(await UI.confirm(t('subLinkTitle'), t('subLinkShare', { x: it.name }), t('subLinkShareOk')))) return;
+      if (!(await Owner.setShared(it.id, true))) return;
+    }
     S.doc.subLinks = test.subLinks;
     const { v, a, text } = this.lineInfo(),
       ind = (text.match(/^\s*/) || [''])[0],
@@ -616,23 +643,6 @@ const Subs = {
     Editor.set(nv);
     e.scrollTop = st;
     App.onCodeChanged();
-  },
-  menu(btn) {
-    const r = btn.getBoundingClientRect(),
-      m = $('subMenu');
-    m.classList.toggle('hidden');
-    if (m.classList.contains('hidden')) return;
-    const rtl = document.documentElement.dir === 'rtl',
-      w = m.offsetWidth;
-    m.style.left = Math.max(8, Math.min(innerWidth - w - 8, rtl ? r.right - w : r.left)) + 'px';
-    m.style.top = r.bottom + 4 + 'px';
-    const close = e => {
-      if (!m.contains(e.target) && !btn.contains(e.target)) {
-        m.classList.add('hidden');
-        document.removeEventListener('pointerdown', close, true);
-      }
-    };
-    document.addEventListener('pointerdown', close, true);
   }
 };
 window.Subs = Subs;
@@ -685,7 +695,11 @@ const Updates = {
     el.querySelector('[data-u=ok]').onclick = () => this.accept(u);
     el.querySelector('[data-u=keep]').onclick = () => this.keep(u);
     el.querySelector('[data-u=why]').onclick = () =>
-      S.server ? Audit.open(u.info.id, u.name) : UI.toast(t('subHistLocal'), 'warn');
+      S.owner
+        ? Owner.history(u.info.id)
+        : S.server
+          ? Audit.open(u.info.id, u.name)
+          : UI.toast(t('subHistLocal'), 'warn');
   },
   record(action, u, extra) {
     S.doc.subLog = [
@@ -717,7 +731,11 @@ const Updates = {
   async keep(u) {
     let old = null;
     try {
-      if (S.server) old = await Net.api('GET', `diagrams/${encodeURIComponent(u.info.id)}/versions/${u.seen}`);
+      if (S.owner) {
+        const p = Owner.path(u.info.id) + '/versions',
+          v = ((await Net.api('GET', p)).items || []).filter(x => x.rev <= u.seen).sort((a, b) => b.rev - a.rev)[0];
+        if (v) old = await Net.api('GET', p + '/' + v.rev);
+      } else if (S.server) old = await Net.api('GET', `diagrams/${encodeURIComponent(u.info.id)}/versions/${u.seen}`);
       else {
         const h = Store.get('hist.' + u.info.id, []) || [];
         old =

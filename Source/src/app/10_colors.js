@@ -194,7 +194,7 @@ const Colors = {
       title: t('colTitle'),
       size: 'sm',
       html: `${isSimple ? '' : `<p class="note">${t('colMermaidOnly')}</p>`}
-        <div class="seg" style="display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap">
+        <div style="display:flex;gap:14px;margin-bottom:10px;flex-wrap:wrap">
           <label class="chk"><input type="radio" name="colScope" value="chart"> ${t('colScopeChart')}</label>
           <label class="chk"><input type="radio" name="colScope" value="app"> ${t('colScopeApp')}</label></div>
         <table class="coltab"><thead><tr><th></th><th></th><th>${t('colFill')}</th><th>${t('colStroke')}</th><th></th></tr></thead><tbody id="colRows"></tbody></table>

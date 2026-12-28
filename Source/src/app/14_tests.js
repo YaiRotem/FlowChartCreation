@@ -468,20 +468,31 @@ const Tests = {
       if (worst > 4) throw new Error('label offset ' + worst.toFixed(1) + 'px');
       return n + ' labels, max offset ' + worst.toFixed(1) + 'px';
     });
-    add('Export menu opens on top and every item is clickable', async () => {
-      UI.toggleMenu('exportMenu');
-      await Util.sleep(30);
-      const m = $('exportMenu'),
-        items = [...m.querySelectorAll('.mi')];
-      let ok = 0;
-      items.forEach(it => {
-        const b = it.getBoundingClientRect(),
-          el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        if (el && it.contains(el)) ok++;
-      });
-      UI.closeMenus();
-      if (ok !== items.length) throw new Error(`${items.length - ok} of ${items.length} items hidden or covered`);
-      return `${ok}/${items.length} items reachable`;
+    add('Every menu opens on top and every choice is clickable', async () => {
+      const bad = [];
+      let n = 0;
+      for (const b of [...document.querySelectorAll('[data-menu]')].filter(x => x.offsetParent)) {
+        const m = $(b.dataset.menu);
+        if (b.dataset.menu === 'shareMenu') {
+          if (!S.owner) continue; // there the button opens a window, not a menu
+          Owner.drawShare();
+        } else if (b.dataset.menu === 'netMenu') Owner.drawMenu();
+        UI.toggleMenu(b.dataset.menu);
+        const folds = [...m.querySelectorAll('.fold.hidden')];
+        folds.forEach(f => f.classList.remove('hidden'));
+        await Util.sleep(30);
+        for (const it of [...m.querySelectorAll('.mi, .seg button, .opt select')].filter(x => x.offsetParent)) {
+          it.scrollIntoView({ block: 'nearest' });
+          const r = it.getBoundingClientRect(),
+            el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          n++;
+          if (!el || !it.contains(el)) bad.push(b.dataset.menu + ': ' + it.textContent.trim().slice(0, 30));
+        }
+        folds.forEach(f => f.classList.add('hidden'));
+        UI.closeMenus();
+      }
+      if (bad.length) throw new Error(`${bad.length} of ${n} hidden or covered: ${bad.slice(0, 4).join(', ')}`);
+      return `${n} choices reachable`;
     });
     add('Mouse wheel zooms around the cursor', async () => {
       if (!S.natural) return { skip: t('exportNone') };
@@ -1812,7 +1823,7 @@ const Tests = {
       if (!a.ok) throw new Error('a file busy for a moment should still be written');
       const b = await Files.writeHandle(mk(99), blob);
       if (b.ok) throw new Error('a folder that always refuses must be reported');
-      const keep = { pick: window.showSaveFilePicker, np: Files.noPicker, dl: Files.download };
+      const keep = { pick: window.showSaveFilePicker, np: Files.noPicker, dl: Files.download, dlg: UI.dialog };
       let picked = 0,
         downloaded = 0;
       try {
@@ -1840,6 +1851,7 @@ const Tests = {
           threw = true;
         }
         if (!threw || picked) throw new Error('a failed build must stop before any file is created');
+        UI.dialog = async () => true; // "Download instead"
         const r = await Files.saveAs({
           title: 'x',
           suggested: 'x',
@@ -1848,12 +1860,13 @@ const Tests = {
           desc: 'x',
           build: async () => blob
         });
-        if (!r || !r.fallback || downloaded !== 1)
-          throw new Error('a refused folder must fall back to a normal download');
+        if (!r || !r.fallback || r.verified || downloaded !== 1)
+          throw new Error('a refused folder must offer a normal download, never "saved and verified"');
       } finally {
         window.showSaveFilePicker = keep.pick;
         Files.noPicker = keep.np;
         Files.download = keep.dl;
+        UI.dialog = keep.dlg;
       }
       return 'busy file retried, failed build creates nothing, refused folder → download';
     });
@@ -1931,7 +1944,10 @@ const Tests = {
     });
     return T;
   },
-  async run() {
+  run() {
+    return Owner.pauseFor(() => this.runAll());
+  },
+  async runAll() {
     const defs = this.defs();
     this.results = defs.map(d => ({ name: d.name, st: 'run', detail: '', ms: null }));
     this.draw();

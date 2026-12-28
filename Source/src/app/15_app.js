@@ -14,7 +14,15 @@ const App = {
   updateSaveStatus() {
     const el = $('saveStatus');
     if (!el || !S.doc) return;
-    const st = S.saveState;
+    const st = S.saveState,
+      own = st !== 'error' && (Live.headState() || (S.owner && Owner.state()));
+    if (S.owner) Owner.drawFlag();
+    if (own) {
+      el.className = 'pill edit-only ' + own.cls;
+      el.querySelector('.lbl').textContent = own.text;
+      el.title = own.title || own.text;
+      return;
+    }
     el.className = 'pill edit-only ' + ({ saved: 'ok', dirty: 'warn', error: 'err' }[st] || '');
     el.querySelector('.lbl').textContent =
       st === 'saved'
@@ -71,10 +79,10 @@ const App = {
     $('backToSimple').classList.toggle('hidden', typeof S.doc.src !== 'string');
     this.applyEditorDir();
     this.applyPanels();
-    this.syncNotesBtn();
     $('themeSelect').value = S.doc.theme;
     $('bgSelect').value = S.doc.bg;
     $('canvasViewport').className = 'bg-' + S.doc.bg;
+    this.syncLook();
     if (!S.review) document.title = S.doc.name + ' – FlowChartCreation';
     S.fitOnNextRender = fit;
     Render.run();
@@ -98,12 +106,12 @@ const App = {
     this.updateSaveStatus();
   },
   /** Notes inside blocks on/off for this chart (saved with it; export follows). */
-  toggleNotes() {
-    if (!S.doc) return;
-    S.doc.showNotes = S.doc.showNotes === false;
+  setNotes(on) {
+    if (!S.doc || on === (S.doc.showNotes !== false)) return;
+    S.doc.showNotes = on;
     this.saveNow(true);
     if (window.Live && Live.on) Live.metaChanged();
-    this.syncNotesBtn();
+    this.syncLook();
     S.fitOnNextRender = true;
     Model.sync();
     Render.run();
@@ -138,9 +146,37 @@ const App = {
       if (B.chip) B.chip.removeAttribute('transform');
     }
   },
-  syncNotesBtn() {
-    const b = $('notesBtn');
-    if (b && S.doc) b.setAttribute('aria-pressed', String(S.doc.showNotes !== false));
+  /** The Appearance menu shows how the open chart looks now. */
+  syncLook() {
+    if (!S.doc) return;
+    const mark = (box, key, v) =>
+      $(box)
+        .querySelectorAll('button')
+        .forEach(b => {
+          b.classList.toggle('on', b.dataset[key] === v);
+          b.setAttribute('aria-pressed', String(b.dataset[key] === v));
+        });
+    mark('lookSeg', 'look', S.doc.bg);
+    mark('notesSeg', 'notes', S.doc.showNotes !== false ? '1' : '0');
+  },
+  /** Dark or white: the background and a theme that fits it (setBg pairs them). */
+  setLook(v) {
+    $('bgSelect').value = v;
+    this.setBg(v);
+  },
+  /** An action from the ⋯ menu on the open chart; the example of a first start becomes a real chart first. */
+  current(fn, any) {
+    if (!S.doc || S.review) return;
+    if (Live.on && !(S.owner && Owner.isOpen(Live.id))) return UI.toast(t('liveNoAct'), 'warn', 5000);
+    if (S.owner && Owner.isOpen(Owner.orphan) && !any) return UI.toast(t('ownOrphan', { n: S.doc.name }), 'warn', 6000);
+    if (S.owner && Owner.draft === S.doc.id) Owner.keepDraft();
+    else if (!Live.on) this.saveNow();
+    return fn(S.doc.id);
+  },
+  /** Help: the short guide beside the text; where that panel cannot be shown, the help window. */
+  help() {
+    if (S.doc && Model.isSimple(S.doc)) this.togglePanel('guide');
+    else UI.openHelp();
   },
   openById(id) {
     this.saveNow();
@@ -155,17 +191,30 @@ const App = {
       UI.libOpen = false;
     }
   },
-  newDoc() {
+  /** New chart, asked for by the person: its name and the folder it is saved in. The folder of the open chart is the suggestion. */
+  async create(from = {}) {
+    if (S.review) return;
+    if (!S.owner) return this.newDoc(null, from); // without the server there are no folders
+    const open = S.doc && Owner.draft !== S.doc.id && Owner.list.get(S.doc.id);
+    const r = await OwnerLib.askNew(from.name || this.nextName(), (open && open.folder) || '');
+    if (r) this.newDoc(r.folder, { ...from, name: r.name }, true);
+  },
+  nextName() {
+    return (S.lang === 'he' ? 'תרשים ' : 'Chart ') + (Docs.index().length + 1);
+  },
+  newDoc(folder, from, named) {
+    if (S.review) return; // a reviewer looks at one chart
     this.saveNow();
-    const n = Docs.index().length + 1;
     const d = Model.normalize({
       id: Util.newId(),
-      name: (S.lang === 'he' ? 'תהליך ' : 'Workflow ') + n,
+      name: this.nextName(),
       mode: 'simple',
       src: t('newStarterSimple'),
       dir: 'TD',
       theme: 'dark',
-      bg: 'dark'
+      bg: 'dark',
+      ...(from || {}),
+      folder: typeof folder === 'string' ? folder : undefined
     });
     try {
       Docs.save(d);
@@ -175,34 +224,37 @@ const App = {
     this.openDoc(d);
     document.querySelectorAll('.overlay').forEach(o => o.remove());
     UI.libOpen = false;
+    if (named) return setTimeout(() => ed().focus(), 50); // it has its name: go on with the text
     setTimeout(() => {
       $('docName').focus();
       $('docName').select();
     }, 50);
   },
-  async renameDoc(id) {
-    const d = id === S.doc.id ? S.doc : Docs.load(id);
-    if (!d) return;
-    const v = await UI.prompt(t('rename'), t('renamePrompt'), d.name);
-    if (v == null) return;
-    const nv = Valid.name(v);
-    if (!nv.ok) {
-      UI.toast(nv.msg, 'err');
-      return;
-    }
-    d.name = nv.value;
-    try {
-      Docs.save(d);
-    } catch (e) {
-      UI.toast(e.message, 'err');
-    }
-    if (d === S.doc) {
-      $('docName').value = d.name;
-      this.updateSaveStatus();
-    }
-    UI.renderLibrary();
+  /** A new chart that starts from a template or a help example; the open chart stays as it is. */
+  newFrom({ mode, src, code, dir, name }) {
+    return this.create({
+      ...(mode === 'simple' ? { mode, src, dir: dir || 'TD' } : { mode: 'mermaid', src: undefined, code }),
+      ...(name ? { name } : {})
+    });
   },
-  duplicateDoc(id) {
+  async pickTemplate(kind) {
+    const list = kind === 'mermaid' ? PRESETS : WF_TEMPLATES;
+    const k = await UI.dialog({
+      title: t(kind === 'mermaid' ? 'mermaidTemplates' : 'tplPick'),
+      html: `<div class="pick">${list.map(p => `<button data-tpl="${p.key}">${Util.esc(p[S.lang])}</button>`).join('')}</div>`,
+      buttons: [{ label: t('cancel'), value: null }],
+      onOpen: w =>
+        w.querySelectorAll('[data-tpl]').forEach(
+          b =>
+            (b.onclick = () => {
+              w.querySelector('[data-x]').click();
+              this.loadPreset(b.dataset.tpl);
+            })
+        )
+    });
+    return k;
+  },
+  duplicateDoc(id, open) {
     const d = id === S.doc.id ? (this.saveNow(), S.doc) : Docs.load(id);
     if (!d) return;
     const nd = {
@@ -213,7 +265,14 @@ const App = {
       mode: d.mode,
       dir: d.dir,
       theme: d.theme,
-      bg: d.bg
+      bg: d.bg,
+      textDir: d.textDir,
+      colors: d.colors,
+      showNotes: d.showNotes,
+      sectionText: d.sectionText,
+      depthLimit: d.depthLimit,
+      subLinks: d.subLinks,
+      ...(S.owner ? { folder: d.folder } : {})
     };
     try {
       Docs.save(nd);
@@ -221,9 +280,19 @@ const App = {
       UI.toast(e.message, 'err');
       return;
     }
+    if (open) {
+      this.openById(nd.id);
+      UI.toast(t('duplicated', { n: nd.name }));
+    }
     UI.renderLibrary();
   },
+  /** Delete, from the ⋯ menu: the example of a first start is not a file, so there is nothing to delete. */
+  deleteOpen() {
+    if (S.owner && Owner.draft === S.doc.id) return UI.toast(t('ownDraft'));
+    return this.current(id => this.deleteDoc(id));
+  },
   async deleteDoc(id) {
+    if (S.owner) return Owner.del(id);
     const d = Docs.load(id) || (S.doc.id === id ? S.doc : null);
     if (!d) return;
     if (!(await UI.confirm(t('del'), t('confirmDelete', { n: d.name }), t('del'), true))) return;
@@ -231,7 +300,10 @@ const App = {
     if (S.doc.id === id) {
       const next = Docs.index()[0];
       if (next) this.openDoc(Docs.load(next.id));
-      else this.newDoc();
+      else {
+        S.doc = null; // nothing of the deleted chart is saved again
+        this.newDoc();
+      }
     }
     UI.renderLibrary();
   },
@@ -283,9 +355,11 @@ const App = {
   },
   loadPreset(key) {
     const w = WF_TEMPLATES.find(x => x.key === key);
-    if (w) return this.loadTemplate({ mode: 'simple', src: w.src, dir: w.dir });
+    const named = x =>
+      Valid.name(x[S.lang].replace(/ \/ /g, ' – ')).ok ? x[S.lang].replace(/ \/ /g, ' – ') : undefined;
+    if (w) return this.newFrom({ mode: 'simple', src: w.src, dir: w.dir, name: named(w) });
     const p = PRESETS.find(x => x.key === key);
-    if (p) this.loadTemplate({ mode: 'mermaid', code: p.code });
+    if (p) this.newFrom({ mode: 'mermaid', code: p.code, name: named(p) });
   },
   setDir(v) {
     if (!S.doc) return;
@@ -352,12 +426,13 @@ const App = {
     this.setSetting(key, on);
     if (on) this.setSetting(other, false); // one panel at a time keeps the editor usable
     this.applyPanels();
+    if (on && which === 'mmd' && S.review && !document.body.classList.contains('showcode')) Review.toggleCode(); // the panel is beside the text
   },
   applyPanels() {
     $('mmdPanel').classList.toggle('hidden', !S.settings.showMermaid);
     $('guidePanel').classList.toggle('hidden', !S.settings.showGuide);
-    $('mmdToggle').classList.toggle('primary', !!S.settings.showMermaid);
-    $('guideToggle').classList.toggle('primary', !!S.settings.showGuide);
+    $('mmdToggle').setAttribute('aria-pressed', String(!!S.settings.showMermaid));
+    $('guideToggle').setAttribute('aria-pressed', String(!!S.settings.showGuide));
     this.updateMermaidPanel();
   },
   updateMermaidPanel() {
@@ -556,10 +631,12 @@ const App = {
       this.setTheme('dark');
       drawn = true;
     }
+    this.syncLook();
     if (!drawn && Model.isSimple(S.doc)) Render.run(); // section, label and line colours follow the background
   },
   setAutoRender(v) {
     S.autoRender = v;
+    document.body.classList.toggle('manual', !v);
     this.setSetting('autoRender', v);
     if (v) Render.run();
   },
@@ -568,6 +645,7 @@ const App = {
     this.setSetting('lang', S.lang);
     UI.applyI18n();
     Guides.langChanged();
+    Render.run(); // words the app itself writes into the chart ("4 steps") follow the language
   },
   async copyCode() {
     const ok = await Util.copyText(ed().value);
@@ -616,10 +694,21 @@ const App = {
       }
     });
     document.addEventListener('click', () => UI.closeMenus());
-    addEventListener('resize', () => UI.closeMenus());
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') UI.closeMenus();
+    // a choice closes its menu first, so that what it opens gets the focus
+    document.addEventListener(
+      'click',
+      e => {
+        const x = e.target.closest && e.target.closest('.menu .mi');
+        if (x && !('keep' in x.dataset)) UI.closeMenus(true);
+      },
+      true
+    );
+    let width = innerWidth;
+    addEventListener('resize', () => {
+      if (innerWidth !== width) UI.closeMenus(); // not for a tablet's keyboard, which changes the height only
+      width = innerWidth;
     });
+    document.addEventListener('keydown', e => UI.menuKey(e), true);
     $('docName').addEventListener('change', () => {
       const nv = Valid.name($('docName').value);
       if (!nv.ok) {
@@ -638,7 +727,10 @@ const App = {
     addEventListener('beforeunload', e => {
       if (S.review) return;
       const ok = this.saveNow(true);
-      if (!ok || !S.storageOk) {
+      if (Live.on && Live.unsafe) {
+        e.preventDefault();
+        e.returnValue = t('unsavedLeave');
+      } else if (S.owner ? !ok || Owner.unsafe : !ok || !S.storageOk) {
         e.preventDefault();
         e.returnValue = t('unsavedLeave');
       }
@@ -655,7 +747,8 @@ const App = {
     }
     if (!window.jspdf) this.fatal(t('fatalLib', { l: 'jsPDF' }));
     S.storageOk = Store.available();
-    if (!S.storageOk) $('bannerStorage').classList.remove('hidden');
+    await Owner.init(); // the computer that runs the server: the charts are files there
+    if (!S.storageOk && !S.owner) $('bannerStorage').classList.remove('hidden');
     SaveDir.load(); // safety check for the remembered save folders
     // 2) settings
     const st = Store.get('settings', {});
@@ -668,12 +761,14 @@ const App = {
     S.lang = S.settings.lang || ((navigator.language || '').startsWith('he') ? 'he' : 'en');
     S.autoRender = S.settings.autoRender !== false;
     $('autoRenderToggle').checked = S.autoRender;
+    document.body.classList.toggle('manual', !S.autoRender);
     UI.applyI18n();
     Editor.init();
     View.initPan();
     Files.initDrop();
     this.initSplitter();
     this.initKeys();
+    setTimeout(() => LiveKeep.init(), 400); // live text an earlier window could not hand over
     // 3) review mode?
     const params = new URLSearchParams(location.search);
     if (params.get('view')) {
@@ -691,9 +786,18 @@ const App = {
     // 4) restore last work (with index repair)
     Docs.repairIndex();
     let doc = S.settings.lastId && Docs.load(S.settings.lastId);
+    if (!doc && S.owner && S.settings.lastId) doc = await Owner.lostChart(S.settings.lastId);
     if (!doc) {
       const first = Docs.index()[0];
       doc = first && Docs.load(first.id);
+    }
+    if (!doc && S.owner) {
+      if (S.settings.showGuide == null) this.setSetting('showGuide', true); // first start: the short guide is open
+      Owner.openDraft();
+      window.__fccAppReady = true;
+      if (params.get('selftest') === '1') window.__selftest = await Tests.run();
+      else Owner.welcome();
+      return;
     }
     if (!doc) {
       // migrate legacy v1 autosave if present, else start with a template

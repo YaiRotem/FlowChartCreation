@@ -15,7 +15,7 @@ kind of file as always.
 ```
 src/index.html ─┐
 src/styles.css ─┤
-src/app/01…15  ─┼─ build.py ──► dist/FlowChartCreation/FlowChartCreation.html ─┐
+src/app/01…16  ─┼─ build.py ──► dist/FlowChartCreation/FlowChartCreation.html ─┐
 src/engine/*.js ┤   (stops if a twin disagrees)                                 ├─ package.py ──► FlowChartCreation.zip
 node_modules   ─┘                                                               │   (+ CHECKSUMS.sha256)
 server_src/ (server.py, workflow_text.py, fcc_mcp.py, guides, docs) ────────────┘
@@ -23,7 +23,7 @@ server_src/ (server.py, workflow_text.py, fcc_mcp.py, guides, docs) ────
 
 ## The app (browser)
 
-The application is one script made of 15 files, joined in file-name order. They share one global scope, so the order
+The application is one script made of 16 files, joined in file-name order. They share one global scope, so the order
 matters: a file may use what an earlier file defines.
 
 | File | Holds | Main objects |
@@ -43,6 +43,7 @@ matters: a file may use what an earlier file defines.
 | `13_ui.js` | menus, dialogs, panels, language switch | `UI` |
 | `14_tests.js` | the built-in self-tests (Self-test button, `?selftest=1`) | `Tests` |
 | `15_app.js` | start-up and the top-level actions | `App` |
+| `16_charts.js` | the readable chart file, and owner mode: on the server's own computer the charts are files there (saving, outbox, changes from elsewhere, library window, network and share windows) | `ChartFile`, `Owner`, `OwnerLib` |
 
 `S` holds the state of the open chart and the settings; most modules read and update it. A change to `S.doc` is followed
 by `Model.sync()` and a redraw (`Render.run()`).
