@@ -23,8 +23,10 @@ How the parts fit together is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Build
 
+First time? Follow the step-by-step instructions in the [main README](../README.md). In short, from this folder:
+
 ```
-npm install            # mermaid 10.9.3, jspdf 2.5.2 (+ prettier, acorn, csso for formatting and the proof)
+npm ci                 # mermaid 10.9.3, jspdf 2.5.2 (+ prettier, acorn, csso for formatting and the proof)
 python build.py        # copies VERSION, stops if a twin disagrees, writes dist/FlowChartCreation/FlowChartCreation.html
 python package.py      # dist/FlowChartCreation/ + CHECKSUMS.sha256 + dist/FlowChartCreation.zip
 ```
@@ -39,7 +41,7 @@ Formatting: `npx prettier --write "src/**/*.{js,css}"` (the build does not refor
 
 ```
 pip install playwright mcp && python -m playwright install chromium     # once
-python tests/run_all.py                                                  # build, package and run every test (about 3 minutes)
+python tests/run_all.py                                                  # build, package and run every test (about 10 minutes)
 python tests/run_all.py --no-build                                       # test the current build only
 python tests/run_all.py --compare OLD.html                               # also prove the build behaves like an older one
 ```

@@ -31,7 +31,7 @@ def sync_version():
         if n != 1:
             raise SystemExit(f"BUILD STOPPED: no version line found in {path.name}")
         if out != text:
-            path.write_text(out, encoding="utf-8")
+            path.write_text(out, encoding="utf-8", newline="\n")
 
 
 def twins_guard():
@@ -97,7 +97,7 @@ def build():
     out = unsafe.sub(lambda m: "\\u%04x" % ord(m.group()), out)
     assert "\r" not in out, "raw CR found"
     dist = root / "dist" / "FlowChartCreation"; dist.mkdir(parents=True, exist_ok=True)
-    (dist / "FlowChartCreation.html").write_text(out, encoding="utf-8")
+    (dist / "FlowChartCreation.html").write_text(out, encoding="utf-8", newline="\n")
     print("built", APP_VERSION, len(out) // 1024, "KB  mermaid", mver, "jspdf", jver, "| escaped", n_unsafe, "control chars")
 
 
